@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../site/', import.meta.url)), out = process.
 let passed = 0, failed = 0;
 const ok = (yes, name, got = '') => { if (yes) passed++; else failed++; if (!yes || process.env.ALL) console.log(yes ? 'ok   ' : 'FAIL ', name, got); };
 
-const kinds = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif' };
+const kinds = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.mp4': 'video/mp4', '.vtt': 'text/vtt' };
 const server = createServer(async (q, r) => {
   const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); const f = join(root, p.endsWith('/') ? p + 'index.html' : p);
   try { const b = await readFile(f); r.writeHead(200, { 'content-type': kinds[extname(f)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
@@ -24,6 +24,8 @@ ok([...html.matchAll(/(\d+\.\d+\.\d+-preview\.\d+)/g)].every((m) => m[1] === ver
 ok(!/macOS|Apple|menu bar|MacBook|M4 Max|\.dmg/i.test(html), 'no Mac wording');
 ok(!/cdn-cgi|HASHZIP|HASHSETUP|RUNID|"[PS][WH]"/.test(html), 'no placeholder or foreign script left');
 for (const m of html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) ok(await readFile(root + m[1]).then(() => true, () => false), 'file exists: ' + m[1]);
+for (const [shape, w, h] of [['16x9', 1920, 1080], ['9x16', 1080, 1920]]) for (const end of ['.mp4', '-poster.webp', '.vtt']) { const name = `assets/gaming-windows-${shape}${end}`, b = await readFile(root + name).catch(() => null); ok(b && !b.includes('PLACEHOLDER') && (end !== '.vtt' || b.toString().startsWith('WEBVTT')), 'the real film is there: ' + name); }
+ok(!html.includes('PLACEHOLDER'), 'no placeholder in the page');
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])); for (const m of html.matchAll(/href="#([^"]+)"/g)) ok(ids.has(m[1]), 'target exists: #' + m[1]);
 const secret = /0x[0-9a-f]{40}|bc1[0-9a-z]{20}/i; for (const f of await readdir(root + 'assets/js')) ok(!secret.test(await readFile(root + 'assets/js/' + f, 'utf8')) || f === 'scene.js', 'no address in ' + f);
 
@@ -43,12 +45,16 @@ await Promise.all(people.map(async ([who, width, height, userAgent, platform]) =
   ok(await page.locator('.hero [data-pc]').isVisible(), who + ': Windows download is on the first screen');
   ok(await page.locator('.hero .other').isVisible() === (who === 'mac'), who + ': only Mac visitors get the link to the Mac site');
   if (out) await page.screenshot({ path: `${out}/${who}-0.png` });
-  for (const id of ['gpu', 'cpu', 'fans', 'local-ai', 'hand-back', 'demo', 'cooling', 'shots-h', 'download', 'faq']) {
+  for (const id of ['gpu', 'cpu', 'fans', 'local-ai', 'hand-back', 'full-speed', 'demo', 'cooling', 'shots-h', 'download', 'faq']) {
     await page.evaluate((i) => { const e = document.getElementById(i), live = document.documentElement.classList.contains('live') && e.matches('.ch'); scrollTo({ top: e.getBoundingClientRect().top + scrollY + (live ? e.offsetHeight * (i === 'hand-back' ? 0.99 : 0.5) - innerHeight / 2 : -20), behavior: 'instant' }); }, id);
     await page.waitForTimeout(who === 'still' ? 250 : 1500); if (out) await page.screenshot({ path: `${out}/${who}-${id}.png` });
     ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${who}: nothing sticks out sideways at ${id}`);
   }
   await page.locator('.find-pick button').first().scrollIntoViewIfNeeded(); for (const b of await page.locator('.find-pick button').all()) { await b.click(); const k = await b.getAttribute('data-find'); ok(await page.locator('.find-group:visible').count() === 1 && await page.locator(`[data-group=${k}] li:visible`).count() > 1, `${who}: ${k} shows its own options`); if (out && k !== 'board') await page.locator('#cooling').screenshot({ path: `${out}/${who}-find-${k}.png` }); }
+  // The film: nothing before the click, then only the version that fits the window, with sound and controls.
+  { const films = []; page.on('request', (r) => r.url().endsWith('.mp4') && films.push(r.url().split('/').pop())); const idle = await page.evaluate(() => { const v = document.querySelector('#fs-player'); return v.paused && !v.autoplay && v.preload === 'none' && v.readyState === 0; });
+    await page.locator('#fs-film .reel-play').click(); const plays = await page.waitForFunction(() => document.querySelector('#fs-player').currentTime > 0.3, null, { timeout: 15000 }).then(() => true, () => false); const v = await page.evaluate(() => { const f = document.querySelector('#fs-player'), r = { w: f.videoWidth, on: f.controls && !f.muted }; f.pause(); return r; });
+    ok(idle && plays && v.on && v.w === (who === 'phone' ? 1080 : 1920) && new Set(films).size === 1 && films[0] === `gaming-windows-${who === 'phone' ? '9x16' : '16x9'}.mp4`, who + ': the film waits for the click and loads one version', films.join() + JSON.stringify(v)); }
   for (const q of await page.locator('.faq summary').all()) { await q.click(); } ok(await page.locator('.faq details[open] p').count() === await page.locator('.faq details').count(), who + ': every question opens');
   ok(await page.evaluate(() => [...document.images].filter((i) => i.currentSrc && i.complete && !i.naturalWidth).length) === 0, who + ': no broken picture');
   ok(wrong.length === 0, who + ': no error in the browser', wrong.join(' | ')); ok(loads.length === 0, who + ': nothing downloads by itself'); ok(away.length === 0, who + ': no request leaves the site', away.join(' ')); await c.close();

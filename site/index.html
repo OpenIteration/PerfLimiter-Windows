@@ -41,12 +41,14 @@
   <div class="wrap bar">
     <a class="brand" href="./" aria-label="PerfLimiter for Windows home"><svg><use href="#i-gauge"/></svg><span>PerfLimiter</span></a>
     <nav class="links" aria-label="Main"><a href="#chapters" data-index>Chapters</a>
+      <a href="#full-speed">Full speed</a>
       <a href="#demo">First steps</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a>
       <a href="https://openiteration.github.io/PerfLimiter/?platform=mac" data-mac>For Mac</a></nav>
     <a class="btn btn-primary btn-sm" href="#download">Download</a>
     <details class="menu"><summary aria-label="Menu"><span></span><span></span></summary><nav aria-label="Menu"><a href="#chapters" data-index>Chapters</a>
+      <a href="#full-speed">Full speed</a>
       <a href="#demo">First steps</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a>
@@ -62,7 +64,7 @@
       <source media="(max-aspect-ratio: 9/10)" type="image/avif" srcset="./assets/shots/top-tall.avif" width="780" height="1688">
       <source media="(max-aspect-ratio: 9/10)" type="image/webp" srcset="./assets/shots/top-tall.webp" width="780" height="1688">
       <source type="image/avif" srcset="./assets/shots/top-1400.avif 1400w, ./assets/shots/top.avif 2400w" sizes="200vh">
-      <img src="./assets/shots/top.webp" width="2400" height="1200" alt="PerfLimiter’s tray panel for Windows on a sheet of glass in front of an open metal gauge. Processor at 22%, memory at 26%, no graphics hardware. Below the graphs are five profiles and the button Release everything." fetchpriority="high">
+      <img src="./assets/shots/top.webp" width="2400" height="1200" alt="The Performance page of PerfLimiter for Windows on a sheet of glass in front of an open metal gauge. Five profiles: Balanced, Gaming, Local AI, Quiet and Power saving. Quiet is chosen. Below, a limit for the whole processor stands at 100%." fetchpriority="high">
     </picture></div>
   <canvas id="scene" aria-hidden="true"></canvas>
   <p class="tag tag-power" aria-hidden="true" hidden>GPU activity</p><p class="tag tag-work" aria-hidden="true" hidden>Video memory</p>
@@ -86,11 +88,13 @@
     <h1 id="hero-title" tabindex="-1">Your PC.<br>Your limits.</h1>
     <p class="lead">See what your PC is doing. Limit one app or the whole processor. One click puts everything back.</p>
     <div class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe" data-pc>Download for Windows</a>
+      <a class="tour-link" href="#full-speed" data-watch>Watch full speed</a>
       <a class="tour-link" href="#chapters" data-index>Explore the tour</a></div>
     <p class="facts">Free and open source · Windows 10/11 · x64</p>
     <p class="note">Unsigned · 0.2.0-preview.3 · <a href="#download">Install and verify</a></p>
     <p class="other" hidden><a href="https://openiteration.github.io/PerfLimiter/?platform=mac">On a Mac? Open the Mac site</a></p>
-    <figure class="sheet"><img src="./assets/img/panel-glass.webp" width="336" height="605" alt="The PerfLimiter tray panel on Windows 11: processor at 22%, memory at 26%, no graphics hardware, five profiles and the button Release everything."><figcaption>The app’s own panel, on a virtual Windows 11 PC.</figcaption></figure>
+    <figure class="sheet"><figcaption>The app’s own window, on a virtual Windows 11 PC.</figcaption>
+      <picture><source media="(max-width: 560px)" srcset="./assets/img/panel-phone.webp" width="744" height="818"><img src="./assets/img/panel-glass.webp" width="1486" height="974" alt="Part of the PerfLimiter window on Windows 11, on a virtual PC."></picture></figure>
   </div>
   <p class="cue" aria-hidden="true"><i></i>Scroll to explore</p>
   <nav class="pick" id="chapters" aria-labelledby="pick-h"><h2 id="pick-h">Explore the instrument</h2><ol><li><a href="#gpu" data-spot="gpu"><b>01</b><span>GPU<em>See your graphics.</em></span></a></li>
@@ -235,6 +239,39 @@
   </div>
 </section>
 </div>
+<section id="full-speed" class="speed" aria-labelledby="fs-title">
+  <div class="wrap">
+    <div class="speed-head">
+      <div><p class="kicker">Profile: Gaming</p><h2 id="fs-title">Quick to full speed.</h2></div>
+      <p>Pick Gaming on the Performance page. While your PC is plugged in, PerfLimiter asks the processor to raise its speed sooner and hold it longer.</p>
+    </div>
+    <figure class="reel" id="fs-film">
+      <picture><source media="(max-width: 700px) and (orientation: portrait)" srcset="./assets/gaming-windows-9x16-poster.webp" width="1080" height="1920"><img src="./assets/gaming-windows-16x9-poster.webp" width="1920" height="1080" loading="lazy" decoding="async" alt=""></picture>
+      <video id="fs-player" controls playsinline preload="none" width="1920" height="1080" aria-label="Quick to full speed, the film" aria-describedby="fs-film-note">
+        <source media="(max-width: 700px) and (orientation: portrait)" src="./assets/gaming-windows-9x16.mp4" type="video/mp4"><source src="./assets/gaming-windows-16x9.mp4" type="video/mp4">
+        <track kind="captions" src="./assets/gaming-windows-16x9.vtt" srclang="en" label="English">
+        <a href="./assets/gaming-windows-16x9.mp4">Open the video file</a>
+      </video>
+      <button class="reel-play" type="button" hidden><i><svg><use href="#i-play"/></svg></i><span>Watch the film<small>With sound</small></span></button>
+    </figure>
+    <p class="film-error" role="status" hidden>The video couldn’t play here. <a href="./assets/gaming-windows-16x9.mp4" data-file>Open the video file</a> or read the transcript below.</p>
+    <div class="reel-foot">
+      <p class="hint" id="fs-film-note">An illustrated film with the app’s own pictures from a virtual Windows 11 PC. <a href="./assets/gaming-windows-16x9.mp4" data-file>Open the video file</a></p>
+      <details class="transcript"><summary>Read the transcript</summary>
+        <ol>
+          <!-- transcript --><li>PLACEHOLDER</li><!-- /transcript -->
+        </ol>
+      </details>
+    </div>
+    <dl class="speed-facts">
+      <div><dt>Sooner</dt><dd>Asks the processor to raise its speed sooner.</dd></div>
+      <div><dt>Longer</dt><dd>Asks it to hold that speed longer.</dd></div>
+      <div><dt>Plugged in</dt><dd>It works while your PC is plugged in.</dd></div>
+      <div><dt>Within limits</dt><dd>This isn’t overclocking: the maker’s limits stay in force.</dd></div>
+    </dl>
+    <p class="hint">Unsigned preview, tested on virtual machines only. On the Performance page, <strong>Check the effect</strong> compares the work done with and without the profile on your PC. PerfLimiter for Mac is a separate app with <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">its own page</a>.</p>
+  </div>
+</section>
 <section id="demo" class="how wrap">
   <div class="how-intro"><p class="kicker">First steps</p><h2>Try it on one app.</h2><p>Start with something unimportant. Keep the work the same while you compare.</p></div>
   <ol class="steps">

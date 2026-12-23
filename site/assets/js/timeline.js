@@ -135,9 +135,9 @@ export function spin(was, dt, setting, pace = 0) {
 /* How fast the page moves, in windows a second. A jump by a link, a new size or Back is not a movement: byHand says that a wheel, finger or key was just used. */
 export const paceOf = (pixels, height, dt, byHand) => { const d = Math.abs(pixels) / Math.max(1, height); return !(dt > 0) || d < 0.0008 || (d > 0.6 && !byHand) ? 0 : Math.min(4, d / dt); };
 
-/* The tray panel of the Windows app, as a sheet of glass. Places are [x, y, z, width] on the lid in centimetres, z towards the visitor. On a wide first screen it stands in front of the lid and faces the visitor;
+/* The Performance page of the Windows app, as a sheet of glass. Places are [x, y, z, width] on the lid in centimetres, z towards the visitor. On a wide first screen it stands in front of the lid and faces the visitor;
    with the first turn of the wheel it goes back to its rest in the lid. A tall window has the same picture under its words instead, so there it stays in the lid. */
-export const SHEET = { size: [336, 605], rest: [0, -7.75, 0, 6.4], out: [-0.5, -5.5, 3.6, 7], turn: [3, -17, -3.4] };
+export const SHEET = { size: [743, 487], rest: [0, -7.75, 0, 10.5], out: [-0.2, -5.6, 3.6, 16], turn: [3, -14, -2.4] };
 
 /* Everything the renderer needs apart from measured values, which the page adds. */
 export function mechanics(p, isTall = false) {
