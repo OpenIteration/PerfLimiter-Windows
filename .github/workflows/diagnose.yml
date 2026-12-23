@@ -1,0 +1,26 @@
+name: Diagnose
+on:
+  push:
+    branches: [diagnose]
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        n: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          ./build.ps1
+          dotnet build tests/Checks.csproj -c Release -nologo -v q -o out/checks
+          $env:PERFLIMITER_DATA = Join-Path $pwd 'out\data'
+          ./out/checks/Checks.exe recover 60
+          exit $LASTEXITCODE

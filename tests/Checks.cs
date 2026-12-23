@@ -27,6 +27,7 @@ namespace PerfLimiter.Tests
             if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(90000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
+            if (how == "recover") { Power.Recover(int.Parse(a[1])); return failed == 0 ? 0 : 1; }
             var parts = new (string, Action)[] { ("logic", Logic.Run), ("power", Power.Run), ("limits", Limits.Run), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
             foreach (var (name, run) in parts)
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
@@ -94,6 +95,26 @@ namespace PerfLimiter.Tests
         static bool Once() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"); return k?.GetValue("PerfLimiter.Restore") != null; }
         static string Cmd(string f, string a) { using var p = Checks.Start(f, a, true); string s = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return s; }
 
+        // The power-cut case again and again, with everything that can be seen when it goes wrong.
+        internal static void Recover(int times)
+        {
+            string before = All(), path = Data.File("restore.txt"); var clock = Stopwatch.StartNew(); int odd = 0;
+            string See() => $"{clock.ElapsedMilliseconds} ms plan {(All() == before ? "normal" : "changed")}, journal {File.Exists(path)}, once {Once()}, processes " + string.Join(" ", Process.GetProcessesByName("Checks").Select(p => { try { return p.Id + "@" + (DateTime.Now - p.StartTime).TotalMilliseconds.ToString("0"); } catch (Exception x) { return x.GetType().Name; } }));
+            Console.WriteLine(See());
+            for (int i = 0; i < times; i++)
+            {
+                var log = new List<string>();
+                using (var owner = Checks.Start(Processes.OwnPath, "--own-power", true)) { log.Add("A said " + owner.StandardOutput.ReadLine() + " | " + See()); Checks.Stop(owner); bool back = Checks.Until(() => All() == before && !PowerPlan.Changed); log.Add("A back " + back + " | " + See()); }
+                using (var owner = Checks.Start(Processes.OwnPath, "--own-power", true))
+                {
+                    string said = owner.StandardOutput.ReadLine(); log.Add("B said " + said + " | " + See()); using (var g = Process.GetProcessById(int.Parse(said.Split(' ')[1]))) { g.Kill(); g.WaitForExit(); } log.Add("B guard dead | " + See()); Checks.Stop(owner); log.Add("B owner dead | " + See());
+                    Thread.Sleep(600); log.Add("B later | " + See()); bool good = All() != before && Once() && File.Exists(path);
+                    using var r = Checks.Start(Processes.OwnPath, "--restore"); r.WaitForExit(); log.Add("B restore " + r.ExitCode + " | " + See()); good &= All() == before && !Once() && !File.Exists(path);
+                    if (!good) { odd++; Console.WriteLine("ODD round " + i + "\n   " + string.Join("\n   ", log)); }
+                }
+            }
+            Checks.Is(odd == 0, times + " power cuts", odd + " odd"); Console.WriteLine(See());
+        }
         internal static void Run()
         {
             string before = All(); Checks.Info("plan " + before); var scheme = PowerPlan.Active();
