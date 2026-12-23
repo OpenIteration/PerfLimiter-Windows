@@ -56,7 +56,14 @@
 <main id="main">
 <div class="tour" id="tour">
 <div class="stage" id="stage">
-  <div class="poster"><picture><img src="./assets/shots/top.webp" alt="A mechanical gauge opens to reveal the PerfLimiter dashboard for Windows." width="2400" height="1200" fetchpriority="high"></picture></div>
+  <div class="poster"><picture>
+      <source media="(max-aspect-ratio: 9/10) and (min-aspect-ratio: 1/2)" type="image/avif" srcset="./assets/shots/top-tab.avif" width="1200" height="1600">
+      <source media="(max-aspect-ratio: 9/10) and (min-aspect-ratio: 1/2)" type="image/webp" srcset="./assets/shots/top-tab.webp" width="1200" height="1600">
+      <source media="(max-aspect-ratio: 9/10)" type="image/avif" srcset="./assets/shots/top-tall.avif" width="780" height="1688">
+      <source media="(max-aspect-ratio: 9/10)" type="image/webp" srcset="./assets/shots/top-tall.webp" width="780" height="1688">
+      <source type="image/avif" srcset="./assets/shots/top-1400.avif 1400w, ./assets/shots/top.avif 2400w" sizes="200vh">
+      <img src="./assets/shots/top.webp" width="2400" height="1200" alt="PerfLimiter’s tray panel for Windows on a sheet of glass in front of an open metal gauge. Processor at 22%, memory at 26%, no graphics hardware. Below the graphs are five profiles and the button Release everything." fetchpriority="high">
+    </picture></div>
   <canvas id="scene" aria-hidden="true"></canvas>
   <p class="tag tag-power" aria-hidden="true" hidden>GPU activity</p><p class="tag tag-work" aria-hidden="true" hidden>Video memory</p>
   <p class="tag tag-read" aria-hidden="true" hidden>Memory in use</p><p class="tag tag-write" aria-hidden="true" hidden>Memory alert</p>
@@ -83,6 +90,7 @@
     <p class="facts">Free and open source · Windows 10/11 · x64</p>
     <p class="note">Unsigned · 0.2.0-preview.3 · <a href="#download">Install and verify</a></p>
     <p class="other" hidden><a href="https://openiteration.github.io/PerfLimiter/?platform=mac">On a Mac? Open the Mac site</a></p>
+    <figure class="sheet"><img src="./assets/img/panel-glass.webp" width="336" height="605" alt="The PerfLimiter tray panel on Windows 11: processor at 22%, memory at 26%, no graphics hardware, five profiles and the button Release everything."><figcaption>The app’s own panel, on a virtual Windows 11 PC.</figcaption></figure>
   </div>
   <p class="cue" aria-hidden="true"><i></i>Scroll to explore</p>
   <nav class="pick" id="chapters" aria-labelledby="pick-h"><h2 id="pick-h">Explore the instrument</h2><ol><li><a href="#gpu" data-spot="gpu"><b>01</b><span>GPU<em>See your graphics.</em></span></a></li>

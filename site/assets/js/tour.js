@@ -83,7 +83,7 @@ const EXHIBITS = line.CHAPTERS.slice(1), GO = 0.66, OPEN = 0.72, JUMP = 0.52;
 const setting = (kind, p) => hold[kind] ?? line.stepAt(kind, p);
 /* A place in the tour once everything has settled there. The picture behind a plate and the first frame after it both come from here. */
 function settled(p, own = false) {
-  const at = (kind) => (own ? setting(kind, p) : line.stepAt(kind, p)), gpu = at('gpu'), cpu = at('cpu'), llm = at('llm'), m = line.mechanics(p);
+  const at = (kind) => (own ? setting(kind, p) : line.stepAt(kind, p)), gpu = at('gpu'), cpu = at('cpu'), llm = at('llm'), m = line.mechanics(p, tall);
   const power = gpu / 100, work = power;
   if (own && hold.gpu != null) m.dial = line.dialAngle(gpu); if (own && hold.cpu != null) m.shutter = cpu === 100 ? 0 : line.SHUT;
   const c = own ? versus.k : 0; let cam = line.cameraAt(p, tall, W / H); if (c) cam = line.blend(cam, line.faceOn(tall, W / H), line.smooth(0, 1, c));
@@ -106,7 +106,7 @@ function tick(now) {
 
   // Settings: words change at measured steps only, the parts move smoothly toward them.
   const gpu = setting('gpu', p), cpu = setting('cpu', p), fans = setting('fans', p), llm = setting('llm', p);
-  const m = line.mechanics(p), at = reading(), goal = settled(p, true);
+  const m = line.mechanics(p, tall), at = reading(), goal = settled(p, true);
   for (const [k, v, tau] of [['power', goal.power, 0.09], ['work', goal.work, 0.09], ['own', goal.chosen, 0.12], ['read', goal.read, 0.12], ['write', goal.write, 0.12], ['ai', goal.aiOwn, 0.12]]) busy = toward(k, v, dt, tau) || busy;
   busy = toward('mine', hold.gpu == null ? 0 : 1, dt, 0.1) || busy; if (hold.gpu != null) busy = toward('dial', line.dialAngle(hold.gpu), dt, 0.12) || busy; else if (!eased.mine) eased.dial = m.dial;
   m.dial += ((eased.dial ?? m.dial) - m.dial) * eased.mine;
@@ -411,7 +411,7 @@ async function load() {
   loading ??= (async () => {
     try {
       const { createWorld } = await import('./scene.js');
-      const w = await createWorld(canvas, { base: './assets/scene/', menu: './assets/img/lid.png', lost });
+      const w = await createWorld(canvas, { base: './assets/scene/', menu: { src: './assets/img/panel-glass.webp', ...line.SHEET }, words: (level) => `${level}% SAMPLE`, lost });
       if (!live()) { loading = null; w.dispose(); return; }
       measure(); await w.warm(settled(place(scrollY), true)).catch(() => { /* prepared with the first picture */ });
       if (!live()) { loading = null; w.dispose(); return; }

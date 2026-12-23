@@ -7,14 +7,6 @@
 .hero .actions { column-gap: 1.15rem; }
 .hero .tour-link { font-size: 1rem; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .hero .lead { max-width: 26em; }
-/* In the non-WebGL view the same lid holds the actual Windows dashboard. */
-.stage .poster:not(.late) picture { display:block; position:absolute; inset:auto; top:0; left:68.5%; height:100%; aspect-ratio:2; transform:translateX(-68.5%); }
-.stage .poster:not(.late) picture img { width:100%; height:100%; inset:0; transform:none; object-fit:fill; }
-.stage .poster:not(.late) picture::after {
-  content:""; position:absolute; top:4.1%; left:55.95%; width:20.1%; height:45.3%;
-  transform:skewX(3.45deg) skewY(-1.6deg); border-radius:5.5%;
-  box-shadow:0 0 0 2px #101216; background:#111419 url(./img/lid.png) center / 100% 100% no-repeat;
-}
 .hero h1 { font-size:clamp(2.6rem,5.45vw,6.25rem); }
 .hero .btn-lg { padding-inline:22px; }
 .live .body { display:block; }
@@ -66,7 +58,6 @@
   .how, .download-grid, .faq { grid-template-columns:minmax(0,1fr); gap:2rem; }
   .faq > details,.faq > h2 { grid-column:1; grid-row:auto; }
   .faq { gap:1.4rem; }
-  .stage .poster:not(.late) picture { top:auto; bottom:0; left:50%; height:auto; width:min(220vw,117svh); transform:translateX(-71%); }
   .hero .note::before { height:104svh; }
   .hero .other { margin:4px 0; }
   .desktop .menubar,.live .desktop .menubar { position:static; order:3; margin-top:auto; }
@@ -77,7 +68,6 @@
   .desktop .popover,.live .desktop .popover { position:static; order:1; width:min(72vw,calc(46svh * .555)); margin:14px 20px 12px auto; }
 }
 @media(max-width:940px) and (min-aspect-ratio:9/10) {
-  html:not(.live) .stage .poster:not(.late) picture { top:0; bottom:auto; left:100%; height:100%; width:auto; transform:translateX(-84%); }
   html:not(.live) .hero h1 { font-size:5.5vw; }
 }
 @media(max-width:500px) {
@@ -90,7 +80,6 @@
 @media(max-height:715px) and (max-width:500px) {
   .hero-copy { padding-top:12px; }
   .hero h1 { font-size:2.1rem; }
-  .stage .poster:not(.late) picture { width:98svh; }
   .live #gpu .body, .live #local-ai .body { display:block; }
   .live .copy .body { font-size:.94rem; }
 }
@@ -131,3 +120,5 @@
 .find-note a { color:var(--text); }
 @media(max-width:760px) { .find-intro, .find-group ul { grid-template-columns:minmax(0,1fr); } }
 .find { scroll-margin-top:90px; }
+/* The panel is 336 pixels wide, so it is never drawn much larger. */
+@media (max-aspect-ratio:9/10) { .sheet { width:min(100%,372px); } }
