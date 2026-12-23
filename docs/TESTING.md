@@ -2,7 +2,7 @@
 
 Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 11, Windows Server 2025 and Windows Server 2022. The run stops if one check fails. Nothing is skipped quietly: a part that a machine can’t do is printed as `SKIPPED`.
 
-**[Results of this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/51221277995)**: all passed. 132 checks on Windows 11, 132 checks on Windows Server 2025, 132 checks on Windows Server 2022.
+**[Results of this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/51222333332)**: all passed. 132 checks on Windows 11, 132 checks on Windows Server 2025, 132 checks on Windows Server 2022.
 
 ## What is measured
 
@@ -10,16 +10,16 @@ Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 
 
   | Machine | Before | Limit 20% | Limit 45% | 45%, one more process | After |
   | --- | --- | --- | --- | --- | --- |
-  | Windows 11 | 96.5% | 17.8% | 40.5% | 50.4% | 96.9% |
-  | Windows Server 2025 | 97.1% | 17.5% | 47.7% | 39.5% | 95.2% |
-  | Windows Server 2022 | 99.7% | 18.8% | 42.3% | 42.4% | 99.8% |
+  | Windows 11 | 96.8% | 16.7% | 43.7% | 51.6% | 96.4% |
+  | Windows Server 2025 | 97.2% | 21.0% | 49.1% | 40.5% | 97.2% |
+  | Windows Server 2022 | 97.4% | 22.8% | 46.3% | 40.3% | 100.6% |
 
   The share is measured over two seconds, so single values lie some points above or below the limit.
 - **Crash.** The app is killed while a limit and a profile are on. The limited program must be back at full speed, and every value of the power plan must be what it was before. Then both PerfLimiter processes are killed, and the restore for the next sign-in has to do the same.
 - **Power plan.** Fourteen values are compared before and after each profile. Windows’ own `powercfg` has to show the same limit.
 - **NVIDIA.** A simulated card. Nothing above its normal limit, below its range or for an unknown card may ever be written, and the earlier limit has to come back, also when the app disappears.
 - **Leaks.** 600 readings and 240 page changes. Memory and handles must not grow.
-- **In the tray.** Processor time over 20 seconds: 0.00 to 0.02% of the machine, with 42 to 72 MB of private memory.
+- **In the tray.** Processor time over 20 seconds: 0.00 to 0.06% of the machine, with 42 to 71 MB of private memory.
 - **Interface.** The real windows on a real desktop: every page in dark and light, a name for screen readers on every control, no squeezed text, and what the buttons really do. The test takes pictures of it, and only counts one if the app is in front.
 - **The shipped file.** The same `PerfLimiter.exe` that is in the ZIP and the installer: start, second start, `--quit`, kill, end of a Windows session.
 - **The installer.** Installs for one person, updates over a running copy, uninstalls, and leaves Windows as it was.
