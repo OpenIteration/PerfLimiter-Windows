@@ -1,4 +1,4 @@
-A new app: Windows 11 look in dark and light, a small panel next to the clock, profiles, limits for whole apps, and an installer.
+Preview 2 fixes one thing: the Apps page read app pictures with one background job for every app on every visit, which built up threads and handles while you switched pages. It now reads each picture once. If you use 0.2.0-preview.1, quit it, then install this version over it or replace the file.
 
 **This is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. Windows 10 and physical PCs are untested. SmartScreen may warn you about an unknown publisher. Leave your Windows protections on and compare the SHA-256 first.
 
@@ -8,6 +8,7 @@ A new app: Windows 11 look in dark and light, a small panel next to the clock, p
 - For Windows 11, or Windows 10 version 1903 and later, 64-bit Intel or AMD.
 
 **New since 0.1.0-preview.1**
+- A new app: Windows 11 look in dark and light, a small panel next to the clock, and an installer.
 - A CPU limit now covers all processes of an app, several apps at once, and can apply every time an app runs.
 - Balanced, Gaming, Local AI, Quiet and Power saving, or your own limit for the whole processor. “Check the effect” measures the difference.
 - CPU speed, video memory, battery health, and one hour of history. Temperature, power and fan speed where the PC reports them.
