@@ -1,6 +1,7 @@
 // The running app: engine, tray icon, windows, and an orderly end.
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -87,7 +88,7 @@ namespace PerfLimiter.Ui
             if (leaving) return;
             if (main is { IsActive: true }) main.Note(text, problem); else tray.ShowBalloonTip(6000, title, text, problem ? F.ToolTipIcon.Warning : F.ToolTipIcon.Info);
         }
-        internal async void ReleaseAll() { string bad = await Task.Run(() => Engine.ReleaseAll()); Say("PerfLimiter", bad ?? "Everything is back to normal.", bad != null); Refresh(); }
+        internal async void ReleaseAll() { string bad = await Task.Run(() => Engine.ReleaseAll()); int kept = Engine.Paused; Say("PerfLimiter", bad ?? "Everything is back to normal." + (kept > 0 ? " Saved limits stay saved and apply when their app is opened again." : ""), bad != null); Refresh(); }
         internal async void LookForUpdate(bool asked = false)
         {
             string today = DateTime.UtcNow.ToString("yyyy-MM-dd"); if (!asked && (!Engine.Settings.Is("updates") || Engine.Settings["updates.day"] == today)) return;
@@ -134,7 +135,7 @@ namespace PerfLimiter.Ui
         }
         internal void Refresh()
         {
-            var e = shell.Engine; var r = e.Now; tiles[0].Set(U.N(r.Cpu, "%"), double.IsNaN(r.Mhz) ? "" : U.N(r.Mhz / 1000, " GHz", "0.00"), r.At); var g = e.Gpus.All.Count > 0 ? e.Gpus.All[0] : null;
+            var e = shell.Engine; var r = e.Now; tiles[0].Set(U.N(r.Cpu, "%"), double.IsNaN(r.Mhz) ? "" : U.N(r.Mhz / 1000, " GHz", "0.00"), r.At); var g = e.Gpus.All.OrderByDescending(x => double.IsNaN(x.Load) ? -1 : x.Load).FirstOrDefault();
             tiles[1].Set(g == null ? "–" : U.N(g.Load, "%"), g == null ? "No graphics hardware" : U.N(g.Temperature, " °C") is "–" ? "" : U.N(g.Temperature, " °C"), r.At); tiles[2].Set(U.N(r.Memory, "%"), U.Gb(r.MemoryUsed) + " used", r.At);
             var rules = e.ActiveRules(); state.Text = e.Profile == Profile.All[0] && rules.Length == 0 && !e.GpuLimit.On ? "Nothing is changed. Windows decides." : string.Join(". ", MainWindow.ChangedList(e)) + "."; free.IsEnabled = e.Changed;
         }

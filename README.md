@@ -13,14 +13,15 @@ This is the Windows app. The [Mac app](https://github.com/OpenIteration/PerfLimi
 ## What it does
 
 - **Watch:** CPU use and speed, graphics load and video memory, memory, battery. Temperature, power and fan speed where the PC reports them. Graphs for two minutes or one hour.
-- **Limit one app:** a share from 5 to 95% for all processes of the app together. It can apply every time the app runs.
-- **Limit the whole processor:** a maximum speed, and processor boost on or off. “Check the effect” measures the difference on your PC.
+- **Limit one app:** a share from 5 to 95% for all processes of the app together. For 15 minutes, while it runs, or every time the app is opened.
+- **Limit the whole processor:** the maximum processor state of Windows, and processor boost on or off. “Check the effect” measures the difference on your PC.
 - **Profiles:** Balanced, Gaming, Local AI, Quiet, Power saving.
-- **NVIDIA power limit:** between the card’s minimum and its normal limit, never above. So far tested only with a simulated card.
+- **NVIDIA power limit:** lower only, never above the limit the card had before. Off until you allow experimental controls, because it has only been tested with a simulated card.
+- **Cooling & power:** what your PC reports about fans, controllers, graphics cards, sensors and power, device by device, and the official tool for what PerfLimiter can’t do.
 - **Battery:** health, charging power and capacity, if the battery reports them.
 - **This PC:** a list of what works on this computer, and the reason if something doesn’t.
 
-It never overclocks, controls no fans, sets no charge limit and installs no driver. Those need parts that differ for every maker. The app names your maker’s own tool instead.
+It never overclocks, controls no fans yet, sets no charge limit and installs no driver. Fans and charge limits work differently for every maker, so the app names the tool that fits.
 
 ## Install
 

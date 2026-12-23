@@ -1,5 +1,5 @@
 // The NVIDIA power limit needs administrator rights. Only this small part gets them: a second copy of the program that
-// knows two commands. It accepts nothing above the card's normal limit, and puts the earlier limit back when the app
+// knows two commands. It accepts nothing above the card's normal limit or above the limit it had before, and puts the earlier limit back when the app
 // asks, ends or crashes. The driver also forgets the limit when the PC restarts.
 using System;
 using System.Collections.Generic;
@@ -49,8 +49,9 @@ namespace PerfLimiter
                 if (p.Length != 3 || p[0] != "set" || !int.TryParse(p[2], NumberStyles.None, CultureInfo.InvariantCulture, out int mw)) return "Unknown command.";
                 var s = nv.Read().Find(x => x.Uuid == p[1]);
                 if (s == null || s.Usual == 0) return "This card has no adjustable power limit.";
-                if (mw < s.Min || mw > Math.Min(s.Usual, s.Max)) return "Outside the range the driver allows.";
                 int old = before.TryGetValue(p[1], out var b) ? b.Old : s.Limit;
+                if (mw < s.Min || mw > Math.Min(s.Usual, s.Max)) return "Outside the range the driver allows.";
+                if (mw > old) return "That is above the limit the card had before. PerfLimiter only lowers it.";
                 before[p[1]] = (old, mw);
                 string bad = nv.SetLimit(p[1], mw);
                 if (bad == null && nv.Read().Find(x => x.Uuid == p[1])?.Limit != mw) bad = "The driver kept another limit.";

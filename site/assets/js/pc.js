@@ -8,7 +8,8 @@ document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.o
 const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
 const mobile = navigator.userAgentData?.mobile || /iPad|iPhone|Windows Phone|Android/i.test(navigator.userAgent);
 if (!mobile && /Windows|Win32|Win64/i.test(platform)) {
-  document.getElementById('pc-version').textContent = 'Windows detected · x64 · 0.2.0-preview.3';
+  // Which Windows runs here is a guess by the browser. What the package is made for is a fact and stands below it.
+  document.getElementById('pc-version').firstChild.textContent = 'Windows detected. Preview ';
 } else if (!mobile && /Mac/i.test(platform) && navigator.maxTouchPoints < 2) {
   document.querySelector('.other').hidden = false;
 }
@@ -31,3 +32,15 @@ for (const copy of document.querySelectorAll('.copy-hash')) {
     setTimeout(() => { copy.textContent = 'Copy hash'; }, 2300);
   });
 }
+
+// Find my cooling options: a filter over what is already on the page. Nothing is read from the visitor's PC.
+const find = document.getElementById('cooling');
+const pick = find.querySelector('.find-pick');
+function choose(name) {
+  for (const b of pick.children) b.setAttribute('aria-pressed', b.dataset.find === name);
+  for (const g of find.querySelectorAll('.find-group')) g.hidden = g.dataset.group !== name;
+}
+pick.addEventListener('click', (e) => { if (e.target.dataset.find) choose(e.target.dataset.find); });
+pick.hidden = false;
+find.classList.add('picked');
+choose('board');

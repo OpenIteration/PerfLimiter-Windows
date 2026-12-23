@@ -5,6 +5,15 @@ Preview 3 makes putting your settings back more reliable. If you use 0.2.0-previ
 - If the power settings were restored outside the app, it could go on showing a profile that was no longer on. It now goes back to Balanced and tells you.
 - Changing pages quickly built up threads and handles. App pictures are now read once.
 
+**New since 0.2.0-preview.1**
+- **Cooling & power** looks at the fans, USB controllers, graphics cards and sensors your PC reports. For each one it says what it can read, what it can change, and which official tool fits otherwise. The scan only reads.
+- A limit for one app can end by itself after 15 minutes.
+- **Release** keeps your saved rules. The app you are using is free at once, and the rule applies again when you open the app anew. **Forget the saved rule** deletes it.
+- The temperature on the overview always comes from one named sensor. If that sensor changes, the graph starts a new line.
+- “Maximum processor state” replaces “speed”: Windows takes it as a policy, and your processor may run at another speed.
+- The NVIDIA power limit is off until you allow experimental controls. It never goes above the limit your card had before.
+- A memory alert comes at most every 10 minutes for one app.
+
 **This is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. Windows 10 and physical PCs are untested. SmartScreen may warn you about an unknown publisher. Leave your Windows protections on and compare the SHA-256 first.
 
 **Download**
@@ -22,8 +31,8 @@ Preview 3 makes putting your settings back more reliable. If you use 0.2.0-previ
 - Start with Windows and an update check. Both are off until you switch them on.
 
 **Known limits**
-- No fan control, no charge limit, no power limit for AMD and Intel graphics. The app names your maker’s tool.
-- The NVIDIA power limit has only been tested with a simulated card. It never goes above the normal limit.
+- No fan control, no charge limit, no power limit for AMD and Intel graphics. The app names the tool that fits. Reading a Corsair Commander PRO is new and has only been tested with a simulated one.
+- The NVIDIA power limit has only been tested with a simulated card.
 - Most PCs report no CPU temperature to programs without a driver. PerfLimiter installs none.
 - Apps that run as administrator can’t be limited.
 

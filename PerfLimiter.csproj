@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="src\**\*.cs" />
     <EmbeddedResource Include="src\Ui\Theme.xaml" LogicalName="Theme.xaml" />
+    <EmbeddedResource Include="data\tools.json" LogicalName="tools.json" />
   </ItemGroup>
 </Project>

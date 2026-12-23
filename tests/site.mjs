@@ -27,6 +27,9 @@ for (const m of html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) ok(await r
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])); for (const m of html.matchAll(/href="#([^"]+)"/g)) ok(ids.has(m[1]), 'target exists: #' + m[1]);
 const secret = /0x[0-9a-f]{40}|bc1[0-9a-z]{20}/i; for (const f of await readdir(root + 'assets/js')) ok(!secret.test(await readFile(root + 'assets/js/' + f, 'utf8')) || f === 'scene.js', 'no address in ' + f);
 
+const list = JSON.parse(await readFile(new URL('../data/tools.json', import.meta.url), 'utf8')); ok(list.tools.every((t) => html.includes(`href="${t.url}"`) && html.includes('<h4>' + t.name + '</h4>')), 'every tool the app knows is on the page, without scripts');
+ok(!/universal fan control|undervolt|guaranteed/i.test(html), 'no promise the app can’t keep');
+
 // ---- the page
 const ua = (s) => `Mozilla/5.0 (${s}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`;
 const people = [['windows', 1440, 900, ua('Windows NT 10.0; Win64; x64'), 'Win32'], ['laptop', 1280, 640, ua('Windows NT 10.0; Win64; x64'), 'Win32'], ['mac', 1280, 800, ua('Macintosh; Intel Mac OS X 10_15_7'), 'MacIntel'], ['phone', 390, 800, ua('Linux; Android 15; Pixel 9'), 'Linux armv81'], ['still', 1280, 800, ua('Windows NT 10.0; Win64; x64'), 'Win32']];
@@ -40,11 +43,12 @@ await Promise.all(people.map(async ([who, width, height, userAgent, platform]) =
   ok(await page.locator('.hero [data-pc]').isVisible(), who + ': Windows download is on the first screen');
   ok(await page.locator('.hero .other').isVisible() === (who === 'mac'), who + ': only Mac visitors get the link to the Mac site');
   if (out) await page.screenshot({ path: `${out}/${who}-0.png` });
-  for (const id of ['gpu', 'cpu', 'fans', 'local-ai', 'hand-back', 'demo', 'shots-h', 'download', 'faq']) {
+  for (const id of ['gpu', 'cpu', 'fans', 'local-ai', 'hand-back', 'demo', 'cooling', 'shots-h', 'download', 'faq']) {
     await page.evaluate((i) => { const e = document.getElementById(i), live = document.documentElement.classList.contains('live') && e.matches('.ch'); scrollTo({ top: e.getBoundingClientRect().top + scrollY + (live ? e.offsetHeight * (i === 'hand-back' ? 0.99 : 0.5) - innerHeight / 2 : -20), behavior: 'instant' }); }, id);
     await page.waitForTimeout(who === 'still' ? 250 : 1500); if (out) await page.screenshot({ path: `${out}/${who}-${id}.png` });
     ok(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${who}: nothing sticks out sideways at ${id}`);
   }
+  await page.locator('.find-pick button').first().scrollIntoViewIfNeeded(); for (const b of await page.locator('.find-pick button').all()) { await b.click(); const k = await b.getAttribute('data-find'); ok(await page.locator('.find-group:visible').count() === 1 && await page.locator(`[data-group=${k}] li:visible`).count() > 1, `${who}: ${k} shows its own options`); if (out && k !== 'board') await page.locator('#cooling').screenshot({ path: `${out}/${who}-find-${k}.png` }); }
   for (const q of await page.locator('.faq summary').all()) { await q.click(); } ok(await page.locator('.faq details[open] p').count() === await page.locator('.faq details').count(), who + ': every question opens');
   ok(await page.evaluate(() => [...document.images].filter((i) => i.currentSrc && i.complete && !i.naturalWidth).length) === 0, who + ': no broken picture');
   ok(wrong.length === 0, who + ': no error in the browser', wrong.join(' | ')); ok(loads.length === 0, who + ': nothing downloads by itself'); ok(away.length === 0, who + ': no request leaves the site', away.join(' ')); await c.close();
