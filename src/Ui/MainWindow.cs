@@ -123,6 +123,8 @@ namespace PerfLimiter.Ui
 
         // ---- apps
         static readonly Dictionary<string, ImageSource> pictures = new(StringComparer.OrdinalIgnoreCase);
+        // New pictures are read one after the other, on one thread. Known ones need no work at all.
+        static Task loading = Task.CompletedTask;
         static ImageSource Picture(string path)
         {
             lock (pictures) if (pictures.TryGetValue(path, out var known)) return known; ImageSource s = null;
@@ -142,7 +144,7 @@ namespace PerfLimiter.Ui
                 var known = rows.ToDictionary(r => r.Path, StringComparer.OrdinalIgnoreCase); var keep = new HashSet<string>(want.Select(a => a.Path), StringComparer.OrdinalIgnoreCase); for (int i = rows.Count - 1; i >= 0; i--) if (!keep.Contains(rows[i].Path)) rows.RemoveAt(i);
                 foreach (var a in want)
                 {
-                    if (!known.TryGetValue(a.Path, out var r)) { r = new AppRow { Path = a.Path }; rows.Add(r); order = true; var fresh = r; Task.Run(() => { var p = Picture(fresh.Path); Dispatcher.BeginInvoke(new Action(() => fresh.Picture = p), DispatcherPriority.Background); }); }
+                    if (!known.TryGetValue(a.Path, out var r)) { r = new AppRow { Path = a.Path }; rows.Add(r); order = true; var fresh = r; lock (pictures) if (pictures.TryGetValue(a.Path, out var ready)) { r.Picture = ready; fresh = null; } if (fresh != null) loading = loading.ContinueWith(_ => { var p = Picture(fresh.Path); Dispatcher.BeginInvoke(new Action(() => fresh.Picture = p), DispatcherPriority.Background); }, TaskScheduler.Default); }
                     r.App = a; r.Name = a.Parts.Count > 1 ? $"{a.Name}  ({a.Parts.Count})" : a.Name; r.Load = double.IsNaN(a.Cpu) ? 0 : a.Cpu; r.Bytes = a.Memory; r.Cpu = U.N(a.Cpu, "%", a.Cpu >= 9.95 ? "0" : "0.0"); r.Memory = U.Gb(a.Memory); r.Gpu = double.IsNaN(a.Gpu) ? "–" : U.N(a.Gpu, "%"); var rule = e.RuleFor(a.Path); r.Badge = rule is { Percent: > 0, Covered: > 0 } ? $"≤ {rule.Percent}%" : "";
                 }
                 if (!order) return; var sorted = (sort switch { "memory" => rows.OrderByDescending(r => r.Bytes), "name" => rows.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase), _ => rows.OrderByDescending(r => Math.Round(r.Load, 1)).ThenByDescending(r => r.App.Window).ThenByDescending(r => r.Bytes) }).ToList();
