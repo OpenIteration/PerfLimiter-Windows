@@ -251,8 +251,9 @@ namespace PerfLimiter
                 if (PowerPlan.ChangedScheme() is { } s && s != PowerPlan.Active()) { Back(); Tell("Power plan", "You switched the Windows power plan, so PerfLimiter went back to Balanced.", false); }
                 else if (PowerPlan.Changed && !PowerPlan.Holds()) { Back(); Tell("Power plan", "Another program changed the processor settings. That choice stays, and PerfLimiter went back to Balanced.", false); }
                 else if (PowerPlan.Changed && !Guard.Alive) Guard.Protect();
+                else if (!PowerPlan.Changed && Profile.Wants().Count > 0) { Back(); Tell("Power plan", "The original Windows power settings were restored, so PerfLimiter went back to Balanced.", false); }
             }
-            catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException) { Tell("Power plan", e.Message, true); }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { Tell("Power plan", e.Message, true); }
         }
         void Back() { PowerPlan.Restore(); Awake.Set(false); Profile = Profile.All[0]; Custom = false; if (!NeedsGuard) Guard.End(); }
 
@@ -286,7 +287,7 @@ namespace PerfLimiter
             {
                 var bad = new List<string>();
                 foreach (var r in Rules) try { int p = r.Percent; Release(r); if (!forget && r.Keep) r.Percent = p; } catch (Win32Exception e) { bad.Add(r.Name + ": " + e.Message); }
-                try { if (!PowerPlan.Restore()) bad.Add("Some power settings are still changed."); } catch (Exception e) when (e is TimeoutException or IOException or Win32Exception) { bad.Add(e.Message); }
+                try { if (!PowerPlan.Restore()) bad.Add("Some power settings are still changed."); } catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException or Win32Exception) { bad.Add(e.Message); }
                 Awake.Set(false); Profile = Profile.All[0]; Custom = false;
                 if (GpuLimit.Release() is { } g) bad.Add("GPU: " + g);
                 if (forget) { Settings["profile"] = ""; Tidy(); }

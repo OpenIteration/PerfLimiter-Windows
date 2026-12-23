@@ -59,12 +59,14 @@ namespace PerfLimiter.Tests
             d.Invoke(() => { w.WindowState = WindowState.Normal; w.Go("overview"); }); Thread.Sleep(1300); d.Invoke(() => Click(w, "Release everything")); Checks.Is(Checks.Until(() => !s.Engine.Changed && !PowerPlan.Changed), "Release everything");
 
             using var me = Process.GetCurrentProcess(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
-            (long, int, int) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); return (me.PrivateMemorySize64 >> 10, me.HandleCount, me.Threads.Count); }
-            // Windows opens and closes some handles of its own (threads, timers), so one round alone says little. A leak grows in every round:
-            // the middle one of eight rounds has to stay near zero, and the last four together may not go on climbing.
-            Tour(4); var at = new List<(long Kb, int Handles, int Threads)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
-            var kb = at.Skip(1).Select((x, i) => x.Kb - at[i].Kb).OrderBy(x => x).ToList(); var hs = at.Skip(1).Select((x, i) => x.Handles - at[i].Handles).OrderBy(x => x).ToList();
-            Checks.Is((kb[3] + kb[4]) / 2 < 1 << 10 && (hs[3] + hs[4]) / 2 < 10 && at[8].Kb - at[4].Kb < 6 << 10 && at[8].Handles - at[4].Handles < 30, "960 page changes leave nothing behind", "after each 120: " + string.Join(", ", at.Select(x => $"{x.Kb >> 10} MB {x.Handles} handles {x.Threads} threads")));
+            (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); return (me.PrivateMemorySize64 >> 10, me.HandleCount, me.Threads.Count, GC.GetTotalMemory(true) >> 10); }
+            // Windows opens and closes some handles of its own and keeps freed memory for a while, so single rounds go up and down. A leak shows as a trend:
+            // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages.
+            Tour(4); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+            double Trend(Func<(long Kb, int Handles, int Threads, long Own), double> f) { var y = at.Skip(2).Select(f).ToList(); double mx = (y.Count - 1) / 2.0, my = y.Average(); return y.Select((v, i) => (i - mx) * (v - my)).Sum() / y.Select((_, i) => (i - mx) * (i - mx)).Sum(); }
+            double own = Trend(x => x.Own), whole = Trend(x => x.Kb), handles = Trend(x => x.Handles);
+            Checks.Is(own < 80 && whole < 1500 && handles < 2.5, "960 page changes leave nothing behind",
+                $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
 
             d.Invoke(() => w.Close()); Checks.Is(Checks.Until(() => d.Invoke(() => !s.App.Windows.OfType<MainWindow>().Any())) && !s.Engine.Visible, "closing the window leaves it in the tray"); wake.Set(); Checks.Is(Checks.Until(() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => x.IsVisible))), "a second start brings the window back"); Thread.Sleep(400);
         }

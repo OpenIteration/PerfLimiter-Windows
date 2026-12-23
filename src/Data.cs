@@ -24,15 +24,23 @@ namespace PerfLimiter
                 byte[] all = new UTF8Encoding(false).GetBytes(string.Join("\n", lines) + "\n");
                 f.Write(all, 0, all.Length); f.Flush(true);
             }
-            if (System.IO.File.Exists(path)) System.IO.File.Replace(next, path, null); else System.IO.File.Move(next, path);
+            Patient(() => { if (System.IO.File.Exists(path)) System.IO.File.Replace(next, path, null); else System.IO.File.Move(next, path); return 0; });
         }
-        internal static string[] Read(string name)
+        /// No file: no lines. A file that cannot be read, for example while a virus scanner holds it, is something else: that throws.
+        internal static string[] Read(string name) => Patient(() =>
         {
             try { return System.IO.File.ReadAllLines(File(name)); }
-            catch (IOException) { return new string[0]; }
-            catch (UnauthorizedAccessException) { return new string[0]; }
+            catch (FileNotFoundException) { return new string[0]; }
+            catch (DirectoryNotFoundException) { return new string[0]; }
+        });
+        // Scanners and backup programs hold a file for some milliseconds. Try for a second before giving up.
+        static T Patient<T>(Func<T> work)
+        {
+            for (int i = 0; ; i++)
+                try { return work(); }
+                catch (Exception e) when (i < 20 && e is (IOException or UnauthorizedAccessException) and not (FileNotFoundException or DirectoryNotFoundException)) { System.Threading.Thread.Sleep(50); }
         }
-        internal static void Delete(string name) { try { System.IO.File.Delete(File(name)); } catch (DirectoryNotFoundException) { } }
+        internal static void Delete(string name) { try { Patient(() => { System.IO.File.Delete(File(name)); return 0; }); } catch (DirectoryNotFoundException) { } }
         internal static bool Exists(string name) => System.IO.File.Exists(File(name));
     }
 
@@ -41,10 +49,11 @@ namespace PerfLimiter
     {
         const string Name = "settings.txt";
         readonly Dictionary<string, string> all = new(StringComparer.Ordinal);
-        internal List<string> Rules = new();
+        internal List<string> Rules = new(); readonly bool unread;       // a file that could not be read is never written over
         internal Settings()
         {
-            foreach (string line in Data.Read(Name))
+            string[] lines; try { lines = Data.Read(Name); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { lines = new string[0]; unread = true; }
+            foreach (string line in lines)
             {
                 int i = line.IndexOf('=');
                 if (i <= 0) continue;
@@ -58,7 +67,7 @@ namespace PerfLimiter
             int.TryParse(this[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Max(low, Math.Min(high, n)) : usual;
         internal void Save()
         {
-            var lines = new List<string>();
+            if (unread) return; var lines = new List<string>();
             foreach (var p in all) lines.Add(p.Key + "=" + p.Value);
             foreach (string r in Rules) lines.Add("app=" + r);
             try { Data.Write(Name, lines); } catch (IOException) { } catch (UnauthorizedAccessException) { }

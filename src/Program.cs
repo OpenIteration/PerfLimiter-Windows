@@ -20,7 +20,7 @@ namespace PerfLimiter
                 case "" or "--tray": return Start(args.Length > 0);
                 case "--guard": return Guard.Run();
                 case "--gpu-agent" when args.Length == 2: return GpuAgent.Main(args[1]);
-                case "--restore": return PowerPlan.Restore() ? 0 : 3;
+                case "--restore": return PowerPlan.RestoreForSure() ? 0 : 3;
                 case "--quit": return Quit();
                 case "--report" when args.Length == 2: File.WriteAllText(args[1], Report.Make()); return 0;
                 default: return 2;
@@ -38,7 +38,7 @@ namespace PerfLimiter
         {
             for (int i = 0; i < 80; i++)
             {
-                if (!EventWaitHandle.TryOpenExisting(WakeName, out var wake)) return PowerPlan.Restore() ? 0 : 3;
+                if (!EventWaitHandle.TryOpenExisting(WakeName, out var wake)) return PowerPlan.RestoreForSure() ? 0 : 3;
                 wake.Dispose();
                 if (i % 10 == 0 && EventWaitHandle.TryOpenExisting(QuitName, out var quit)) using (quit) quit.Set();
                 Thread.Sleep(150);

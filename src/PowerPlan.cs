@@ -157,6 +157,18 @@ namespace PerfLimiter
         /// Puts every original value back. False: Windows refused some, and they stay on record for the next try.
         internal static bool Restore() => !Changed || Locked(() => { var all = Load(); Undo(all, _ => true); Store(all); return all.Count == 0; });
 
+        /// For the sign-in, the installer and the recovery process: nobody is there to press a button again, so be stubborn.
+        internal static bool RestoreForSure()
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                if (i > 0) Thread.Sleep(250);
+                try { if (Restore()) return true; } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or TimeoutException or Win32Exception) { }
+            }
+            try { if (Changed) Once(true); } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException) { }      // Windows takes the entry away when it runs it
+            return false;
+        }
+
         /// True while Windows still has the values that were set.
         internal static bool Holds() => Load().All(e => Read(e.Scheme, e.Setting, e.Ac) == (int)e.Applied);
     }

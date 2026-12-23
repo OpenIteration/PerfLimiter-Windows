@@ -1,4 +1,4 @@
-# Compatibility of PerfLimiter for Windows 0.2.0-preview.2
+# Compatibility of PerfLimiter for Windows 0.2.0-preview.3
 
 **Tested** means that the feature ran in the automated tests of this version and its effect was measured or read back. **Simulated** means that only the logic was tested, without the hardware. **Untested** means that the code exists and nobody has tried it on such a PC yet. If you try one, the report on the page This PC is the best thing to [send](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new).
 

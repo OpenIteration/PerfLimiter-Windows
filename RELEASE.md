@@ -1,4 +1,9 @@
-Preview 2 fixes one thing: the Apps page read app pictures with one background job for every app on every visit, which built up threads and handles while you switched pages. It now reads each picture once. If you use 0.2.0-preview.1, quit it, then install this version over it or replace the file.
+Preview 3 makes putting your settings back more reliable. If you use 0.2.0-preview.1, please update: quit it, then run the new installer or replace the file. There is no preview 2: its tests found these problems before it was published.
+
+**Fixed since 0.2.0-preview.1**
+- If another program, such as a virus scanner, held the file with your original power settings open at the wrong moment, that file could be lost, and the settings would not come back by themselves. It is now kept, and PerfLimiter tries again.
+- If the power settings were restored outside the app, it could go on showing a profile that was no longer on. It now goes back to Balanced and tells you.
+- Changing pages quickly built up threads and handles. App pictures are now read once.
 
 **This is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. Windows 10 and physical PCs are untested. SmartScreen may warn you about an unknown publisher. Leave your Windows protections on and compare the SHA-256 first.
 

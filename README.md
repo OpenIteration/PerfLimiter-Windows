@@ -2,9 +2,9 @@
 
 See what your PC is doing, limit one app or the whole processor, and put everything back with one click. Free, open source, one small file. It lives next to the clock.
 
-**Version 0.2.0-preview.2 is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. It has not been tried on Windows 10 or on physical PCs yet. [What is tested and what isn’t](docs/COMPATIBILITY.md).
+**Version 0.2.0-preview.3 is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. It has not been tried on Windows 10 or on physical PCs yet. [What is tested and what isn’t](docs/COMPATIBILITY.md).
 
-[Download](https://github.com/OpenIteration/PerfLimiter-Windows/releases/tag/v0.2.0-preview.2) · [Website](https://openiteration.github.io/PerfLimiter-Windows/) · [Report a problem](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new)
+[Download](https://github.com/OpenIteration/PerfLimiter-Windows/releases/tag/v0.2.0-preview.3) · [Website](https://openiteration.github.io/PerfLimiter-Windows/) · [Report a problem](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new)
 
 ![The overview on Windows 11](docs/images/overview.png)
 
@@ -26,13 +26,13 @@ It never overclocks, controls no fans, sets no charge limit and installs no driv
 
 Windows 11, or Windows 10 version 1903 and later, 64-bit Intel or AMD. Nothing else is needed.
 
-- **Installer:** `PerfLimiter-Windows-0.2.0-preview.2-x64-Setup.exe` installs for you only and needs no administrator rights. Uninstall it in Windows Settings.
-- **Portable:** extract `PerfLimiter-Windows-0.2.0-preview.2-x64.zip` and open `PerfLimiter.exe`. To remove it, quit, then delete the file and the folder `%LOCALAPPDATA%\PerfLimiter`.
+- **Installer:** `PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe` installs for you only and needs no administrator rights. Uninstall it in Windows Settings.
+- **Portable:** extract `PerfLimiter-Windows-0.2.0-preview.3-x64.zip` and open `PerfLimiter.exe`. To remove it, quit, then delete the file and the folder `%LOCALAPPDATA%\PerfLimiter`.
 
 The files have no publisher signature, because a certificate costs money. SmartScreen may warn you. Leave your Windows protections on. Check the download in PowerShell and compare the result with the `.sha256` file next to it:
 
 ```powershell
-Get-FileHash .\PerfLimiter-Windows-0.2.0-preview.2-x64-Setup.exe
+Get-FileHash .\PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe
 ```
 
 ## How it puts things back
