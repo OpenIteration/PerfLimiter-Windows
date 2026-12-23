@@ -249,6 +249,11 @@ namespace PerfLimiter.Ui
                     var v = U.T(c.Shown, 13.5, "Text", true); live[d.Key + c.Key] = v; var row = U.Cols("170,130,*", 12, U.T(c.Name, 13.5), v, U.T((c.Reason.Length > 0 ? c.Reason + " " : "") + "Source: " + c.Source + ".", 12.5, "Text2")); row.Margin = new Thickness(0, 6, 0, 0); foreach (FrameworkElement x in row.Children) x.VerticalAlignment = VerticalAlignment.Top; body.Children.Add(row);
                 }
                 if (d.Page != null) { var go = AtLeft(U.Btn("Open the control", () => Go(d.Page))); ((FrameworkElement)go).Margin = new Thickness(0, 8, 0, 0); U.Named(go, "Open the control for " + d.Name); body.Children.Add(go); }
+                if (d.Askable)
+                {
+                    var ask = U.Btn(d.Channels.Count > 0 ? "Read again" : "Read this controller", null); U.Named(ask, "Read the values of " + d.Name + " once"); var line = AtLeft(ask); ((FrameworkElement)line).Margin = new Thickness(0, 8, 0, 0); body.Children.Add(line);
+                    ask.Click += async (_, _) => { ask.IsEnabled = false; string bad = await Task.Run(() => e.AskHub()); ask.IsEnabled = true; if (refresh != mine) return; shape = null; mine(); Note(bad ?? "The controller answered. Nothing was changed.", bad != null); };
+                }
                 foreach (var a in d.Advice)
                 {
                     if (a.Tool == null) { body.Children.Add(Gap(U.T(a.Text, 13, "Text2"))); continue; }

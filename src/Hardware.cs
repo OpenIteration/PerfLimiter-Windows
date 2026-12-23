@@ -1,5 +1,5 @@
 // What cools and powers this PC, as far as Windows, its drivers and the PC's own description tell.
-// This file only reads. It opens no USB device, sends no command and needs no administrator rights.
+// This file only reads. It opens no USB device, sends no command and needs no administrator rights. Commander.cs asks one known controller, when the person wants that.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +25,7 @@ namespace PerfLimiter
     internal sealed class Advice { internal Tool Tool; internal string Text, Match; internal bool Installed, Running; }
     internal sealed class Device
     {
-        internal string Key, Kind, Name, Link; internal Route Route; internal string Reason; internal readonly List<Channel> Channels = new(); internal readonly List<Advice> Advice = new(); internal string Page;      // Page: where PerfLimiter's own control is
+        internal string Key, Kind, Name, Link; internal Route Route; internal string Reason; internal readonly List<Channel> Channels = new(); internal readonly List<Advice> Advice = new(); internal string Page; internal bool Askable;      // Page: where PerfLimiter's own control is. Askable: a known controller that is read on request
         internal static string Say(Route r) => r switch
         {
             Route.Available => "Control available", Route.Group => "Group control", Route.MonitorOnly => "Monitor only", Route.Firmware => "Managed by firmware", Route.OtherApp => "Managed by another app",
@@ -125,7 +125,7 @@ namespace PerfLimiter
         internal readonly List<Device> Devices = new(); internal string Pc = "", Summary = "";
         internal int FanSignals, HeatSensors, Controls;
 
-        internal static Scan Make(Inventory v, Reading r, IList<Gpu> gpus)
+        internal static Scan Make(Inventory v, Reading r, IList<Gpu> gpus, Commander.State hub = null)
         {
             var s = new Scan(); string board = string.Join(" ", new[] { v.Board, v.BoardModel }.Where(x => x.Length > 0)), pc = string.Join(" ", new[] { v.Maker, v.Model }.Where(x => x.Length > 0));
             s.Pc = v.Virtual ? "Virtual machine" + (pc.Length > 0 ? " (" + pc + ")" : "") : v.Laptop ? "Laptop: " + (pc.Length > 0 ? pc : "maker unknown") : "Desktop: " + (board.Length > 0 ? "mainboard " + board : pc.Length > 0 ? pc : "maker unknown");
@@ -161,6 +161,7 @@ namespace PerfLimiter
                     "psu" => "The power supply reports its values over USB to " + who + ". PerfLimiter doesn’t read them yet. Its fan and protections stay with the supply itself.",
                     _ => (a is { Running: true } ? who + " is running and manages this device. " : "") + "PerfLimiter found it by its USB number and sent it nothing. It can’t read or change it yet" + (a is { Running: true } ? "." : "; " + who + " can.")
                 };
+                if (id == Commander.Usb && v.Usb.Count(x => x == id) == 1 && d.Route != Route.OtherApp) { d.Askable = true; if (hub == null) d.Reason = "PerfLimiter found it by its USB number and sent it nothing. On request it asks for the speeds, probes and voltages. That is new and not yet tested with a real one."; else Hub(d, hub); }
                 s.Devices.Add(d);
             }
             foreach (var g in v.Usb.Where(x => !Catalog.Controllers.ContainsKey(x)).GroupBy(x => x.Substring(0, 4)).Where(g => g.Key is "1b1c" or "1e71" or "0c70"))
@@ -210,6 +211,18 @@ namespace PerfLimiter
             string N(int n, string one, string many) => n == 0 ? "No " + many : n == 1 ? "1 " + one : n + " " + many;
             s.Summary = N(s.FanSignals, "fan speed signal", "fan speed signals") + ", " + N(s.HeatSensors, "temperature", "temperatures").ToLowerInvariant() + ", " + N(boxes, "USB controller", "USB controllers").Replace("No ", "no ") + " and " + N(s.Controls, "control", "controls").Replace("No ", "no ") + " found." + (s.FanSignals == 0 && !v.Virtual ? " That doesn’t mean your PC has no fans: it means that Windows can’t see them." : " Signals are not a count of fans.");
             return s;
+        }
+        // What a Commander PRO answered. Its own setting is a target, the speed is measured, and a curve inside it can't be read.
+        static void Hub(Device d, Commander.State h)
+        {
+            string at = "Controller, " + h.At.ToString("HH:mm:ss"); d.Reason = $"Read once at {h.At:HH:mm:ss}, firmware {h.Firmware}. Making a fan faster for some minutes is prepared, but stays off until it was tested with a real controller.";
+            foreach (var f in h.Fans)
+            {
+                d.Channels.Add(new Channel { Key = "fan" + f.Index, Name = "Fan " + (f.Index + 1), Value = f.Rpm < 0 ? double.NaN : f.Rpm, Unit = "rpm", Source = at, Fan = f.Rpm >= 0, Reason = f.Plug + (f.Rpm == 0 ? ". Zero can mean stopped, no speed wire or no fan." : ". A splitter reports only one of its fans.") });
+                d.Channels.Add(new Channel { Key = "duty" + f.Index, Name = $"Fan {f.Index + 1} setting", Value = f.Duty, Unit = "%", Intended = true, Text = f.Duty < 0 ? "Curve or target" : null, Source = at, Reason = f.Duty < 0 ? "It runs inside the controller and can’t be read back." : "A fixed setting, not a measured speed." });
+            }
+            for (int i = 0; i < 4; i++) if (!double.IsNaN(h.Probes[i])) d.Channels.Add(new Channel { Key = "probe" + i, Name = "Probe " + (i + 1), Value = h.Probes[i], Unit = "°C", Source = at, Heat = true, Reason = "Wherever this probe was placed." });
+            for (int i = 0; i < 3; i++) if (!double.IsNaN(h.Volts[i])) d.Channels.Add(new Channel { Key = "volt" + i, Name = new[] { "12 V", "5 V", "3.3 V" }[i] + " at the controller", Value = h.Volts[i], Unit = "V", Source = at, Reason = "Measured at its own power cable. It says nothing about other parts." });
         }
         static string Domain(string meter)
         {

@@ -123,8 +123,11 @@ namespace PerfLimiter
         internal event Action<string, string, bool> Told;
         /// What is built in and connected. Null until somebody asks for it.
         internal Inventory Hardware { get; set; }
-        internal Inventory Look() => Hardware = Inventory.Read();
-        internal Scan Scan() => PerfLimiter.Scan.Make(Hardware ?? Look(), Now, Gpus.All);
+        internal Inventory Look() { var v = Inventory.Read(); Hub = null; return Hardware = v; }
+        /// What a Commander PRO answered when the person last asked, and forgotten with the next scan.
+        internal Commander.State Hub { get; private set; }
+        internal string AskHub() { var (s, bad) = Commander.Look(Hardware ?? Look()); Hub = s; return bad; }
+        internal Scan Scan() => PerfLimiter.Scan.Make(Hardware ?? Look(), Now, Gpus.All, Hub);
         internal double ZoneLow = double.NaN, ZoneHigh = double.NaN;
 
         readonly object gate = new(); readonly Timer timer; readonly Stopwatch clock = Stopwatch.StartNew(); long lastIdle, lastAll; int ticks; bool visible = true, closed; long batteryAt = -100000;

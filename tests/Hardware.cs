@@ -20,6 +20,44 @@ namespace PerfLimiter.Tests
             return new byte[] { 0, 3, 3, 0 }.Concat(BitConverter.GetBytes(b.Count)).Concat(b).ToArray();
         }
 
+        sealed class Hub : IHidPort
+        {
+            internal readonly int[] Plug = { 2, 1, 0, 0, 0, 2 }, Duty = { 40, 55, -1, -1, -1, -1 }, Rpm = { 800, 1000, 0, 0, 0, 1200 }; internal bool Gone, Stuck, Deaf, Lame; internal readonly List<string> Sets = new();
+            public byte[] Ask(params byte[] c)
+            {
+                if (Gone) return null; var a = new byte[16]; int n = c.Length > 1 ? c[1] : 0; void Two(int v) { a[1] = (byte)(v >> 8); a[2] = (byte)v; }
+                switch (c[0])
+                {
+                    case 0x02: a[2] = 9; a[3] = 212; break; case 0x20: for (int i = 0; i < 6; i++) a[1 + i] = (byte)Plug[i]; break; case 0x21: Two(Stuck ? 0 : Lame ? 800 : Duty[n] < 0 ? Rpm[n] : Duty[n] * 20); break;
+                    case 0x22: if (Duty[n] < 0) a[0] = 0x12; else a[1] = (byte)Duty[n]; break; case 0x23: Sets.Add(n + "=" + c[2]); if (!Deaf) Duty[n] = c[2]; break;
+                    case 0x10: a[1] = a[2] = 1; break; case 0x11: if (n > 1) a[0] = 0x11; else Two(n == 0 ? 2640 : -150); break; case 0x12: Two(n == 0 ? 12050 : n == 1 ? 4960 : 3360); break; default: a[0] = 1; break;
+                }
+                return a;
+            }
+            public void Dispose() { }
+        }
+        static void Hubs()
+        {
+            var h = new Hub(); var c = new Commander(h); var s = c.Read(); Checks.Is(s.Firmware == "0.9.212" && s.Fans.Count == 3 && s.Fans[0].Rpm == 800 && s.Fans[0].Duty == 40 && s.Fans[2] is { Index: 5, Rpm: 1200, Duty: -1 } && s.Probes[0] == 26.4 && s.Probes[1] == -1.5 && double.IsNaN(s.Probes[2]) && s.Volts[0] == 12.05 && h.Sets.Count == 0, "simulated controller: speeds, probes and voltages are read, nothing is set");
+            var scan = Scan.Make(Desktop(Commander.Usb), None, new Gpu[0], s); var d = Of(scan, "usb:1b1c:0c10#1"); Checks.Is(scan.FanSignals == 3 && scan.HeatSensors == 2 && scan.Controls == 0 && d.Route == Route.MonitorOnly && d.Channels.Any(x => x.Text == "Curve or target") && d.Channels.Any(x => x.Shown.Replace(',', '.') == "12.05 V"), "simulated controller: shown per plug, without a control", scan.Summary);
+            Checks.Is(!Of(Scan.Make(Desktop(Commander.Usb, Commander.Usb), None, new Gpu[0], s), "usb:1b1c:0c10#1").Askable, "two equal controllers are not asked");
+            Checks.Is(Commander.Qualified.Length == 0 && c.Raise(0, 80, 5, 0, null).StartsWith("Not tested yet") && h.Sets.Count == 0 && !Data.Exists("cooling.txt"), "faster fans stay locked in this version");
+
+            Commander New(out Hub x) { Data.Delete("cooling.txt"); return new Commander(x = new Hub(), _ => true); }
+            c = New(out h); Checks.Is(new[] { c.Raise(0, 80, 5, 0, "iCUE"), c.Raise(0, 80, 5, 0, null, 2), c.Raise(2, 80, 5, 0, null), c.Raise(5, 80, 5, 0, null), c.Raise(0, 40, 5, 0, null), c.Raise(0, 10, 5, 0, null), c.Raise(0, 101, 5, 0, null), c.Raise(0, 80, 0, 0, null), c.Raise(0, 80, 60, 0, null) }.All(x => x != null) && h.Sets.Count == 0 && !Data.Exists("cooling.txt"), "refused before anything is sent: owner, twins, empty plug, curve, slower, too much, too long");
+            Checks.Is(c.Raise(0, 80, 5, 100, null) == null && h.Duty[0] == 80 && Data.Exists("cooling.txt") && c.Raise(1, 80, 5, 100, null) != null && c.Tick(110, null) == null && c.Now.Effect && c.Tick(399, null) == null && c.Tick(400, null).StartsWith("The time is over. The setting before is back") && h.Duty[0] == 40 && !Data.Exists("cooling.txt"), "faster for five minutes, with a measured effect, and back");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); h.Duty[0] = 60; Checks.Is(c.Tick(5, null).Contains("That choice stays") && h.Duty[0] == 60 && c.Now == null && !Data.Exists("cooling.txt"), "a change by another program stays");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); h.Duty[0] = -1; Checks.Is(c.Tick(5, null).Contains("That choice stays") && h.Sets.Count == 1, "so does a curve set by another program");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); Checks.Is(c.Tick(5, "iCUE").StartsWith("iCUE is running now") && h.Sets.Count == 1 && c.Now == null, "iCUE starts: no more commands");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); h.Stuck = true; Checks.Is(c.Tick(5, null).StartsWith("The fan reports no speed any more. The setting before is back") && h.Duty[0] == 40, "lost speed signal: back at once");
+            c = New(out h); h.Lame = true; c.Raise(0, 80, 5, 0, null); Checks.Is(c.Tick(5, null) == null && c.Tick(13, null).StartsWith("No measurable effect") && h.Duty[0] == 40, "no effect on the speed: it says so, and goes back");
+            c = New(out h); h.Deaf = true; Checks.Is(c.Raise(0, 80, 5, 0, null).Contains("didn’t take the value") && c.Now == null && !Data.Exists("cooling.txt"), "a refused value is not shown as set");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); h.Gone = true; Checks.Is(c.Tick(5, null).Contains("Restore unconfirmed") && c.Now == null && Data.Exists("cooling.txt"), "unplugged: restore unconfirmed, and remembered"); h.Gone = false; Checks.Is(new Commander(h).Recover() == null && h.Duty[0] == 40 && !Data.Exists("cooling.txt"), "back again: the setting before is restored");
+            c = New(out h); c.Raise(0, 80, 5, 0, null); Checks.Is(new Commander(h).Recover() == null && h.Duty[0] == 40, "the program is gone: the next one restores. Until then the fan is faster, never slower"); c = New(out h); c.Raise(0, 80, 5, 0, null); h.Duty[0] = 65; new Commander(h).Recover(); Checks.Is(h.Duty[0] == 65 && !Data.Exists("cooling.txt"), "unless somebody chose another value since");
+            foreach (string bad in new[] { "", "x", "1b1c:0c10 9 40 80", "1b1c:0c10 0 80 40", "1b1c:0c10 0 40 400", "1e71:3008 0 40 80" }) { h = new Hub(); h.Duty[0] = 80; Data.Write("cooling.txt", new[] { bad }); new Commander(h).Recover(); Checks.Is(h.Sets.Count == 0, "damaged note is ignored: \"" + bad + "\""); } Data.Delete("cooling.txt");
+            Checks.Is(Commander.Owner(new[] { "explorer", "iCUE" }) == "iCUE" && Commander.Owner(new[] { "explorer" }) == null, "programs that use the controller are known"); Checks.Is(HidPort.Open(0x1b1c, 0x0c10, 64, 17, out string why) == null && why.Length > 0, "no such controller on this machine: a clean answer", HidPort.Paths().Length + " HID devices, none opened. " + why);
+        }
+
         internal static void Run()
         {
             // The list of tools: every link is on the short list of publishers, and nothing else can be opened.
@@ -39,7 +77,7 @@ namespace PerfLimiter.Tests
             s = Scan.Make(Desktop("1b1c:0c0b"), None, new Gpu[0]); Checks.Is(Of(s, "usb:1b1c:0c0b#1") is { Route: Route.NoSignal, Kind: "other" }, "lighting hub: no fan control is claimed", Of(s, "usb:1b1c:0c0b#1").Reason);
             s = Scan.Make(Desktop("1b1c:1b2d", "1b1c:1b2d", "1b1c:0c10", "1b1c:0c10"), None, new Gpu[0]); Checks.Is(Of(s, "usb?1b1c").Route == Route.Unknown && Of(s, "usb:1b1c:0c10#2")?.Name.EndsWith("(2)") == true && Of(s, "usb?1b1c").Advice.Count == 0, "an unknown Corsair device may be a keyboard; two equal controllers stay two");
             v = new Inventory { Board = "Example Boards", BoardModel = "X1" }; s = Scan.Make(v, None, new Gpu[0]); Checks.Is(Of(s, "board").Advice[0] is { Match: "Check compatibility", Tool.Id: "fan-control" } && s.FanSignals == 0 && s.Summary.Contains("doesn’t mean your PC has no fans"), "unknown board: a tool to check, and an empty scan is not “no fans”", s.Summary);
-            s = Scan.Make(new Inventory(), None, new Gpu[0]); Checks.Is(s.Devices.Count > 1 && !All(s).Contains("  "), "a PC that names nothing: still a clean answer", s.Pc);
+            s = Scan.Make(new Inventory(), None, new Gpu[0]); Checks.Is(s.Devices.Count > 1 && s.Devices.SelectMany(d => new[] { d.Name, d.Reason }.Concat(d.Channels.Select(c => c.Reason)).Concat(d.Advice.Select(x => x.Text))).All(x => !x.Contains("  ") && !x.Contains(" .") && !x.Contains("()")), "a PC that names nothing: still a clean answer", s.Pc);
 
             // Laptops: the maker comes first
             v = new Inventory { Laptop = true, Maker = "LENOVO", Model = "Legion 5 16IRX8" }; var small = Card("NVIDIA GeForce RTX 4060 Laptop GPU"); small.Nv = new NvState { Uuid = "GPU-l" }; s = Scan.Make(v, None, new[] { small });
@@ -68,6 +106,9 @@ namespace PerfLimiter.Tests
             var raw = Firmware((3, new byte[] { 0, 0x83 }, new string[0]), (27, new byte[] { 0, 0, 0x63, 0, 0, 0, 0, 0, 0, 0, 1 }, new[] { "CPU Fan" }), (27, new byte[] { 0, 0, 0x66, 0, 0, 0, 0, 0 }, new string[0]), (127, new byte[0], new string[0])); var sm = Inventory.Smbios(raw); Checks.Is(sm.Chassis == 3 && sm.Cooling.SequenceEqual(new[] { "CPU Fan (fan)", "case fan" }), "firmware description is read", string.Join(", ", sm.Cooling));
             var dice = new Random(7); bool calm = true; for (int i = 0; i < 4000; i++) { var x = (byte[])raw.Clone(); for (int j = 0; j < 4; j++) x[dice.Next(x.Length)] = (byte)dice.Next(256); try { Inventory.Smbios(i % 3 == 0 ? x.Take(dice.Next(x.Length)).ToArray() : x); } catch (Exception e) { calm = false; Checks.Info(e.GetType().Name); break; } } Checks.Is(calm, "4,000 damaged firmware descriptions do no harm");
             Checks.Is(new[] { "To Be Filled By O.E.M.", "Default string", "System manufacturer", "None", " ", "N/A" }.All(x => Inventory.Known(x) == "") && Inventory.Known(" ASRock ") == "ASRock", "texts nobody filled in are no names"); Checks.Is(Inventory.IsVirtual("Microsoft Corporation", "Virtual Machine") && !Inventory.IsVirtual("Microsoft Corporation", "Surface Laptop 7"), "virtual machines are recognized, a Surface isn’t one");
+
+            // A Commander PRO, simulated. Reading, and faster fans with every way back.
+            Hubs();
 
             // This machine, for real
             var w = System.Diagnostics.Stopwatch.StartNew(); var me = Inventory.Read(); Checks.Info($"this machine, {w.ElapsedMilliseconds} ms: {me.Maker} {me.Model}, virtual {me.Virtual}, laptop {me.Laptop}, {me.Usb.Count} USB devices, {me.AcpiFans} ACPI fans, {me.Running.Count} programs running, {me.Installed.Count} installed, firmware names: {string.Join(", ", me.Described)}");

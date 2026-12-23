@@ -31,3 +31,15 @@ for (const copy of document.querySelectorAll('.copy-hash')) {
     setTimeout(() => { copy.textContent = 'Copy hash'; }, 2300);
   });
 }
+
+// Find my cooling options: a filter over what is already on the page. Nothing is read from the visitor's PC.
+const find = document.getElementById('cooling');
+const pick = find.querySelector('.find-pick');
+function choose(name) {
+  for (const b of pick.children) b.setAttribute('aria-pressed', b.dataset.find === name);
+  for (const g of find.querySelectorAll('.find-group')) g.hidden = g.dataset.group !== name;
+}
+pick.addEventListener('click', (e) => { if (e.target.dataset.find) choose(e.target.dataset.find); });
+pick.hidden = false;
+find.classList.add('picked');
+choose('board');

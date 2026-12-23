@@ -109,3 +109,25 @@
 .how .steps { display:block; margin-bottom:0; }
 .how .steps li { display:block; }
 .how .steps h3 { margin:0 0 8px; }
+
+.find { padding-bottom:clamp(66px,8vw,125px); }
+.find-intro { display:grid; grid-template-columns:1fr 1.12fr; gap:1.2rem 8vw; align-items:end; margin-bottom:clamp(1.6rem,3vw,2.6rem); }
+.find h2 { font-size:clamp(2rem,3.2vw,3.5rem); line-height:1.06; letter-spacing:-.035em; }
+.find-intro p, .find li p, .find-note { color:var(--soft); line-height:1.6; }
+.find-intro strong { color:var(--text); }
+.find-pick { flex-wrap:wrap; width:fit-content; border-radius:26px; margin-bottom:.6rem; }
+.find-pick[hidden] { display:none; }
+.find-pick button { font-family:inherit; letter-spacing:0; font-size:1rem; }
+.find-group h3 { font-size:1.3rem; margin-top:2rem; }
+.find.picked .find-group h3 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.find-group ul { list-style:none; padding:0; display:grid; grid-template-columns:1fr 1fr; column-gap:clamp(22px,5vw,80px); }
+.find li { padding:1.35rem 0 1.5rem; border-bottom:1px solid var(--line); min-width:0; }
+.find li .have { color:var(--warm); font-size:1rem; }
+.find h4 { font-size:1.28rem; font-weight:550; margin:.1rem 0 .45rem; }
+.find .go { display:flex; flex-wrap:wrap; gap:.2rem 1.25rem; margin-top:.65rem; }
+.find .go a { color:var(--text); text-decoration:underline; text-underline-offset:4px; padding-block:.35rem; }
+.find .go span { padding-block:.35rem; }
+.find-note { margin-top:1.4rem; font-size:1rem; max-width:74ch; }
+.find-note a { color:var(--text); }
+@media(max-width:760px) { .find-intro, .find-group ul { grid-template-columns:minmax(0,1fr); } }
+.find { scroll-margin-top:90px; }
