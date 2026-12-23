@@ -14,7 +14,7 @@ Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 
   | Windows Server 2025 | 96.4% | 19.3% | 41.1% | 47.3% | 96.7% |
   | Windows Server 2022 | 100.2% | 23.2% | 47.4% | 41.9% | 100.1% |
 
-  The share is measured over two seconds, so single values lie some points above or below the limit.
+  With a limit the share is measured over six seconds, otherwise over two, so single values lie some points above or below the limit.
 - **Crash.** The app is killed while a limit and a profile are on. The limited program must be back at full speed, and every value of the power plan must be what it was before. Then both PerfLimiter processes are killed, and the restore for the next sign-in has to do the same.
 - **Power plan.** Fourteen values are compared before and after each profile. Windows’ own `powercfg` has to show the same limit.
 - **NVIDIA.** A simulated card. Nothing above its normal limit, below its range or for an unknown card may ever be written, and the earlier limit has to come back, also when the app disappears.

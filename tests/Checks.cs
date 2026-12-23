@@ -134,12 +134,23 @@ namespace PerfLimiter.Tests
                 e.SetCpu(40, true); var x = e.TryOut(); Checks.Is(x != null && PowerPlan.Read(scheme, PowerPlan.MaxState, true) == 40, "the effect check ends with the limit still on"); Checks.Info($"effect of 40% without boost here: {x.Change:0.0}% less work, {x.MhzWith:0} instead of {x.MhzWithout:0} MHz" + (x.Clear ? "" : "  (no clear effect: virtual machines usually hide it)"));
             }
             Checks.Is(All() == before, "closing puts the plan back", All());
+            using (var e = new Engine())
+            { e.SetProfile(Profile.Find("saver")); using (var r = Checks.Start(Processes.OwnPath, "--restore")) r.WaitForExit(); for (int i = 0; i < 6; i++) e.Sample(); Checks.Is(All() == before && e.Profile == Profile.All[0] && !e.Changed, "restored from outside: the app shows Balanced, not a profile that is no longer on"); }
+
+            // Somebody else holds the record open, as a virus scanner does: it must neither be lost nor read as "nothing to do".
+            using (var e = new Engine())
+            {
+                e.SetCpu(60, false); string path = Data.File("restore.txt"), old = File.ReadAllText(path); bool threw = false;
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) try { PowerPlan.Restore(); } catch (IOException) { threw = true; }
+                Checks.Is(threw && File.Exists(path) && File.ReadAllText(path) == old && Once(), "a record that cannot be read is kept");
+                var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); var t = new Thread(() => { Thread.Sleep(400); f.Dispose(); }); t.Start(); Checks.Is(PowerPlan.Restore() && All() == before && !Once(), "and restored as soon as it can be read", All()); t.Join();
+            }
 
             using (var owner = Checks.Start(Processes.OwnPath, "--own-power", true))
             { string said = owner.StandardOutput.ReadLine(); Checks.Is(said.StartsWith("on") && All() != before, "second copy changed the plan"); Checks.Stop(owner); Checks.Is(Checks.Until(() => All() == before && !PowerPlan.Changed), "after a crash the recovery process puts it back", All()); }
             using (var owner = Checks.Start(Processes.OwnPath, "--own-power", true))
             {
-                string said = owner.StandardOutput.ReadLine(); using (var g = Process.GetProcessById(int.Parse(said.Split(' ')[1]))) { g.Kill(); g.WaitForExit(); } Checks.Stop(owner); Thread.Sleep(600); Checks.Is(All() != before && Once(), "both processes killed, as in a power cut: the change is still there and on record");
+                string said = owner.StandardOutput.ReadLine(); using (var g = Process.GetProcessById(int.Parse(said.Split(' ')[1]))) { g.Kill(); g.WaitForExit(); } Checks.Stop(owner); Thread.Sleep(600); Checks.Is(All() != before && Once(), "both processes killed, as in a power cut: the change is still there and on record", (All() == before ? "values are back" : "values changed") + ", record " + PowerPlan.Changed + ", sign-in entry " + Once() + "; " + string.Join(", ", Process.GetProcesses().Where(p => p.ProcessName.ToLowerInvariant() is "explorer" or "runonce" or "userinit" or "checks").Select(p => { try { return p.ProcessName + " started " + (DateTime.Now - p.StartTime).TotalSeconds.ToString("0") + " s ago"; } catch (Exception) { return p.ProcessName; } })));
                 using var r = Checks.Start(Processes.OwnPath, "--restore"); r.WaitForExit(); Checks.Is(r.ExitCode == 0 && All() == before && !Once(), "the restore at the next sign-in puts it back", All());
             }
         }
@@ -157,10 +168,10 @@ namespace PerfLimiter.Tests
                 Checks.Is(e.Table.Find(app)?.Parts.Count >= 3, "all processes of one program file are one app", e.Table.Find(app)?.Parts.Count); Checks.Is(e.Now.Cpu > 50, "processor load is measured", e.Now.Cpu);
                 string admin = e.Limit(app, 20); Checks.Is(admin?.Contains("administrator") == true && e.RuleFor(app) is null or { Percent: 0 }, "an elevated app is refused with the reason", admin);
                 Processes.Workers = Path.GetDirectoryName(app); Checks.Is(e.Limit(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), 20) != null && e.Limit(Processes.OwnPath, 20) != null && e.Limit("C:\\not\\there.exe", 20) != null, "Windows, PerfLimiter itself and closed apps are refused");
-                double free = Checks.Use(app); string bad = e.Limit(app, 20); Thread.Sleep(300); double limited = Checks.Use(app); var r = e.RuleFor(app); Checks.Is(bad == null && r.Covered == r.Total && r.Total >= 3, "limit covers every process", bad ?? r.Covered + " of " + r.Total);
-                Checks.Is(e.Limit(app, 45) == null, "limit can be changed"); Thread.Sleep(300); double more = Checks.Use(app); using var late = Checks.Start(app, "--busy " + n); Thread.Sleep(200); e.Sample(); Thread.Sleep(300); double withLate = Checks.Use(app); Checks.Is(e.RuleFor(app).Total >= 4 && e.RuleFor(app).Covered == e.RuleFor(app).Total, "a process started later joins the same limit");
+                double free = Checks.Use(app); string bad = e.Limit(app, 20); Thread.Sleep(300); double limited = Checks.Use(app, 6000); var r = e.RuleFor(app); Checks.Is(bad == null && r.Covered == r.Total && r.Total >= 3, "limit covers every process", bad ?? r.Covered + " of " + r.Total);
+                Checks.Is(e.Limit(app, 45) == null, "limit can be changed"); Thread.Sleep(300); double more = Checks.Use(app, 6000); using var late = Checks.Start(app, "--busy " + n); Thread.Sleep(200); e.Sample(); Thread.Sleep(300); double withLate = Checks.Use(app, 6000); Checks.Is(e.RuleFor(app).Total >= 4 && e.RuleFor(app).Covered == e.RuleFor(app).Total, "a process started later joins the same limit");
                 Checks.Is(e.Limit(app, 0) == null, "release"); Thread.Sleep(300); double after = Checks.Use(app); Checks.Info($"CPU of the app: free {free:0.0}%, limit 20: {limited:0.0}%, limit 45: {more:0.0}%, with a late process {withLate:0.0}%, released {after:0.0}%");
-                Checks.Is(free > 70 && limited is > 10 and < 26 && more is > 30 and < 52 && withLate < 52 && after > 70, "the app really gets this share, and all of it back"); Checks.Is(!late.HasExited && !a.HasExited, "nothing was closed"); Checks.Stop(late);
+                Checks.Is(free > 70 && limited is > 10 and < 26 && more is > 30 and < 52 && withLate < 52 && after > 70, "the app really gets this share, and all of it back", $"{free:0.0}, {limited:0.0}, {more:0.0}, {withLate:0.0}, {after:0.0}"); Checks.Is(!late.HasExited && !a.HasExited, "nothing was closed"); Checks.Stop(late);
 
                 Checks.Is(e.Limit(app, 20) == null && e.Guard.Alive, "limit on again"); int id = e.Guard.Id; using (var g = Process.GetProcessById(id)) { g.Kill(); g.WaitForExit(); } e.Sample(); Checks.Is(e.Guard.Alive && e.Guard.Id != id && e.RuleFor(app).Percent == 20, "a lost recovery process is replaced, the limit stays"); 
                 e.Alert(app, 1); e.Sample(); e.Sample(); Checks.Is(told.Count(t => t.Contains("memory")) == 1, "memory alert comes once", string.Join(" / ", told)); e.Alert(app, 0);
