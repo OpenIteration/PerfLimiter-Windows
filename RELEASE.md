@@ -32,7 +32,7 @@ Preview 3 makes putting your settings back more reliable. If you use 0.2.0-previ
 
 **Known limits**
 - No fan control, no charge limit, no power limit for AMD and Intel graphics. The app names the tool that fits. Reading a Corsair Commander PRO is new and has only been tested with a simulated one.
-- The NVIDIA power limit has only been tested with a simulated card. 
+- The NVIDIA power limit has only been tested with a simulated card.
 - Most PCs report no CPU temperature to programs without a driver. PerfLimiter installs none.
 - Apps that run as administrator can’t be limited.
 
