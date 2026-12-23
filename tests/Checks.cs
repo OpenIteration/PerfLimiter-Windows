@@ -24,7 +24,7 @@ namespace PerfLimiter.Tests
             string how = a.Length > 0 ? a[0] : "";
             if (how is "--guard" or "--restore" or "--gpu-agent") return Program.Main(a);
             if (how == "--busy") return Busy(a.Length > 1 ? int.Parse(a[1]) : Environment.ProcessorCount);
-            if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(90000); return 0; }
+            if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(300000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "recover") { Power.Recover(int.Parse(a[1])); return failed == 0 ? 0 : 1; }
@@ -33,7 +33,7 @@ namespace PerfLimiter.Tests
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
         }
-        static int Busy(int threads) { for (int i = 0; i < threads; i++) new Thread(() => { while (true) Thread.SpinWait(20000); }) { IsBackground = true }.Start(); Thread.Sleep(90000); return 0; }
+        static int Busy(int threads) { for (int i = 0; i < threads; i++) new Thread(() => { while (true) Thread.SpinWait(20000); }) { IsBackground = true }.Start(); Thread.Sleep(300000); return 0; }
         internal static Process Start(string file, string args, bool read = false) => Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = read });
         internal static void Stop(params Process[] all) { foreach (var p in all) try { if (!p.HasExited) { p.Kill(); p.WaitForExit(4000); } } catch (InvalidOperationException) { } }
         /// A copy of this program under another name, so that it counts as an app of its own.
@@ -176,10 +176,10 @@ namespace PerfLimiter.Tests
                 Checks.Is(e.Limit(app, 20) == null && e.Guard.Alive, "limit on again"); int id = e.Guard.Id; using (var g = Process.GetProcessById(id)) { g.Kill(); g.WaitForExit(); } e.Sample(); Checks.Is(e.Guard.Alive && e.Guard.Id != id && e.RuleFor(app).Percent == 20, "a lost recovery process is replaced, the limit stays"); 
                 e.Alert(app, 1); e.Sample(); e.Sample(); Checks.Is(told.Count(t => t.Contains("memory")) == 1, "memory alert comes once", string.Join(" / ", told)); e.Alert(app, 0);
                 e.KeepRule(app, true); Checks.Is(new Settings().Rules.Count == 1, "a kept rule is saved"); Checks.Stop(a, b); foreach (var p in Process.GetProcessesByName("LoadOne")) Checks.Stop(p); Thread.Sleep(200); e.Sample(); Checks.Is(e.ActiveRules().Length == 0, "no limit without the app");
-                using (var again = Checks.Start(app, "--busy " + n)) { Thread.Sleep(300); e.Sample(); Thread.Sleep(300); Checks.Is(e.ActiveRules().Length == 1 && Checks.Use(app, 1200) < 27, "a kept limit applies when the app starts again"); Checks.Is(e.ReleaseAll() == null && !e.Changed && new Settings().Rules.Count == 0 && !e.Guard.Alive, "release everything"); Checks.Stop(again); }
+                using (var again = Checks.Start(app, "--busy " + n)) { Thread.Sleep(300); e.Sample(); Thread.Sleep(300); double kept = Checks.Use(app, 5000); Checks.Is(e.ActiveRules().Length == 1 && kept < 26, "a kept limit applies when the app starts again", $"{e.ActiveRules().Length} limit, {kept:0.0}%"); Checks.Is(e.ReleaseAll() == null && !e.Changed && new Settings().Rules.Count == 0 && !e.Guard.Alive, "release everything"); Checks.Stop(again); }
 
                 using var w = Checks.Start(other, "--busy " + n); Thread.Sleep(400); using var owner = Checks.Start(Processes.OwnPath, "--own-limit \"" + other + "\" \"" + Path.GetDirectoryName(app) + "\"", true); string said = owner.StandardOutput.ReadLine(); Thread.Sleep(300);
-                double held = Checks.Use(other, 1500); Checks.Stop(owner); Thread.Sleep(500); double back = Checks.Use(other, 1500); Checks.Is(said == "on" && held < 22 && back > 60 && !w.HasExited, "after a crash the app is free again within half a second", $"{said}, {held:0.0}% then {back:0.0}%"); Checks.Stop(w);
+                double held = Checks.Use(other, 5000); Checks.Stop(owner); Thread.Sleep(500); double back = Checks.Use(other, 1500); Checks.Is(said == "on" && held < 22 && back > 60 && !w.HasExited, "after a crash the app is free again within half a second", $"{said}, {held:0.0}% then {back:0.0}%"); Checks.Stop(w);
             }
             finally { Checks.Stop(a, b); foreach (string s in new[] { "LoadOne", "LoadTwo" }) foreach (var p in Process.GetProcessesByName(s)) Checks.Stop(p); }
         }
