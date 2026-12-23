@@ -141,7 +141,7 @@ namespace PerfLimiter
 
             // ---- fans of the mainboard or the laptop
             var main = new Device { Key = "board", Kind = "fans", Name = v.Virtual ? "Fans of this PC" : v.Laptop ? "Laptop fans" : "Mainboard fan headers", Link = v.Virtual ? "" : v.Laptop ? "The laptop’s own controller" : board.Length > 0 ? board : "Mainboard" }; s.Devices.Add(main);
-            string bios = v.Bios.Length > 0 ? $" (version {v.Bios}{(v.BiosDate.Length > 0 ? ", " + v.BiosDate : "")})" : "";
+            string setup = v.Bios.Length > 0 ? $" (version {v.Bios}{(v.BiosDate.Length > 0 ? ", " + v.BiosDate : "")})" : "";
             if (v.Virtual) { main.Route = Route.NoSignal; main.Reason = "This Windows runs in a virtual machine. The fans belong to the real computer underneath and can’t be seen from here."; }
             else if (v.Laptop)
             {
@@ -152,12 +152,12 @@ namespace PerfLimiter
             {
                 main.Route = Route.NeedsDriver; main.Reason = "The mainboard’s sensor chip has no reader in Windows. Fans can be connected and spinning although nothing shows up here."; var a = v.Advise(BoardTool(v.Board), "Mainboard maker");
                 if (a != null) main.Advice.Add(a); else if (v.Advise("fan-control", "Check compatibility") is { } any) main.Advice.Add(any);
-                main.Advice.Add(new Advice { Text = $"Without extra software: the UEFI setup of the board{bios} shows its fan headers and usually has fan curves. Values there can differ from Windows, because load and sensors differ." });
+                main.Advice.Add(new Advice { Text = $"Without extra software: the UEFI setup of the board{setup} shows its fan headers and usually has fan curves. Values there can differ from Windows, because load and sensors differ." });
             }
             if (!v.Virtual && v.Described.Count > 0) main.Channels.Add(new Channel { Key = "described", Name = "Named by the firmware", Text = string.Join(", ", v.Described.Take(6)), Route = Route.Firmware, Source = "Firmware description", Reason = "A description, not a measurement. It doesn’t prove that a fan is connected." });
             if (!v.Virtual && v.AcpiFans > 0) main.Channels.Add(new Channel { Key = "acpi", Name = "Fan objects of the firmware", Text = v.AcpiFans.ToString(), Route = Route.Firmware, Source = "Windows device list", Reason = "Windows can ask the firmware for cooling, but offers programs no speed and no control here." });
 
-            if (!v.Virtual) foreach (var b in bios ?? new Seen[0]) main.Channels.Add(new Channel { Key = "bios:" + b.Name, Name = b.Name, Text = b.Rpm + " rpm in the BIOS", Route = Route.Firmware, Source = "Entered by you, " + b.At.ToString("d MMM, HH:mm"), Reason = "Not visible in Windows. The value may have changed since." });
+            if (!v.Virtual) foreach (var typed in bios ?? new Seen[0]) main.Channels.Add(new Channel { Key = "bios:" + typed.Name, Name = typed.Name, Text = typed.Rpm + " rpm in the BIOS", Route = Route.Firmware, Source = "Entered by you, " + typed.At.ToString("d MMM, HH:mm"), Reason = "Not visible in Windows. The value may have changed since." });
 
             // ---- controllers on USB, matched by their exact number
             var seen = new Dictionary<string, int>();
