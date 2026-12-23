@@ -34,9 +34,9 @@ namespace PerfLimiter.Ui
             Dark = choice == "dark" || choice != "light" && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
             void C(string key, string dark, string light) => Put(key, (Color)ColorConverter.ConvertFromString(Dark ? dark : light));
             void Put(string key, Color c) { var b = new SolidColorBrush(c); b.Freeze(); r[key] = b; }
-            C("Base", "#202020", "#F3F3F3"); C("Card", "#0EFFFFFF", "#B8FFFFFF"); C("Raised", "#3A3A3A", "#FFFFFF"); C("Panel", "#2C2C2C", "#F9F9F9"); C("PanelTint", "#D82A2A2A", "#D0F9F9F9"); C("Line", "#18FFFFFF", "#17000000"); C("Control", "#10FFFFFF", "#CCFFFFFF");
-            C("Hover", "#12FFFFFF", "#0C000000"); C("Chosen", "#1EFFFFFF", "#14000000"); C("Rail", "#7AFFFFFF", "#72000000"); C("Text", "#FFFFFF", "#1B1B1B"); C("Text2", "#C8C8C8", "#5A5A5A"); C("Off", "#8A8A8A", "#7A7A7A");
-            C("Accent", "#EBAE58", "#E9A94B"); C("OnAccent", "#1B1204", "#1B1204"); C("AccentText", "#F0B968", "#8A4F00"); C("Cpu", "#F0B968", "#A86200"); C("Gpu", "#A9B4FF", "#4B55C9"); C("Mem", "#74D9C6", "#0C7A67"); C("Heat", "#FF9D8A", "#B4391F"); C("Good", "#7FD694", "#1A7A34"); C("Bad", "#FF9D8A", "#B4391F");
+            C("Base", "#0F1F22", "#F6F0E5"); C("Card", "#0EFFFFFF", "#B8FFFFFF"); C("Raised", "#26424A", "#FFFDF8"); C("Panel", "#16292D", "#FCF8F0"); C("PanelTint", "#D816292D", "#D0FCF8F0"); C("Line", "#18FFFFFF", "#17000000"); C("Control", "#10FFFFFF", "#CCFFFFFF");
+            C("Hover", "#12FFFFFF", "#0C000000"); C("Chosen", "#1EFFFFFF", "#14000000"); C("Rail", "#7AFFFFFF", "#72000000"); C("Text", "#FBF6EA", "#10343A"); C("Text2", "#C6CBC2", "#46595D"); C("Off", "#8A8A8A", "#7A7A7A");
+            C("Accent", "#E79A66", "#DB8A54"); C("OnAccent", "#1B1204", "#1B1204"); C("AccentText", "#F0B083", "#8A4218"); C("Cpu", "#F0A878", "#A04E1C"); C("Gpu", "#6CCBCF", "#0F6A72"); C("Mem", "#EFD07A", "#7A5A00"); C("Heat", "#FF9AA0", "#B0263A"); C("Good", "#7FD694", "#1A7A34"); C("Bad", "#FF9D8A", "#B4391F");
             if (!SystemParameters.HighContrast) return;
             foreach (string k in new[] { "Base", "Card", "Raised", "Panel", "Control" }) Put(k, SystemColors.WindowColor);
             foreach (string k in new[] { "Text", "Text2", "Line", "Rail", "AccentText", "Cpu", "Gpu", "Mem", "Heat", "Good", "Bad" }) Put(k, SystemColors.WindowTextColor);
