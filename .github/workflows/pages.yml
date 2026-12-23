@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: No placeholder may go online
-        run: "! grep -nE 'HASHSETUP|HASHZIP|RUNID' site/index.html"
+        run: "! grep -nE 'HASHSETUP|HASHZIP|RUNID' site/index.html && ! grep -rl PLACEHOLDER site"
       - name: The files on the page exist, were tested and have these checksums
         env:
           GITHUB_TOKEN: ${{ github.token }}

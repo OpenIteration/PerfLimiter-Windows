@@ -1,3 +1,5 @@
+import { reel } from './reel.js';
+
 const menu = document.querySelector('.menu');
 menu.addEventListener('click', (e) => { if (e.target.closest('a')) menu.open = false; });
 menu.addEventListener('keydown', (e) => {
@@ -44,3 +46,6 @@ pick.addEventListener('click', (e) => { if (e.target.dataset.find) choose(e.targ
 pick.hidden = false;
 find.classList.add('picked');
 choose('board');
+
+const playFilm = reel(document.getElementById('fs-film'));
+for (const a of document.querySelectorAll('[data-watch]')) a.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('fs-film').scrollIntoView({ block: 'center' }); playFilm(); });
