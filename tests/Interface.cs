@@ -59,9 +59,12 @@ namespace PerfLimiter.Tests
             d.Invoke(() => { w.WindowState = WindowState.Normal; w.Go("overview"); }); Thread.Sleep(1300); d.Invoke(() => Click(w, "Release everything")); Checks.Is(Checks.Until(() => !s.Engine.Changed && !PowerPlan.Changed), "Release everything");
 
             using var me = Process.GetCurrentProcess(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
-            (long, int) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); return (me.PrivateMemorySize64 >> 10, me.HandleCount); }
-            // The first round fills caches. A leak would go on growing in the second one.
-            Tour(4); var a = Now(); Tour(20); var b = Now(); Tour(20); var c = Now(); Checks.Is(c.Item1 - b.Item1 < 10 << 10 && c.Item2 - b.Item2 < 30, "240 page changes leave nothing behind", $"first half {b.Item1 - a.Item1} KB, {b.Item2 - a.Item2} handles; second half {c.Item1 - b.Item1} KB, {c.Item2 - b.Item2} handles");
+            (long, int, int) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); return (me.PrivateMemorySize64 >> 10, me.HandleCount, me.Threads.Count); }
+            // Windows opens and closes some handles of its own (threads, timers), so one round alone says little. A leak grows in every round:
+            // the middle one of eight rounds has to stay near zero, and the last four together may not go on climbing.
+            Tour(4); var at = new List<(long Kb, int Handles, int Threads)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+            var kb = at.Skip(1).Select((x, i) => x.Kb - at[i].Kb).OrderBy(x => x).ToList(); var hs = at.Skip(1).Select((x, i) => x.Handles - at[i].Handles).OrderBy(x => x).ToList();
+            Checks.Is((kb[3] + kb[4]) / 2 < 1 << 10 && (hs[3] + hs[4]) / 2 < 10 && at[8].Kb - at[4].Kb < 6 << 10 && at[8].Handles - at[4].Handles < 30, "960 page changes leave nothing behind", "after each 120: " + string.Join(", ", at.Select(x => $"{x.Kb >> 10} MB {x.Handles} handles {x.Threads} threads")));
 
             d.Invoke(() => w.Close()); Checks.Is(Checks.Until(() => d.Invoke(() => !s.App.Windows.OfType<MainWindow>().Any())) && !s.Engine.Visible, "closing the window leaves it in the tray"); wake.Set(); Checks.Is(Checks.Until(() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => x.IsVisible))), "a second start brings the window back"); Thread.Sleep(400);
         }

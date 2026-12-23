@@ -18,7 +18,7 @@ Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 
 - **Crash.** The app is killed while a limit and a profile are on. The limited program must be back at full speed, and every value of the power plan must be what it was before. Then both PerfLimiter processes are killed, and the restore for the next sign-in has to do the same.
 - **Power plan.** Fourteen values are compared before and after each profile. Windows’ own `powercfg` has to show the same limit.
 - **NVIDIA.** A simulated card. Nothing above its normal limit, below its range or for an unknown card may ever be written, and the earlier limit has to come back, also when the app disappears.
-- **Leaks.** 600 readings and 240 page changes. Memory and handles must not grow.
+- **Leaks.** 600 readings and 960 page changes. Memory and handles must not go on growing.
 - **In the tray.** Processor time over 20 seconds: 0.00 to 0.06% of the machine, with 42 to 71 MB of private memory.
 - **Interface.** The real windows on a real desktop: every page in dark and light, a name for screen readers on every control, no squeezed text, and what the buttons really do. The test takes pictures of it, and only counts one if the app is in front.
 - **The shipped file.** The same `PerfLimiter.exe` that is in the ZIP and the installer: start, second start, `--quit`, kill, end of a Windows session.
