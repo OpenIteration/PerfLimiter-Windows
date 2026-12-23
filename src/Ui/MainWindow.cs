@@ -312,7 +312,8 @@ namespace PerfLimiter.Ui
             return Scroll("Settings", null, U.Card(Row("Appearance", "Follows Windows unless you choose.", look)),
                 U.Card(U.V(12, U.Toggle("Start with Windows", "Opens in the tray when you sign in.", Startup.On, on => { try { Startup.On = on; } catch (UnauthorizedAccessException) { Note("Windows didn’t allow this change.", true); } }), U.Toggle("Use the last profile again at the start", "Off: PerfLimiter always starts with everything unchanged.", s.Is("profile.keep"), on => s.Set("profile.keep", on)), U.Toggle("Quit when the window is closed", "Off: it keeps running next to the clock, so that limits stay on.", s.Is("close.quits"), on => s.Set("close.quits", on)))),
                 U.Card(U.V(12, U.Toggle("Look for updates once a day", "Asks GitHub for the list of versions. Nothing about your PC is sent and nothing is downloaded by itself.", s.Is("updates"), on => s.Set("updates", on)), Row("PerfLimiter " + Program.Version, "Free and open source, MIT license. This build is unsigned.", check))),
-                U.H(8, U.Btn("Source code", () => Web("https://github.com/" + Updates.Repo)), U.Btn("Report a problem", () => Web("https://github.com/" + Updates.Repo + "/issues/new"))));
+                U.H(8, U.Btn("Source code", () => Web("https://github.com/" + Updates.Repo)), U.Btn("Report a problem", () => Web("https://github.com/" + Updates.Repo + "/issues/new"))),
+                U.Cols("Auto,*", 14, Tolly.Picture(64), U.V(2, U.T("Tolly keeps the lamp"), U.T("He is the face of these projects and only a picture here: PerfLimiter has no AI in it.", 12.5, "Text2"))));
         }
     }
 }
