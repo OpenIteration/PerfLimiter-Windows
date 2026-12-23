@@ -34,7 +34,7 @@ tool("aquasuite", "aquasuite", "Aqua Computer", "https://aquacomputer.de/softwar
 tool("legion", "Legion Space", "Lenovo", "https://support.lenovo.com/us/en/solutions/ht517560-legion-space", "Thermal Mode on supported Legion laptops.",
      "Some models use another Lenovo package. Follow Lenovo’s guidance for your exact model.", "", ["LegionSpace"])
 tool("alienware", "Alienware Command Center", "Dell", "https://www.dell.com/support/home/en-us?app=drivers", "Thermal features of supported Alienware and Dell gaming PCs.",
-     "Choose your exact model under Drivers & Downloads and confirm the thermal features in its guide.", "https://www.dell.com/support/kbdoc/en-us/000179513/alienware-command-center-quick-guide", ["AWCC", "AWCC.Service"])
+     "Choose your exact model under Drivers & Downloads and confirm the thermal features in its guide.", "", ["AWCC", "AWCC.Service"])
 tool("omen", "OMEN Gaming Hub", "HP", "https://www.omen.com/us/en/omen-gaming-hub.html", "Performance Control on supported OMEN and Victus PCs.",
      "Some models only have presets and no fan curve of their own.", "", ["OmenCommandCenterBackground", "HP.OMEN.OmenCommandCenter", "OMEN Gaming Hub"])
 tool("predator", "PredatorSense", "Acer", "https://www.acer.com/us-en/support/drivers-and-manuals", "Fan modes on supported Predator notebooks.",

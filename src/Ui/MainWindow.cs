@@ -236,7 +236,7 @@ namespace PerfLimiter.Ui
                 list.Children.Clear(); live.Clear();
                 foreach (var (kind, title) in new[] { ("fans", "Fans and coolers"), ("graphics", "Graphics cards"), ("power", "Power supply"), ("sensors", "Sensors"), ("other", "Other devices") })
                 {
-                    var some = s.Devices.Where(d => d.Kind == kind).ToList(); if (some.Count == 0) continue; var h = U.T(title, 16, "Text", true); h.Margin = new Thickness(2, 10, 0, 0); AutomationProperties.SetHeadingLevel(h, AutomationHeadingLevel.Level2); list.Children.Add(h);
+                    var some = s.Devices.Where(d => d.Kind == kind).ToList(); if (some.Count == 0) continue; var h = U.T(title, 16, "Text", true); h.Margin = new Thickness(2, 10, 0, 0); list.Children.Add(h);
                     foreach (var d in some) { var c = Card(d); c.Margin = new Thickness(0, 10, 0, 0); list.Children.Add(c); }
                 }
                 var foot = U.T("Tool suggestions were checked on " + Catalog.Checked + ". They show that a tool exists, not that it fits your exact model. PerfLimiter downloads nothing and sends nothing.", 12.5, "Text2"); foot.Margin = new Thickness(2, 12, 0, 0); list.Children.Add(foot);
