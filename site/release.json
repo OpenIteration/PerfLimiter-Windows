@@ -1,0 +1,41 @@
+{
+ "product": "PerfLimiter for Windows",
+ "repository": "OpenIteration/PerfLimiter-Windows",
+ "version": "0.2.0-preview.3",
+ "tag": "v0.2.0-preview.3",
+ "commit": "189be96d699483e05e42150b4531bb587227edc2",
+ "channel": "preview",
+ "published": "2026-12-23T04:14:22Z",
+ "platform": "Windows 11, or Windows 10 1903 and later",
+ "architecture": "x64",
+ "signed": false,
+ "tests": {
+  "run": 51244062035,
+  "commit": "189be96d699483e05e42150b4531bb587227edc2",
+  "on": [
+   "Windows 11 (virtual, Arm, through emulation)",
+   "Windows Server 2025 (virtual)",
+   "Windows Server 2022 (virtual)"
+  ],
+  "not_on": [
+   "physical PCs",
+   "Windows 10"
+  ]
+ },
+ "files": [
+  {
+   "kind": "installer",
+   "name": "PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe",
+   "size": 2169512,
+   "sha256": "154ebd6ccedcb8e30f5122b2af4a858e392dd5e710d73d7c42e807812275353d"
+  },
+  {
+   "kind": "portable",
+   "name": "PerfLimiter-Windows-0.2.0-preview.3-x64.zip",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64.zip",
+   "size": 117037,
+   "sha256": "830ab0c3375892d0dd0739b104221fbcd0faadd4b2e6c0eae1e6d5126f20cc22"
+  }
+ ]
+}
