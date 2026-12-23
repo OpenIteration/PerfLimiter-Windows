@@ -64,7 +64,7 @@ namespace PerfLimiter
     internal sealed class Rule
     {
         internal string Path, Name; internal int Percent; internal long AlertMb; internal bool Keep;
-        internal RateJob Job; internal int Covered, Total; internal string Problem; internal bool Above, Paused; internal double Until;      // Paused: released by hand, on again when the app is opened anew. Until: engine time, 0 = no end
+        internal RateJob Job; internal int Covered, Total; internal string Problem; internal bool Above, Paused; internal double Until, WarnedAt = -1e9;      // Paused: released by hand, on again when the app is opened anew. Until: engine time, 0 = no end
         internal readonly HashSet<(int, long)> Refused = new();
         internal string Line => string.Join("|", Percent, AlertMb, Path);
         internal static Rule Parse(string line)
@@ -127,7 +127,9 @@ namespace PerfLimiter
         /// What a Commander PRO answered when the person last asked, and forgotten with the next scan.
         internal Commander.State Hub { get; private set; }
         internal string AskHub() { var (s, bad) = Commander.Look(Hardware ?? Look()); Hub = s; return bad; }
-        internal Scan Scan() => PerfLimiter.Scan.Make(Hardware ?? Look(), Now, Gpus.All, Hub);
+        internal Scan Scan() => PerfLimiter.Scan.Make(Hardware ?? Look(), Now, Gpus.All, Hub, Bios);
+        /// Fans the person saw in the BIOS.
+        internal List<Seen> Bios { get => Seen.Read(Settings["bios"]); set => Settings["bios"] = Seen.Write(value); }
         internal double ZoneLow = double.NaN, ZoneHigh = double.NaN;
 
         readonly object gate = new(); readonly Timer timer; readonly Stopwatch clock = Stopwatch.StartNew(); long lastIdle, lastAll; int ticks; bool visible = true, closed; long batteryAt = -100000;
@@ -194,6 +196,8 @@ namespace PerfLimiter
             }
         }
 
+        internal double WarnAgain = 600;      // seconds between two memory warnings for one app
+
         // ---- limits for single apps
         internal Rule RuleFor(string path) { lock (gate) return Rules.Find(r => string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase)); }
         internal Rule[] ActiveRules() { lock (gate) return Rules.Where(r => r.Percent > 0 && r.Covered > 0).ToArray(); }
@@ -218,7 +222,7 @@ namespace PerfLimiter
                 catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Tidy(); return e.Message; }
             }
         }
-        internal void Alert(string path, long mb) { lock (gate) { var r = Find(path, Table.Find(path)?.Name); r.AlertMb = mb; r.Above = false; Tidy(); } }
+        internal void Alert(string path, long mb) { lock (gate) { var r = Find(path, Table.Find(path)?.Name); r.AlertMb = mb; r.Above = false; r.WarnedAt = -1e9; Tidy(); } }
         internal void KeepRule(string path, bool on) { lock (gate) { var r = Find(path, Table.Find(path)?.Name); r.Keep = on; if (!on && r.Paused) Release(r); Tidy(); } }
         /// Ends the limit and deletes the saved rule. A memory alert is something else and stays.
         internal string Forget(string path) { lock (gate) try { var r = Find(path, null); Release(r); r.Keep = r.AlertMb > 0 && r.Keep; Tidy(); return null; } catch (Win32Exception e) { return e.Message; } }
@@ -279,7 +283,7 @@ namespace PerfLimiter
                     try { Cover(r, app); }
                     catch (Exception e) when (e is Win32Exception or InvalidOperationException) { r.Problem = e.Message; Release(r); Tell(r.Name, "The CPU limit was taken off. " + e.Message, true); Tidy(); }
                 bool above = r.AlertMb > 0 && app.Memory >> 20 >= r.AlertMb;
-                if (above && !r.Above) Tell(r.Name, $"Uses {app.Memory / 1073741824.0:0.0} GB of memory, more than your {r.AlertMb / 1024.0:0.#} GB alert.", false);
+                if (above && !r.Above && Now.At - r.WarnedAt >= WarnAgain) { r.WarnedAt = Now.At; Tell(r.Name, $"Uses {app.Memory / 1073741824.0:0.0} GB of memory, more than your {r.AlertMb / 1024.0:0.#} GB alert. The next warning comes in 10 minutes at the earliest.", false); }
                 r.Above = above && app.Memory >> 20 >= r.AlertMb || r.Above && app.Memory >> 20 >= r.AlertMb * 9 / 10;       // a little lower before it can warn again
             }
             if (ticks % 5 != 0 || Profile == Profile.All[0] && !Custom) return;

@@ -172,7 +172,7 @@ namespace PerfLimiter.Ui
             var time = U.Segments("How long", new (string, bool, Action)[] { ("While it runs", true, () => minutes = 0), ("15 minutes", false, () => minutes = 15) }); var forget = U.Btn("Forget the saved rule", () => Do(() => e.Forget(path), "The rule is deleted.")); AtLeft(forget);
             var keep = U.Toggle("Every time this app runs", "Saved. Otherwise the limit ends with the app.", rule?.Keep == true, on => Do(() => { e.KeepRule(path, on); return null; }, null));
             var gb = U.Styled(new TextBox { Text = (rule is { AlertMb: > 0 } ? rule.AlertMb / 1024.0 : Math.Max(1, Math.Round(a.Memory / 1073741824.0 * 1.5, 1))).ToString("0.#"), Width = 76 }, "Field"); U.Named(gb, "Memory alert in gigabytes");
-            CheckBox alert = null; void Alert() { bool on = alert.IsChecked == true; if (!double.TryParse(gb.Text, out double x) || x < .1 || x > 4096) { if (on) { alert.IsChecked = false; Note("Type a size in GB, for example 4.", true); } return; } Do(() => { e.Alert(path, on ? (long)(x * 1024) : 0); return null; }, null); } alert = U.Toggle("Memory alert", null, rule is { AlertMb: > 0 }, _ => Alert()); gb.LostKeyboardFocus += (_, _) => { if (alert.IsChecked == true) Alert(); };
+            CheckBox alert = null; void Alert() { bool on = alert.IsChecked == true; if (!double.TryParse(gb.Text, out double x) || x < .1 || x > 4096) { if (on) { alert.IsChecked = false; Note("Type a size in GB, for example 4.", true); } return; } Do(() => { e.Alert(path, on ? (long)(x * 1024) : 0); return null; }, null); } alert = U.Toggle("Memory alert", "Private memory in RAM, as in Task Manager", rule is { AlertMb: > 0 }, _ => Alert()); gb.LostKeyboardFocus += (_, _) => { if (alert.IsChecked == true) Alert(); };
             void Live(App now)
             {
                 Use(now); if (now == null) { apply.IsEnabled = false; return; }
@@ -238,12 +238,13 @@ namespace PerfLimiter.Ui
                 {
                     var some = s.Devices.Where(d => d.Kind == kind).ToList(); if (some.Count == 0) continue; var h = U.T(title, 16, "Text", true); h.Margin = new Thickness(2, 10, 0, 0); list.Children.Add(h);
                     foreach (var d in some) { var c = Card(d); c.Margin = new Thickness(0, 10, 0, 0); list.Children.Add(c); }
+                    if (kind == "fans" && !e.Hardware.Virtual) { var c = Bios(); c.Margin = new Thickness(0, 10, 0, 0); list.Children.Add(c); }
                 }
                 var foot = U.T("Tool suggestions were checked on " + Catalog.Checked + ". They show that a tool exists, not that it fits your exact model. PerfLimiter downloads nothing and sends nothing.", 12.5, "Text2"); foot.Margin = new Thickness(2, 12, 0, 0); list.Children.Add(foot);
             }
             Border Card(Device d)
             {
-                string tone = d.Route is Route.Available or Route.Group ? "Good" : d.Route is Route.NoSignal or Route.Unknown or Route.NeedsDriver ? "Text2" : "AccentText"; var body = U.V(8, U.Cols("*,Auto", 12, U.V(1, U.T(d.Name, 15, "Text", true), U.T(d.Link, 12.5, "Text2")), U.T(Device.Say(d.Route), 12.5, tone, true)), U.T(d.Reason, 13.5, "Text2"));
+                string tone = d.Route is Route.Available or Route.Group ? "Good" : d.Route is Route.NoSignal or Route.Unknown or Route.NeedsDriver ? "Text2" : "AccentText"; var body = U.V(8, U.Cols("*,Auto", 12, d.Link.Length == 0 ? U.T(d.Name, 15, "Text", true) : U.V(1, U.T(d.Name, 15, "Text", true), U.T(d.Link, 12.5, "Text2")), U.T(Device.Say(d.Route), 12.5, tone, true)), U.T(d.Reason, 13.5, "Text2"));
                 foreach (var c in d.Channels)
                 {
                     var v = U.T(c.Shown, 13.5, "Text", true); live[d.Key + c.Key] = v; var row = U.Cols("170,130,*", 12, U.T(c.Name, 13.5), v, U.T((c.Reason.Length > 0 ? c.Reason + " " : "") + "Source: " + c.Source + ".", 12.5, "Text2")); row.Margin = new Thickness(0, 6, 0, 0); foreach (FrameworkElement x in row.Children) x.VerticalAlignment = VerticalAlignment.Top; body.Children.Add(row);
@@ -261,6 +262,14 @@ namespace PerfLimiter.Ui
                     var page = U.Btn("Official page: " + a.Tool.Host, () => Open(a.Tool.Url)); U.Named(page, $"Open the official page of {a.Tool.Name} at {a.Tool.Host}"); var both = U.H(8, page); if (a.Tool.Guide.Length > 0) { var g = U.Btn("Instructions", () => Open(a.Tool.Guide)); U.Named(g, "Open instructions for " + a.Tool.Name); g.Margin = new Thickness(8, 0, 0, 0); both.Children.Add(g); } both.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(both);
                 }
                 return U.Card(body);
+            }
+            // What only the BIOS shows can be written down here, next to what Windows shows.
+            Border Bios()
+            {
+                var name = U.Styled(new TextBox { Width = 150, MaxLength = 24 }, "Field"); U.Named(name, "Name of the fan in the BIOS, for example CHA_FAN1"); var rpm = U.Styled(new TextBox { Width = 90, MaxLength = 5, Margin = new Thickness(8, 0, 0, 0) }, "Field"); U.Named(rpm, "Its speed in the BIOS, in rpm");
+                var add = U.Btn("Add", () => { var all = e.Bios; if (Seen.Make(name.Text, rpm.Text, DateTime.Now) is not { } s) { Note("Type the name as the BIOS shows it, and the speed as a number.", true); return; } all.RemoveAll(x => string.Equals(x.Name, s.Name, StringComparison.OrdinalIgnoreCase)); if (all.Count >= 16) { Note("16 fans are enough for this list.", true); return; } all.Add(s); e.Bios = all; shape = null; mine(); }); U.Named(add, "Add this fan"); add.Margin = new Thickness(8, 0, 0, 0);
+                var row = U.H(0, name, rpm, add); if (e.Bios.Count > 0) { var no = U.Btn("Remove all", () => { e.Bios = new(); shape = null; mine(); }); U.Named(no, "Remove all fans you typed in"); no.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(no); } row.Margin = new Thickness(0, 8, 0, 0);
+                return U.Card(U.V(4, U.T("Compare with the BIOS", 15, "Text", true), U.T("The setup of your PC often shows more fans than Windows. Look there the next time you restart, usually under Hardware Monitor, Q-Fan or Smart Fan. Common names are CPU_FAN, CPU_OPT, CHA_FAN1, SYS_FAN1 and AIO_PUMP. Then note here what you saw. PerfLimiter doesn’t restart your PC and changes nothing there.", 13, "Text2"), Gap(U.T("Name and speed in rpm", 12.5, "Text2")), row));
             }
             static UIElement Gap(TextBlock t) { t.Margin = new Thickness(0, 12, 0, 0); return t; }
             if (e.Hardware == null) Look(false); return Scroll("Cooling & power", again, U.Card(U.V(4, name, sum)), list);

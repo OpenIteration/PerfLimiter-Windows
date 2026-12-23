@@ -71,7 +71,8 @@ namespace PerfLimiter
             foreach (var d in s.Devices)
             {
                 b.AppendLine($"[{Device.Say(d.Route).ToLowerInvariant()}] {d.Name}{(d.Link.Length > 0 ? " (" + d.Link + ")" : "")}: {d.Reason}");
-                foreach (var c in d.Channels) b.AppendLine($"    {c.Name}: {c.Shown}, source: {c.Source}");
+                foreach (var c in d.Channels.Where(c => !c.Key.StartsWith("bios:", StringComparison.Ordinal))) b.AppendLine($"    {c.Name}: {c.Shown}, source: {c.Source}");
+                if (d.Channels.Count(c => c.Key.StartsWith("bios:", StringComparison.Ordinal)) is > 0 and var typed) b.AppendLine($"    {typed} fans were seen in the BIOS and typed in");
                 foreach (var a in d.Advice.Where(a => a.Tool != null)) b.AppendLine($"    suggested: {a.Tool.Name}, {a.Tool.Url} ({a.Match}{(a.Running ? ", running" : a.Installed ? ", installed" : "")})");
             }
             return b.ToString();

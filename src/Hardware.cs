@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace PerfLimiter
 {
-    internal enum Route { Available, Group, MonitorOnly, Firmware, OtherApp, NeedsDriver, Unknown, NoSignal }
+    internal enum Route { Available, Group, MonitorOnly, Firmware, OtherApp, NeedsDriver, Unknown, NoSignal, OwnTool }
 
     /// One value or control of a device. What is measured, what can be changed and which tool helps are three separate facts.
     internal sealed class Channel
@@ -29,7 +29,7 @@ namespace PerfLimiter
         internal static string Say(Route r) => r switch
         {
             Route.Available => "Control available", Route.Group => "Group control", Route.MonitorOnly => "Monitor only", Route.Firmware => "Managed by firmware", Route.OtherApp => "Managed by another app",
-            Route.NeedsDriver => "Needs a supported driver", Route.NoSignal => "No signal path", _ => "Connection unknown"
+            Route.NeedsDriver => "Needs a supported driver", Route.NoSignal => "No signal path", Route.OwnTool => "Needs its own tool", _ => "Connection unknown"
         };
     }
     internal sealed class Tool { internal string Id, Name, Publisher, Url, Guide, Does, Check, Kind; internal string[] Run; internal string Host => new Uri(Url).Host; }
@@ -48,6 +48,15 @@ namespace PerfLimiter
             foreach (var c in (object[])all["controllers"]) Controllers[S(c, "usb")] = new Controller { Usb = S(c, "usb"), Name = S(c, "name"), Kind = S(c, "kind"), Tool = S(c, "tool") };
         }
         internal static bool Allowed(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == "https" && u.IsDefaultPort && u.UserInfo.Length == 0 && hosts.Contains(u.Host);
+    }
+
+    // A fan the person saw in the BIOS and typed in. A note, never a measurement.
+    internal sealed class Seen
+    {
+        internal string Name; internal int Rpm; internal DateTime At;
+        internal static Seen Make(string name, string rpm, DateTime at) => Regex.Replace(name ?? "", @"\s+", " ").Trim() is var n && Regex.IsMatch(n, @"^[\p{L}\p{N}][\p{L}\p{N} _.+#/()-]{0,23}$") && int.TryParse(rpm?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int r) && r <= 20000 ? new Seen { Name = n, Rpm = r, At = at } : null;
+        internal static List<Seen> Read(string saved) => (saved ?? "").Split('|').Select(x => x.Split(';')).Where(p => p.Length == 3 && long.TryParse(p[2], out long t) && t is > 0 and < 4000000000).Select(p => Make(p[0], p[1], DateTimeOffset.FromUnixTimeSeconds(long.Parse(p[2])).LocalDateTime)).Where(x => x != null).Take(16).ToList();
+        internal static string Write(IEnumerable<Seen> all) => string.Join("|", all.Select(s => s.Name + ";" + s.Rpm.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + new DateTimeOffset(s.At).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     // What doesn't change from second to second. Read once, again on request and when Windows reports new hardware.
@@ -125,7 +134,7 @@ namespace PerfLimiter
         internal readonly List<Device> Devices = new(); internal string Pc = "", Summary = "";
         internal int FanSignals, HeatSensors, Controls;
 
-        internal static Scan Make(Inventory v, Reading r, IList<Gpu> gpus, Commander.State hub = null)
+        internal static Scan Make(Inventory v, Reading r, IList<Gpu> gpus, Commander.State hub = null, IList<Seen> bios = null)
         {
             var s = new Scan(); string board = string.Join(" ", new[] { v.Board, v.BoardModel }.Where(x => x.Length > 0)), pc = string.Join(" ", new[] { v.Maker, v.Model }.Where(x => x.Length > 0));
             s.Pc = v.Virtual ? "Virtual machine" + (pc.Length > 0 ? " (" + pc + ")" : "") : v.Laptop ? "Laptop: " + (pc.Length > 0 ? pc : "maker unknown") : "Desktop: " + (board.Length > 0 ? "mainboard " + board : pc.Length > 0 ? pc : "maker unknown");
@@ -148,20 +157,22 @@ namespace PerfLimiter
             if (!v.Virtual && v.Described.Count > 0) main.Channels.Add(new Channel { Key = "described", Name = "Named by the firmware", Text = string.Join(", ", v.Described.Take(6)), Route = Route.Firmware, Source = "Firmware description", Reason = "A description, not a measurement. It doesn’t prove that a fan is connected." });
             if (!v.Virtual && v.AcpiFans > 0) main.Channels.Add(new Channel { Key = "acpi", Name = "Fan objects of the firmware", Text = v.AcpiFans.ToString(), Route = Route.Firmware, Source = "Windows device list", Reason = "Windows can ask the firmware for cooling, but offers programs no speed and no control here." });
 
+            if (!v.Virtual) foreach (var b in bios ?? new Seen[0]) main.Channels.Add(new Channel { Key = "bios:" + b.Name, Name = b.Name, Text = b.Rpm + " rpm in the BIOS", Route = Route.Firmware, Source = "Entered by you, " + b.At.ToString("d MMM, HH:mm"), Reason = "Not visible in Windows. The value may have changed since." });
+
             // ---- controllers on USB, matched by their exact number
             var seen = new Dictionary<string, int>();
             foreach (string id in v.Usb)
             {
                 if (!Catalog.Controllers.TryGetValue(id, out var c)) continue; seen[id] = seen.TryGetValue(id, out int n) ? n + 1 : 1; var a = v.Advise(c.Tool, "Exact USB device");
                 var d = new Device { Key = "usb:" + id + "#" + seen[id], Kind = c.Kind == "psu" ? "power" : c.Kind == "sensor" ? "sensors" : c.Kind == "lighting" ? "other" : "fans", Name = c.Name + (seen[id] > 1 ? $" ({seen[id]})" : ""), Link = "USB" }; if (a != null) d.Advice.Add(a);
-                d.Route = c.Kind == "lighting" ? Route.NoSignal : a is { Running: true } ? Route.OtherApp : Route.MonitorOnly; string who = a?.Tool.Name;
+                d.Route = c.Kind == "lighting" ? Route.NoSignal : a is { Running: true } ? Route.OtherApp : Route.OwnTool; string who = a?.Tool.Name;
                 d.Reason = c.Kind switch
                 {
                     "lighting" => "This device controls lighting only. It has no connection to a fan motor.",
                     "psu" => "The power supply reports its values over USB to " + who + ". PerfLimiter doesn’t read them yet. Its fan and protections stay with the supply itself.",
                     _ => (a is { Running: true } ? who + " is running and manages this device. " : "") + "PerfLimiter found it by its USB number and sent it nothing. It can’t read or change it yet" + (a is { Running: true } ? "." : "; " + who + " can.")
                 };
-                if (id == Commander.Usb && v.Usb.Count(x => x == id) == 1 && d.Route != Route.OtherApp) { d.Askable = true; if (hub == null) d.Reason = "PerfLimiter found it by its USB number and sent it nothing. On request it asks for the speeds, probes and voltages. That is new and not yet tested with a real one."; else Hub(d, hub); }
+                if (id == Commander.Usb && v.Usb.Count(x => x == id) == 1 && d.Route != Route.OtherApp) { d.Askable = true; d.Route = Route.MonitorOnly; if (hub == null) d.Reason = "PerfLimiter found it by its USB number and sent it nothing. On request it asks for the speeds, probes and voltages. That is new and not yet tested with a real one."; else Hub(d, hub); }
                 s.Devices.Add(d);
             }
             foreach (var g in v.Usb.Where(x => !Catalog.Controllers.ContainsKey(x)).GroupBy(x => x.Substring(0, 4)).Where(g => g.Key is "1b1c" or "1e71" or "0c70"))
@@ -191,7 +202,7 @@ namespace PerfLimiter
             // ---- processor, firmware zones, battery
             var cpu = new Device { Key = "cpu", Kind = "sensors", Name = "Processor", Link = "Windows energy meter", Route = Route.MonitorOnly };
             foreach (var m in r.Meters) cpu.Channels.Add(new Channel { Key = "meter:" + m.Key, Name = Domain(m.Key), Value = m.Value / 1000, Unit = "W", Source = "Energy meter “" + m.Key + "”", Reason = m.Key.EndsWith("_PKG", StringComparison.OrdinalIgnoreCase) ? "The whole processor package." : "Part of another domain. Don’t add these numbers up." });
-            cpu.Reason = cpu.Channels.Count > 0 ? "Power by domain, as the processor itself counts it." : "No power reading: this PC has no energy meter that Windows can read."; s.Devices.Add(cpu);
+            cpu.Reason = cpu.Channels.Count > 0 ? "Power by domain, as the processor itself counts it." : "No power reading: this PC has no energy meter that Windows can read."; if (cpu.Channels.Count == 0) cpu.Route = v.Virtual ? Route.NoSignal : Route.NeedsDriver; s.Devices.Add(cpu);
             if (r.Zones.Count > 0)
             {
                 var z = new Device { Key = "zones", Kind = "sensors", Name = "Thermal zones of the firmware", Link = "ACPI", Route = Route.Firmware, Reason = "Places the PC’s maker chose. None of them is known to be the processor core, and some PCs report a fixed value." }; s.Devices.Add(z);
@@ -209,7 +220,7 @@ namespace PerfLimiter
             }
             s.FanSignals = s.Devices.Sum(d => d.Channels.Count(c => c.Fan)); s.HeatSensors = s.Devices.Sum(d => d.Channels.Count(c => c.Heat)); int boxes = s.Devices.Count(d => d.Key.StartsWith("usb:", StringComparison.Ordinal));
             string N(int n, string one, string many) => n == 0 ? "No " + many : n == 1 ? "1 " + one : n + " " + many;
-            s.Summary = N(s.FanSignals, "fan speed signal", "fan speed signals") + ", " + N(s.HeatSensors, "temperature", "temperatures").ToLowerInvariant() + ", " + N(boxes, "USB controller", "USB controllers").Replace("No ", "no ") + " and " + N(s.Controls, "control", "controls").Replace("No ", "no ") + " found." + (s.FanSignals == 0 && !v.Virtual ? " That doesn’t mean your PC has no fans: it means that Windows can’t see them." : " Signals are not a count of fans.");
+            s.Summary = N(s.FanSignals, "fan speed signal", "fan speed signals") + ", " + N(s.HeatSensors, "temperature", "temperatures").ToLowerInvariant() + ", " + N(boxes, "USB controller", "USB controllers").Replace("No ", "no ") + " and " + N(s.Controls, "control", "controls").Replace("No ", "no ") + " found." + (s.FanSignals == 0 && !v.Virtual ? " That doesn’t mean your PC has no fans: it means that Windows can’t see them." : v.Virtual ? "" : " Signals are not a count of fans.");
             return s;
         }
         // What a Commander PRO answered. Its own setting is a target, the speed is measured, and a curve inside it can't be read.
