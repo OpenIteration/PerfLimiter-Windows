@@ -12,14 +12,14 @@ namespace PerfLimiter
     internal sealed class Gpu
     {
         internal string Name, Luid; internal uint Vendor, Device; internal long DedicatedTotal, SharedTotal; internal uint LuidLow; internal int LuidHigh;
-        internal int Bus = -1;
+        internal int Bus = -1, Slot = -1; internal bool FanZero;      // FanZero: the driver answered, and wrote 0 for the fan
         internal double Load = double.NaN, Temperature = double.NaN, FanRpm = double.NaN, FanShare = double.NaN, PowerShare = double.NaN, Watts = double.NaN, Clock = double.NaN;
         internal long DedicatedUsed = -1, SharedUsed = -1;
         internal NvState Nv;               // null: not an NVIDIA GPU, or its driver library is absent
         internal string Maker => Vendor switch { 0x10DE => "NVIDIA", 0x1002 or 0x1022 => "AMD", 0x8086 => "Intel", 0x5143 or 0x4D4F4351 => "Qualcomm", 0x1414 => "Microsoft", _ => "Unknown maker" };
         internal bool Integrated => DedicatedTotal < 1L << 30 && Vendor is 0x8086 or 0x1002;
     }
-    internal sealed class NvState { internal string Uuid; internal int Bus; internal double Temperature = double.NaN, Watts = double.NaN, FanShare = double.NaN, Clock = double.NaN; internal int Limit, Usual, Min, Max; /* milliwatts, 0 = not supported */ }
+    internal sealed class NvState { internal string Uuid; internal int Bus = -1, Slot = -1; internal double[] Fans; internal double Temperature = double.NaN, Watts = double.NaN, FanShare = double.NaN, Clock = double.NaN; internal int Limit, Usual, Min, Max; /* milliwatts, 0 = not supported */ }
 
     internal sealed class Gpus : IDisposable
     {
@@ -62,7 +62,7 @@ namespace PerfLimiter
             }
             catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } catch (COMException) { }
             finally { if (f != null) Marshal.ReleaseComObject(f); }
-            foreach (var g in list) if (Ask(g, 6, new Address(), out var where) && where.Bus < 256) g.Bus = (int)where.Bus;
+            foreach (var g in list) if (Ask(g, 6, new Address(), out var where) && where.Bus < 256) { g.Bus = (int)where.Bus; g.Slot = (int)where.Device; }
             return list.GroupBy(g => g.Luid).Select(g => g.First()).ToList();
         }
         internal static string LuidName(int high, uint low) => string.Format(CultureInfo.InvariantCulture, "luid_0x{0:X8}_0x{1:X8}", high, low);
@@ -131,20 +131,28 @@ namespace PerfLimiter
             {
                 g.Load = load == null ? double.NaN : load.TryGetValue(g.Luid, out double v) ? v : 0;
                 g.DedicatedUsed = Sum(dedicated, g.Luid); g.SharedUsed = Sum(shared, g.Luid);
-                g.Temperature = g.FanRpm = g.PowerShare = g.FanShare = g.Watts = g.Clock = double.NaN; g.Nv = null;
+                g.Temperature = g.FanRpm = g.PowerShare = g.FanShare = g.Watts = g.Clock = double.NaN; g.Nv = null; g.FanZero = false;
                 if (Ask(g, 62, new Perf(), out var p))
                 {
                     // Drivers leave fields they don't fill at zero. Zero degrees or zero power is "no reading", not a measurement.
                     if (p.Temperature is > 0 and < 1500) g.Temperature = p.Temperature / 10.0;
                     if (p.Fan is > 0 and < 20000) g.FanRpm = p.Fan;
+                    g.FanZero = p.Fan == 0 && p.Temperature > 0;
                     if (p.Power is > 0 and < 3000) g.PowerShare = p.Power / 10.0;
                 }
                 if (nv != null && g.Vendor == 0x10DE)
                 {
-                    var n = nv.Count == 1 && All.Count(x => x.Vendor == 0x10DE) == 1 ? nv[0] : nv.Find(x => x.Bus == g.Bus);
+                    var n = Match(g, nv, All);
                     if (n != null) { g.Nv = n; g.Watts = n.Watts; g.FanShare = n.FanShare; g.Clock = n.Clock; if (!double.IsNaN(n.Temperature)) g.Temperature = n.Temperature; }
                 }
             }
+        }
+        /// Which of NVIDIA's cards this one is. Only a certain answer counts: with two possible ones there is none, and so no control.
+        internal static NvState Match(Gpu g, List<NvState> nv, List<Gpu> all)
+        {
+            var mine = all.Where(x => x.Vendor == 0x10DE).ToList(); if (nv.Count == 1 && mine.Count == 1) return nv[0];
+            bool Same(int bus, int slot) => g.Bus >= 0 && bus == g.Bus && slot == g.Slot; var fit = nv.Where(x => Same(x.Bus, x.Slot)).ToList();
+            return fit.Count == 1 && mine.Count(x => Same(x.Bus, x.Slot)) == 1 ? fit[0] : null;
         }
         public void Dispose() => Nv?.Dispose();
     }
@@ -167,6 +175,8 @@ namespace PerfLimiter
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetTemperature(IntPtr d, int sensor, out uint c);
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerUsage(IntPtr d, out uint mw);
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed(IntPtr d, out uint percent);
+        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetNumFans(IntPtr d, out uint n);
+        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed_v2(IntPtr d, uint fan, out uint percent);
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetClockInfo(IntPtr d, int kind, out uint mhz);
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementLimit(IntPtr d, out uint mw);
         [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementDefaultLimit(IntPtr d, out uint mw);
@@ -183,10 +193,12 @@ namespace PerfLimiter
         {
             var s = new NvState(); var id = new StringBuilder(96);
             if (nvmlDeviceGetUUID(d, id, 96) != 0) return null; s.Uuid = id.ToString();
-            s.Bus = nvmlDeviceGetPciInfo_v3(d, out var p) == 0 ? (int)p.Bus : -1;
+            if (nvmlDeviceGetPciInfo_v3(d, out var p) == 0) { s.Bus = (int)p.Bus; s.Slot = (int)p.Device; }
             if (nvmlDeviceGetTemperature(d, 0, out uint v) == 0) s.Temperature = v;
             if (nvmlDeviceGetPowerUsage(d, out v) == 0) s.Watts = v / 1000.0;
             if (nvmlDeviceGetFanSpeed(d, out v) == 0) s.FanShare = v;
+            // What the driver asks of each fan, not a measured speed. Older drivers don't have these two.
+            try { if (nvmlDeviceGetNumFans(d, out uint fans) == 0 && fans is > 0 and < 9) { s.Fans = new double[fans]; for (uint i = 0; i < fans; i++) s.Fans[i] = nvmlDeviceGetFanSpeed_v2(d, i, out v) == 0 ? v : double.NaN; } } catch (EntryPointNotFoundException) { }
             if (nvmlDeviceGetClockInfo(d, 0, out v) == 0) s.Clock = v;
             if (nvmlDeviceGetPowerManagementLimit(d, out uint now) == 0 && nvmlDeviceGetPowerManagementDefaultLimit(d, out uint usual) == 0 && nvmlDeviceGetPowerManagementLimitConstraints(d, out uint min, out uint max) == 0)
             { s.Limit = (int)now; s.Usual = (int)usual; s.Min = (int)min; s.Max = (int)max; }

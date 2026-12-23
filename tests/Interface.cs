@@ -47,6 +47,9 @@ namespace PerfLimiter.Tests
                     Shoot(w, d, look + "-" + p.Id); d.Invoke(() => Names(w, p.Id));
                 }
             }
+            // The same page as it looks on a described PC. The picture is an example, not a real computer.
+            Checks.Is(Checks.Until(() => s.Engine.Hardware != null), "the scan finishes"); d.Invoke(() => { s.SetTheme("dark"); s.Engine.Hardware = Hardware.Desktop("1e71:3008", "1b1c:0c0b", "1b1c:1b2d"); w.Go("cooling"); }); Thread.Sleep(1200); Shoot(w, d, "example-cooling"); d.Invoke(() => { Names(w, "example cooling"); Find<ScrollViewer>(w).First(x => x.ScrollableHeight > 0).ScrollToEnd(); }); Thread.Sleep(600); Shoot(w, d, "example-cooling-end");
+            d.Invoke(() => { w.Width = w.MinWidth; w.Height = w.MinHeight; }); Thread.Sleep(700); Shoot(w, d, "example-cooling-small"); d.Invoke(() => { Names(w, "small example cooling"); Inside(w, "small example cooling"); w.Width = 1020; w.Height = 720; }); d.Invoke(() => Click(w, "Scan my PC")); Checks.Is(Checks.Until(() => s.Engine.Hardware?.Usb.Contains("1e71:3008") == false), "Scan my PC looks at the real machine again"); d.Invoke(() => { w.Go("pc"); w.UpdateLayout(); Click(w, "Show report"); }); Thread.Sleep(1500); Shoot(w, d, "dark-report");
             (double W, double H) size = d.Invoke(() => (w.Width, w.Height)); d.Invoke(() => { w.Width = w.MinWidth; w.Height = w.MinHeight; });
             foreach (var p in MainWindow.Pages) { d.Invoke(() => w.Go(p.Id)); Thread.Sleep(900); Shoot(w, d, "small-" + p.Id); d.Invoke(() => { Names(w, "small " + p.Id); Inside(w, "small " + p.Id); }); }
             d.Invoke(() => { w.Width = size.W; w.Height = size.H; });
@@ -61,11 +64,11 @@ namespace PerfLimiter.Tests
             using var me = Process.GetCurrentProcess(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
             (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); return (me.PrivateMemorySize64 >> 10, me.HandleCount, me.Threads.Count, GC.GetTotalMemory(true) >> 10); }
             // Windows opens and closes some handles of its own and keeps freed memory for a while, so single rounds go up and down. A leak shows as a trend:
-            // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages.
+            // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages; now there are seven pages.
             Tour(4); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
             double Trend(Func<(long Kb, int Handles, int Threads, long Own), double> f) { var y = at.Skip(2).Select(f).ToList(); double mx = (y.Count - 1) / 2.0, my = y.Average(); return y.Select((v, i) => (i - mx) * (v - my)).Sum() / y.Select((_, i) => (i - mx) * (i - mx)).Sum(); }
             double own = Trend(x => x.Own), whole = Trend(x => x.Kb), handles = Trend(x => x.Handles);
-            Checks.Is(own < 80 && whole < 1500 && handles < 2.5, "960 page changes leave nothing behind",
+            Checks.Is(own < 80 && whole < 1500 && handles < 2.5, at.Count - 1 + " rounds of 140 page changes leave nothing behind",
                 $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
 
             d.Invoke(() => w.Close()); Checks.Is(Checks.Until(() => d.Invoke(() => !s.App.Windows.OfType<MainWindow>().Any())) && !s.Engine.Visible, "closing the window leaves it in the tray"); wake.Set(); Checks.Is(Checks.Until(() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => x.IsVisible))), "a second start brings the window back"); Thread.Sleep(400);
