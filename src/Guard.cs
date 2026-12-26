@@ -1,7 +1,7 @@
 // The recovery process: a second copy of this program without a window. It runs only while something is changed.
 //
 // It holds its own handle to every CPU limit. The owner talks to it through a pipe. When the pipe closes without
-// "end", the owner has died: the guard switches every limit off and puts the power plan back.
+// "end", the owner has died: the guard switches every limit off, puts the power plan back and a fan that was set faster.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,12 +18,20 @@ namespace PerfLimiter
         internal bool Alive { get { try { return child != null && !child.HasExited; } catch (InvalidOperationException) { return false; } } }
         internal int Id => Alive ? child.Id : 0;
 
+#if TESTS
+        internal bool Broken;
+#endif
         /// Starts the guard if needed and tells it about this limit. A limit may only be set after this has returned.
         internal void Protect(string job = null)
         {
+#if TESTS
+            if (Broken) throw new InvalidOperationException("No recovery process, for a check.");
+#endif
             if (!Alive) Start();
             if (job != null && jobs.Add(job)) try { Ask("job " + job); } catch { jobs.Remove(job); throw; }
         }
+        /// The limit is over and its job is closed: a guard started later must not look for it.
+        internal void Forget(string job) => jobs.Remove(job);
         void Start()
         {
             Drop();
@@ -78,8 +86,9 @@ namespace PerfLimiter
             {
                 if (i > 0) Thread.Sleep(250);
                 clear = true;
-                foreach (var j in held) try { j.Set(0); } catch (Exception) { clear = false; }
+                foreach (var j in held) try { j.Set(0); LimitNotes.Remove(j.Name); } catch (Exception) { clear = false; }
                 try { clear &= PowerPlan.Restore(); } catch (Exception) { clear = false; }
+                try { clear &= Commander.RecoverFromNote(Commander.OpenHere, Commander.OwnerHere) == null; } catch (Exception) { clear = false; }
             }
             return clear ? 0 : 3;
         }

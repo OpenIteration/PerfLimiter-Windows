@@ -19,19 +19,22 @@ if (!mobile && /Windows|Win32|Win64/i.test(platform)) {
 for (const copy of document.querySelectorAll('.copy-hash')) {
   if (!navigator.clipboard?.writeText) break;
   copy.hidden = false;
+  const label = copy.textContent, said = document.getElementById('copy-said');
   copy.addEventListener('click', async () => {
     const hash = copy.parentElement.querySelector('code');
     try {
       await navigator.clipboard.writeText(hash.textContent);
       copy.textContent = 'Copied';
+      said.textContent = copy.dataset.what + ' hash copied.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(hash);
       const selection = getSelection();
       selection.removeAllRanges(); selection.addRange(range);
       copy.textContent = 'Selected';
+      said.textContent = copy.dataset.what + ' hash selected. Copy it with your keyboard.';
     }
-    setTimeout(() => { copy.textContent = 'Copy hash'; }, 2300);
+    setTimeout(() => { copy.textContent = label; said.textContent = ''; }, 2300);
   });
 }
 

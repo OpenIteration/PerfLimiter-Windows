@@ -37,3 +37,5 @@ Preview 3 makes putting your settings back more reliable. If you use 0.2.0-previ
 - Apps that run as administrator can’t be limited.
 
 [Compatibility](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md) · [How it is tested](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md) · [Mac downloads](https://github.com/OpenIteration/PerfLimiter/releases/latest)
+
+PerfLimiter is free and open source. If it helps you, you can [buy the developer a beer](https://openiteration.github.io/PerfLimiter/#support). It is optional and unlocks nothing.

@@ -1,0 +1,36 @@
+name: Repeat the recovery and leak checks
+# Started by hand. One run of windows.yml shows that the checks can pass; this shows whether they pass every time.
+on:
+  workflow_dispatch:
+    inputs:
+      times:
+        description: Rounds on each machine
+        type: number
+        default: 10
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: Repeat (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the rounds
+        shell: pwsh
+        env:
+          TIMES: ${{ inputs.times }}
+        run: ./repeat.ps1 -Times ([int]$env:TIMES)
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: repeat-${{ matrix.os }}
+          retention-days: 30
+          path: out/repeat/*.txt

@@ -18,7 +18,9 @@ namespace PerfLimiter.Ui
         internal void Refresh(double now)
         {
             end = now; shown = data.Get(hour); string v = shown.Length == 0 || double.IsNaN(shown[shown.Length - 1].Value) ? "no reading" : shown[shown.Length - 1].Value.ToString("0") + unit;
-            AutomationProperties.SetName(this, title + " history, now " + v); InvalidateVisual();
+            string from = shown.Length > 0 && !double.IsNaN(shown[shown.Length - 1].Value) ? shown[shown.Length - 1].Label : null;
+            var last = data.Marks().LastOrDefault(m => m.To >= now - (hour ? 3600 : 120));
+            AutomationProperties.SetName(this, title + " history, now " + v + (from != null ? ", " + from : "") + (last.Label != null ? ". " + last.Label : "")); InvalidateVisual();
         }
         protected override void OnMouseMove(MouseEventArgs e) { pointer = e.GetPosition(this).X; InvalidateVisual(); }
         protected override void OnMouseLeave(MouseEventArgs e) { pointer = -1; InvalidateVisual(); }
@@ -30,6 +32,16 @@ namespace PerfLimiter.Ui
             for (int i = 0; i <= 2; i++) { double y = Math.Round((h - 2) * i / 2) + .5; d.DrawLine(faint, new Point(0, y), new Point(w, y)); }
             double top = fixedTop > 0 ? fixedTop : Math.Max(10, Math.Ceiling(shown.Where(p => !double.IsNaN(p.Value)).Select(p => p.Value).DefaultIfEmpty(0).Max() * 1.15 / 10) * 10);
             Point At(History.Point p) => new(w - (end - p.At) / span * w, h - 1 - Math.Min(1, Math.Max(0, p.Value / top)) * (h - 4));
+            // Marked spans lie under the line: filled where the setting was on, only edged where it was off. One label gives both values.
+            double X(double moment) => w - (end - moment) / span * w; var marked = data.Marks().Where(m => m.To >= end - span).ToArray();
+            var tone = ((SolidColorBrush)FindResource("Text2")).Color; var edge = new Pen((Brush)FindResource("Text2"), 1); var tint = new SolidColorBrush(Color.FromArgb(40, tone.R, tone.G, tone.B));
+            foreach (var m in marked)
+            {
+                double a = Math.Max(0, X(m.From)), b = Math.Min(w, Math.Max(X(m.To), a + 1)); if (b <= 0) continue;
+                if (m.Strong) d.DrawRectangle(tint, null, new Rect(a, 0, Math.Max(1, b - a), h));
+                d.DrawLine(edge, new Point(a, 0), new Point(a, h)); d.DrawLine(edge, new Point(b, 0), new Point(b, h));
+            }
+            FormattedText Words(string text) => new(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, (Brush)FindResource("Text"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
             var parts = new List<List<Point>>(); List<Point> run = null;
             foreach (var p in shown) { if (double.IsNaN(p.Value)) { run = null; continue; } if (run == null) parts.Add(run = new List<Point>()); run.Add(At(p)); }
             var line = new Pen(ink, 1.8) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
@@ -41,11 +53,19 @@ namespace PerfLimiter.Ui
                 var over = new StreamGeometry(); using (var g = over.Open()) { g.BeginFigure(part[0], false, false); g.PolyLineTo(part.Skip(1).ToList(), true, true); }
                 d.DrawGeometry(fill, null, under); d.DrawGeometry(null, line, over);
             }
-            if (pointer < 0 || shown.Length == 0) return;
+            if (marked.Length > 0)
+            {
+                var words = Words(marked[marked.Length - 1].Label.Substring(marked[marked.Length - 1].Label.IndexOf(':') + 2)); double left = Math.Max(0, Math.Min(w - words.Width - 4, X(marked[marked.Length - 1].To) - words.Width - 4));
+                d.DrawText(words, new Point(left, h - words.Height - 2));
+            }
+            if (pointer < 0) return;
+            var over2 = marked.LastOrDefault(m => pointer >= X(m.From) - 2 && pointer <= X(m.To) + 2);
+            if (over2.Label != null) { var words = Words(over2.Label); double left = Math.Max(0, Math.Min(w - words.Width - 10, pointer + 6)); d.DrawRoundedRectangle((Brush)FindResource("Raised"), null, new Rect(left, 2, words.Width + 10, words.Height + 4), 3, 3); d.DrawText(words, new Point(left + 5, 4)); return; }
+            if (shown.Length == 0) return;
             var near = shown.OrderBy(p => Math.Abs(At(p).X - pointer)).First(); if (double.IsNaN(near.Value) || Math.Abs(At(near).X - pointer) > 24) return;
             var at = At(near); d.DrawLine(new Pen((Brush)FindResource("Text2"), 1), new Point(at.X, 0), new Point(at.X, h)); d.DrawEllipse(ink, null, at, 3.5, 3.5);
             double ago = end - near.At; string when = ago < 1.5 ? "now" : ago < 90 ? $"{ago:0} s ago" : $"{ago / 60:0} min ago";
-            var t = new FormattedText($"{near.Value:0.#}{unit}  {when}", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, (Brush)FindResource("Text"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            var t = Words($"{near.Value:0.#}{unit}  {when}" + (near.Label != null ? "\n" + near.Label : ""));
             double x = Math.Max(0, Math.Min(w - t.Width - 10, at.X + 6)); d.DrawRoundedRectangle((Brush)FindResource("Raised"), null, new Rect(x, 2, t.Width + 10, t.Height + 4), 3, 3); d.DrawText(t, new Point(x + 5, 4));
         }
     }

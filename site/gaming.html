@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaming with PerfLimiter for Windows</title>
+<meta name="description" content="Limit a background job while you play, leave the game and its anti-cheat alone, and know what the Gaming profile does.">
+<meta name="theme-color" content="#0d0e0e">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="canonical" href="https://openiteration.github.io/PerfLimiter-Windows/gaming.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="PerfLimiter for Windows">
+<meta property="og:title" content="Gaming with PerfLimiter for Windows">
+<meta property="og:description" content="Limit a background job while you play, leave the game and its anti-cheat alone, and know what the Gaming profile does.">
+<meta property="og:url" content="https://openiteration.github.io/PerfLimiter-Windows/gaming.html">
+<meta property="og:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
+<meta property="og:image:width" content="994">
+<meta property="og:image:height" content="697">
+<meta property="og:image:alt" content="The overview page of PerfLimiter for Windows.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gaming with PerfLimiter for Windows">
+<meta name="twitter:description" content="Limit a background job while you play, leave the game and its anti-cheat alone, and know what the Gaming profile does.">
+<meta name="twitter:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
+<meta name="twitter:image:alt" content="The overview page of PerfLimiter for Windows.">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/home.css">
+<link rel="stylesheet" href="./assets/pc.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false">
+  <symbol id="i-gauge" viewBox="0 0 20 20"><path d="M4.4 15.2a7.4 7.4 0 1 1 11.2 0M10 11 7.2 7"/><circle cx="10" cy="11" r="1.4" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<header class="site-head">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="PerfLimiter for Windows home"><svg><use href="#i-gauge"/></svg><span>PerfLimiter</span></a>
+    <nav class="links" aria-label="Main"><a href="./gaming.html" aria-current="page">Gaming guide</a><a href="./laptop.html">Laptop guide</a><a href="./#faq">FAQ</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a></nav>
+    <a class="btn btn-primary btn-sm" href="./#download">Download</a>
+    <details class="menu"><summary aria-label="Menu"><span></span><span></span></summary><nav aria-label="Menu"><a href="./gaming.html" aria-current="page">Gaming guide</a><a href="./laptop.html">Laptop guide</a><a href="./#faq">FAQ</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a></nav></details>
+  </div>
+</header>
+<main id="main" class="guide">
+  <p class="kicker">Gaming guide</p>
+  <h1>Limit the job behind the game.</h1>
+  <p>If something else keeps the processor busy while you play, such as a video export or a backup, you can give it a smaller share for a while. Leave the game itself alone.</p>
+  <h2>Limit a background app</h2>
+  <ol>
+    <li>Open <strong>Apps</strong> and choose the program that can wait.</li>
+    <li>Move the slider to the share it may use.</li>
+    <li>Choose <strong>15 minutes</strong> or <strong>While it runs</strong>, then press <strong>Limit CPU</strong>.</li>
+    <li>To end it sooner, press <strong>Release</strong>.</li>
+  </ol>
+  <p>All processes of the app count together. The limit is for processor time only: it does not limit the graphics card, the disk or the network. A program you need to answer at once, such as voice chat, may stutter under a limit. Parts of Windows, protected apps and apps that run as administrator are left out.</p>
+  <h2>Leave anti-cheat alone</h2>
+  <p>Don’t put a limit on the game or on its anti-cheat software. Games with anti-cheat are untested with PerfLimiter, and the anti-cheat may object.</p>
+  <h2>The Gaming profile</h2>
+  <p>On the <strong>Performance</strong> page, <strong>Gaming</strong> asks the processor to raise its speed sooner and hold it longer while your PC is plugged in. This isn’t overclocking: the maker’s limits stay in force. Virtual machines ignore these settings, so the effect on speed and heat is untested.</p>
+  <p><strong>Check the effect</strong> compares the work your processor does with and without the setting. It does not measure a game’s frame rate.</p>
+  <h2>When you are done</h2>
+  <p>Press <strong>Release everything</strong>. Quitting PerfLimiter also ends every limit and puts your Windows power settings back.</p>
+  <p class="status">PerfLimiter for Windows is an unsigned preview. It was tested on virtual machines only: not on a physical PC, a real graphics card or a real battery. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md">What is tested</a>.</p>
+  <p class="guide-next"><a href="./#download">Get the Windows preview</a><a href="./laptop.html">Laptop guide</a></p>
+</main>
+<footer><div class="wrap pc-foot"><a class="brand" href="./"><svg><use href="#i-gauge"/></svg>PerfLimiter</a>
+  <nav aria-label="Project"><a href="./gaming.html">Gaming guide</a><a href="./laptop.html">Laptop guide</a><a href="./#uninstall">Uninstall</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Windows source</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/LICENSE">MIT license</a></nav>
+</div></footer>
+</body>
+</html>

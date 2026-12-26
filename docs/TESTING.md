@@ -25,6 +25,25 @@ Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 
 - **The shipped file.** The same `PerfLimiter.exe` that is in the ZIP and the installer: start, second start, `--quit`, kill, end of a Windows session.
 - **The installer.** Installs for one person, updates over a running copy, uninstalls, and leaves Windows as it was.
 
+## Checks written since, not yet run
+
+The numbers above belong to 0.2.0-preview.3. These checks came later:
+
+- **The check of the leak checks.** A managed leak, a native leak and a handle leak are made on purpose. The memory check and the trend check must both fail on them, or the run fails.
+- **Power cut.** What was one check for the state after both processes stop, and one for the restore, is now one check for each fact.
+- **Restart.** A released app stays released when PerfLimiter starts again, and gets its saved rule once it is opened anew.
+- **Removal and fan faults.** Simulated: a controller or graphics card that goes away, a fan that stands still, a controller that stops answering or ignores the way back.
+- Snooze, the status block in words, the two temperatures, the board version and the new lines of the report.
+- Keep awake with a time, battery packs and the charge reminder, the effect check’s before and after and its marks, finding and pinning devices, typed numbers, high contrast colors, the records behind the Cooling page and the cooling line. The C# for these was written without a compiler at hand: it has not been built or run.
+- **What is still as it was set.** A GPU limit the driver dropped, a release that leaves another limit in place, a card lowered to its minimum, the effect check on battery, battery power by direction, and power settings that Windows refused to take back. Written without a compiler: not built or run. The uninstaller's question when settings can't be put back has no check, and neither has cancelling an uninstall or an update while a setting can't be put back.
+- **A lost recovery process.** Lost after another limited app has closed, and one that can't be started: the saved rule stays, and the limit comes back.
+- **Both processes gone while a limited app runs on.** The next start names the app and shows no new limit on it until it is opened again.
+- **Two Windows accounts.** A second copy with a folder of its own stands in for the second account. It is refused while the first has changed the power plan. No second account is really signed in.
+- **A change by somebody else, then a new limit at once.** The release goes back to that change.
+- **A graphics card that doesn't answer during the release.** Simulated: the release waits, and says when it could not confirm the earlier limit.
+- Without administrator rights the checks run too; the two parts that need them are printed as `SKIPPED`. The five parts above and this one were written without a compiler: not built or run.
+- **Upgrade.** `check.ps1 -Package` builds 0.2.0-preview.3 from its tag, installs it and installs the new build over it. Without the tag it says that it skipped this.
+
 ## What is not tested
 
 Physical PCs, Windows 10, graphics cards, batteries, sleep, several screens. The [compatibility list](COMPATIBILITY.md) has the details.
