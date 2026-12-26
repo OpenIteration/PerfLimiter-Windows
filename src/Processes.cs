@@ -93,6 +93,14 @@ namespace PerfLimiter
         // Build machines run everything elevated. Only the tests may limit an elevated process, and only their own workers in this folder.
         internal static string Workers;
 #endif
+        /// What the person can do about a refused limit. Empty when there is nothing to add.
+        internal static string WayOut(string why) =>
+            why == null ? ""
+            : why.Contains("administrator") ? "If the app works without administrator rights, start it that way and it can be limited. PerfLimiter takes no more rights than you have."
+            : why.Contains("another account") ? "Sign in with that account to limit it there."
+            : why.Contains("protect") ? "The protection stays: PerfLimiter doesn’t work around it. Look in the app’s own settings for a quieter or background mode."
+            : why.Contains("Part of Windows") ? "Leave it to Windows. Task Manager shows which of its services is busy."
+            : "";
         /// A handle with the rights a CPU limit needs, after checking that this is still the same process and may be limited.
         internal static SafeFileHandle OpenForLimit(Proc p)
         {
@@ -124,6 +132,7 @@ namespace PerfLimiter
         internal string Path, Name; internal readonly List<Proc> Parts = new();
         internal double Cpu = double.NaN, Gpu = double.NaN; internal long Memory, GpuMemory; internal bool Window;
         internal string Blocked;           // why it can't be limited, or null
+        internal bool Leftover;            // it may still have a limit from an earlier run that ended without taking it off
     }
 
     internal sealed class AppTable

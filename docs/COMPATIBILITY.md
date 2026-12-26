@@ -20,7 +20,7 @@
 | Intel and AMD processors | Use, speed, limit for apps | Tested on virtual Xeon and EPYC machines |
 | | Limit for the whole processor (Windows calls it maximum processor state), boost off, profiles | Tested that Windows takes and returns every value. **The effect on speed and heat is untested**, because virtual machines ignore these settings. “Check the effect” measures it on your PC |
 | Processor power | Read, if Windows reports the energy meter | Untested |
-| Processor temperature | Not available without a driver. A thermal zone of the firmware is shown under that name, if there is one | Untested |
+| Processor temperature | Not available without a driver. A thermal zone of the firmware is shown separately, as a firmware zone, if there is one. It is never called the processor’s temperature | Untested |
 | Any graphics card | Load, video memory, temperature, power share, fan speed: whatever its Windows driver reports | Adding up of the counters tested with example values. Untested on a real card |
 | NVIDIA | Power in watts, target of each fan, and a power limit from the card’s minimum up to the limit it had before, if the driver allows it. Many laptops don’t. The control is off until you allow experimental controls | **Simulated** |
 | AMD Radeon, Intel graphics | Readings only. No power limit in this version | Untested |
@@ -47,12 +47,134 @@ For everything else the page names the official tool that fits. The [list](../da
 
 **A physical test is the next step for the Commander PRO.** It needs: one case fan on one plug at a fixed setting, iCUE closed, and somebody next to the PC. It passes if the speed rises, the time ends, the earlier setting is read back, and the same happens after the app is killed and after the plug is pulled. No CPU cooler, no pump, and never slower.
 
+## Physical test checklist
+
+One run is one device on one PC, with somebody next to it. Write down the board and BIOS version, the Windows build, the driver version, the device’s USB number and revision, and its firmware.
+
+1. **Discover.** The device appears once, with the right name. Its maker’s program closed, then running: the card says who manages it.
+2. **Read.** Every speed, probe and voltage is compared with a second source (the maker’s tool, a tachometer or a meter). A missing wire shows as missing, not as zero.
+3. **Write.** Only one case fan, only faster, only for the shortest time offered. No CPU cooler, no pump.
+4. **Effect.** The speed rises within 12 seconds. A fan in a zero-RPM mode is noted as such.
+5. **Recovery.** The earlier setting is read back after: the time ends, Restore automatic cooling, quitting, killing the app, sleep and wake, sign-out, a restart, a driver restart, and pulling the cable.
+6. **Refusals.** With the maker’s program running, with two equal devices, and with an overheated or missing probe, nothing is written.
+
+A step that was not run stays **pending**. A column is never filled from another column, from another model or from a simulation.
+
+**Check again after a change.** A new BIOS or UEFI version, a new driver, a new device firmware or another hardware revision puts that model’s row back to pending until the steps were run again.
+
+## Models
+
+Every model on the list. **Simulated** is logic tested without the device; **pending** means nobody has tried it on the real one; – means PerfLimiter does not do it.
+
+| Model | USB number | Discover | Read | Write | Effect | Recovery |
+| --- | --- | --- | --- | --- | --- | --- |
+| Corsair Commander PRO (fan controller) | 1b1c:0c10 | pending (simulated) | pending (simulated) | locked, pending (simulated) | pending | pending (simulated) |
+| Corsair Commander CORE (fan controller) | 1b1c:0c1c | pending (simulated) | – | – | – | – |
+| Corsair Commander CORE XT (fan controller) | 1b1c:0c2a | pending (simulated) | – | – | – | – |
+| Corsair Commander ST (fan controller) | 1b1c:0c32 | pending (simulated) | – | – | – | – |
+| Corsair Obsidian 1000D fan controller (fan controller) | 1b1c:1d00 | pending (simulated) | – | – | – | – |
+| Corsair H100i Platinum (cooler) | 1b1c:0c18 | pending (simulated) | – | – | – | – |
+| Corsair H100i Platinum SE (cooler) | 1b1c:0c19 | pending (simulated) | – | – | – | – |
+| Corsair H115i Platinum (cooler) | 1b1c:0c17 | pending (simulated) | – | – | – | – |
+| Corsair H60i Pro XT (cooler) | 1b1c:0c29 | pending (simulated) | – | – | – | – |
+| Corsair H100i Pro XT (cooler) | 1b1c:0c20 | pending (simulated) | – | – | – | – |
+| Corsair H115i Pro XT (cooler) | 1b1c:0c21 | pending (simulated) | – | – | – | – |
+| Corsair H150i Pro XT (cooler) | 1b1c:0c22 | pending (simulated) | – | – | – | – |
+| Corsair iCUE H100i Elite RGB (cooler) | 1b1c:0c35 | pending (simulated) | – | – | – | – |
+| Corsair iCUE H115i Elite RGB (cooler) | 1b1c:0c36 | pending (simulated) | – | – | – | – |
+| Corsair iCUE H150i Elite RGB (cooler) | 1b1c:0c37 | pending (simulated) | – | – | – | – |
+| Corsair iCUE H100i Elite RGB (cooler) | 1b1c:0c40 | pending (simulated) | – | – | – | – |
+| Corsair iCUE H150i Elite RGB (cooler) | 1b1c:0c41 | pending (simulated) | – | – | – | – |
+| Corsair H80i GT (cooler) | 1b1c:0c02 | pending (simulated) | – | – | – | – |
+| Corsair H100i GTX (cooler) | 1b1c:0c03 | pending (simulated) | – | – | – | – |
+| Corsair H110i GTX (cooler) | 1b1c:0c07 | pending (simulated) | – | – | – | – |
+| Corsair H80i v2 (cooler) | 1b1c:0c08 | pending (simulated) | – | – | – | – |
+| Corsair H100i v2 (cooler) | 1b1c:0c09 | pending (simulated) | – | – | – | – |
+| Corsair H115i (cooler) | 1b1c:0c0a | pending (simulated) | – | – | – | – |
+| Corsair Lighting Node PRO (lighting only) | 1b1c:0c0b | pending (simulated) | – | – | – | – |
+| Corsair Lighting Node CORE (lighting only) | 1b1c:0c1a | pending (simulated) | – | – | – | – |
+| Corsair HX550i (power supply) | 1b1c:1c03 | pending (simulated) | – | – | – | – |
+| Corsair HX650i (power supply) | 1b1c:1c04 | pending (simulated) | – | – | – | – |
+| Corsair HX750i (power supply) | 1b1c:1c05 | pending (simulated) | – | – | – | – |
+| Corsair HX850i (power supply) | 1b1c:1c06 | pending (simulated) | – | – | – | – |
+| Corsair HX1000i (power supply) | 1b1c:1c07 | pending (simulated) | – | – | – | – |
+| Corsair HX1200i (power supply) | 1b1c:1c08 | pending (simulated) | – | – | – | – |
+| Corsair RM550i (power supply) | 1b1c:1c09 | pending (simulated) | – | – | – | – |
+| Corsair RM650i (power supply) | 1b1c:1c0a | pending (simulated) | – | – | – | – |
+| Corsair RM750i (power supply) | 1b1c:1c0b | pending (simulated) | – | – | – | – |
+| Corsair RM850i (power supply) | 1b1c:1c0c | pending (simulated) | – | – | – | – |
+| Corsair RM1000i (power supply) | 1b1c:1c0d | pending (simulated) | – | – | – | – |
+| Corsair HX1000i (power supply) | 1b1c:1c1e | pending (simulated) | – | – | – | – |
+| Corsair HX1500i (power supply) | 1b1c:1c1f | pending (simulated) | – | – | – | – |
+| Corsair HX1200i (power supply) | 1b1c:1c23 | pending (simulated) | – | – | – | – |
+| Corsair HX1200i (power supply) | 1b1c:1c27 | pending (simulated) | – | – | – | – |
+| NZXT Smart Device (fan controller) | 1e71:1714 | pending (simulated) | – | – | – | – |
+| NZXT Grid+ V3 (fan controller) | 1e71:1711 | pending (simulated) | – | – | – | – |
+| NZXT Smart Device V2 (fan controller) | 1e71:2006 | pending (simulated) | – | – | – | – |
+| NZXT Smart Device V2 (fan controller) | 1e71:200d | pending (simulated) | – | – | – | – |
+| NZXT Smart Device V2 (fan controller) | 1e71:200f | pending (simulated) | – | – | – | – |
+| NZXT H1 V2 (fan controller) | 1e71:2015 | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:2009 | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:200e | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:2010 | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:2011 | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:2019 | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:201f | pending (simulated) | – | – | – | – |
+| NZXT RGB & Fan Controller (fan controller) | 1e71:2020 | pending (simulated) | – | – | – | – |
+| NZXT Kraken X (X42 to X72) (cooler) | 1e71:170e | pending (simulated) | – | – | – | – |
+| NZXT Kraken M22 (cooler) | 1e71:1715 | pending (simulated) | – | – | – | – |
+| NZXT Kraken X (X53 to X73) (cooler) | 1e71:2007 | pending (simulated) | – | – | – | – |
+| NZXT Kraken X (X53 to X73) (cooler) | 1e71:2014 | pending (simulated) | – | – | – | – |
+| NZXT Kraken Z (cooler) | 1e71:3008 | pending (simulated) | – | – | – | – |
+| NZXT Kraken (2023) (cooler) | 1e71:300e | pending (simulated) | – | – | – | – |
+| NZXT Kraken Elite (2023) (cooler) | 1e71:300c | pending (simulated) | – | – | – | – |
+| NZXT Kraken Elite (2024) (cooler) | 1e71:3012 | pending (simulated) | – | – | – | – |
+| NZXT HUE 2 (lighting only) | 1e71:2001 | pending (simulated) | – | – | – | – |
+| NZXT HUE 2 Ambient (lighting only) | 1e71:2002 | pending (simulated) | – | – | – | – |
+| NZXT RGB Controller (lighting only) | 1e71:2012 | pending (simulated) | – | – | – | – |
+| NZXT RGB Controller (lighting only) | 1e71:2021 | pending (simulated) | – | – | – | – |
+| Aqua Computer aquaero (fan controller) | 0c70:f001 | pending (simulated) | – | – | – | – |
+| Aqua Computer QUADRO (fan controller) | 0c70:f00d | pending (simulated) | – | – | – | – |
+| Aqua Computer OCTO (fan controller) | 0c70:f011 | pending (simulated) | – | – | – | – |
+| Aqua Computer poweradjust 3 (fan controller) | 0c70:f0bd | pending (simulated) | – | – | – | – |
+| Aqua Computer D5 NEXT pump (cooler) | 0c70:f00e | pending (simulated) | – | – | – | – |
+| Aqua Computer aquastream ULTIMATE pump (cooler) | 0c70:f00b | pending (simulated) | – | – | – | – |
+| Aqua Computer aquastream XT pump (cooler) | 0c70:f0b6 | pending (simulated) | – | – | – | – |
+| Aqua Computer high flow NEXT (sensor) | 0c70:f012 | pending (simulated) | – | – | – | – |
+| Aqua Computer high flow (sensor) | 0c70:f003 | pending (simulated) | – | – | – | – |
+| Aqua Computer LEAKSHIELD (sensor) | 0c70:f014 | pending (simulated) | – | – | – | – |
+| Aqua Computer AMPINEL (sensor) | 0c70:f015 | pending (simulated) | – | – | – | – |
+| Aqua Computer farbwerk (lighting only) | 0c70:f00a | pending (simulated) | – | – | – | – |
+| Aqua Computer farbwerk 360 (lighting only) | 0c70:f010 | pending (simulated) | – | – | – | – |
+
+## Added after 0.2.0-preview.3
+
+The checks for these are written and have **not run yet**. Nothing here counts as tested.
+
+| Feature | What the checks will cover | What stays untested |
+| --- | --- | --- |
+| “What Windows has now” on the Performance page: power source, plan, maximum processor state, boost, energy preference, and what was asked for but is not in force | The wording, against a described plan | Real laptops on battery, plans of PC makers |
+| Two temperature graphs, graphics chip and firmware zone, each naming its sensor | Described sensors | Any real temperature sensor |
+| Snooze for a memory warning, one hour or until PerfLimiter quits | A test program over its memory line, with the hour cut short | – |
+| “Release everything” stays in force when PerfLimiter starts again, as long as the app has not been opened anew | A test program, with PerfLimiter’s engine started again | A real restart of Windows |
+| Board version from the firmware, shown beside the board’s name | Described PCs | Which real boards fill it in |
+| Official tool and publisher beside a graphics power limit, processor power or firmware zone that is not available | The window, where the machine has such a case | – |
+| The report says when it was made and how the last restore of power settings ended | A test machine | – |
+| Devices that are removed, and fan faults | Simulated lists and a simulated Commander PRO | Removing real hardware. Without the main window open, a removed graphics card stays listed until the next scan |
+| Keep awake for one or four hours, with the time left, and the performance-core values of the power plan | The times, a described plan | A real PC that would go to sleep, processors with two kinds of cores |
+| Battery totals with several packs or packs without units, and an 80% reminder that is off unless chosen | Described packs | Any real battery, the message on a real laptop |
+| Installing the new version over 0.2.0-preview.3 keeps the settings | The test machines on GitHub only | A person’s own PC |
+| High contrast | The colors, with high contrast said to be on | A real high contrast theme, looked at by a person |
+| The last effect check on the Overview, before and after, and its times marked on the processor graph | Made-up results; the marks of a real check on a test machine | How the marks read on a screen |
+| Finding and pinning devices, and a box to type a number beside each slider | Described PCs and the window | A screen reader used by a person, touch |
+| Who runs each device, what kind each value is, locked controls, “Restore pending”, the GPU power and compatibility sections, the cooling line of the small panel | Described PCs and a simulated Commander PRO | A real controller, a real graphics card |
+
 ## Situations
 
 | Situation | State |
 | --- | --- |
 | Quit, second start, `--quit` from the installer | Tested |
-| Release while an app has a saved rule | Tested: the running app is free, the rule stays saved and applies when the app is opened anew |
+| Release while an app has a saved rule | Tested: the running app is free, the rule stays saved and applies when the app is opened anew. Staying free across a restart of PerfLimiter is new, see above |
 | A limit for 15 minutes runs out | Tested with a shortened time |
 | PerfLimiter crashes with an app limit or a profile on | Tested: the app limit is gone within half a second, the power plan within a few seconds |
 | PerfLimiter and its recovery process both stop, as in a power cut | Tested: restored by the entry for the next sign-in |

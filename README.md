@@ -28,7 +28,7 @@ It never overclocks, controls no fans yet, sets no charge limit and installs no 
 Windows 11, or Windows 10 version 1903 and later, 64-bit Intel or AMD. Nothing else is needed.
 
 - **Installer:** `PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe` installs for you only and needs no administrator rights. Uninstall it in Windows Settings.
-- **Portable:** extract `PerfLimiter-Windows-0.2.0-preview.3-x64.zip` and open `PerfLimiter.exe`. To remove it, quit, then delete the file and the folder `%LOCALAPPDATA%\PerfLimiter`.
+- **Portable:** extract `PerfLimiter-Windows-0.2.0-preview.3-x64.zip` and open `PerfLimiter.exe`. To remove it, switch off “Start with Windows” in Settings if it is on, quit, then delete the file and the folder `%LOCALAPPDATA%\PerfLimiter`.
 
 The files have no publisher signature, because a certificate costs money. SmartScreen may warn you. Leave your Windows protections on. Check the download in PowerShell and compare the result with the `.sha256` file next to it:
 
@@ -45,9 +45,13 @@ Get-FileHash .\PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe
 | Keep awake (Local AI) | Windows power request | Release, quit, or a crash |
 | NVIDIA power limit | NVIDIA’s driver library, in a separate administrator process | Release, quit, or a crash |
 
-The original values are written to disk before the first change. While anything is changed, a second small process waits. If PerfLimiter crashes, it puts everything back. If both are gone, for example after a power cut, Windows runs the restore at your next sign-in. A setting that you or another program changed in the meantime is left alone.
+The original values are written to disk before the first change. While anything is changed, a second small process waits. If PerfLimiter crashes, it puts everything back. If both are gone, for example after a power cut, Windows restores the power plan at your next sign-in. A setting that you or another program changed in the meantime is left alone.
+
+The power plan belongs to the whole PC. If two people are signed in at the same time, only one PerfLimiter can change it: the other one says so and changes nothing until the first has released it.
 
 Windows keeps an app in its job until the app closes. After a release the job has no limit and no effect.
+
+One case can’t be undone from outside: if PerfLimiter and its second process are both ended while a limited app goes on running, that app may keep its limit until you close it. PerfLimiter names the app at its next start and sets no new limit on it before it was opened again.
 
 ## Privacy
 
@@ -62,5 +66,9 @@ You need Windows and the [.NET SDK](https://dotnet.microsoft.com/download) 8 or 
 .\check.ps1            # all tests: about a minute of load, and the power plan changes for some seconds
 .\check.ps1 -Package   # also the ZIP, the installer (Inno Setup 6) and the checksums. Installs and uninstalls PerfLimiter.
 ```
+
+The checks run in an ordinary PowerShell and in one opened as administrator. Without administrator rights, two parts are printed as `SKIPPED`: what keeps the PC awake, and the refusal of an app that runs as administrator.
+
+PerfLimiter is free and open source. If it helps you, you can [buy the developer a beer](https://openiteration.github.io/PerfLimiter/#support). It is optional and unlocks nothing.
 
 [How it is tested](docs/TESTING.md) · [Website source](site) · [MIT license](LICENSE)

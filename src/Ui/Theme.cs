@@ -21,6 +21,8 @@ namespace PerfLimiter.Ui
         [StructLayout(LayoutKind.Sequential)] struct Margins { internal int L, R, T, B; }
         internal static bool Dark { get; private set; } = true;
         internal static bool Moves => SystemParameters.ClientAreaAnimation;
+        /// Whether Windows asks for high contrast. A check can say so without changing the Windows of the PC it runs on.
+        internal static Func<bool> HighContrast = () => SystemParameters.HighContrast;
         static readonly int Build = int.TryParse(Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0") as string, out int b) ? b : 0;
 
         internal static void Load(ResourceDictionary into, string choice)
@@ -37,7 +39,7 @@ namespace PerfLimiter.Ui
             C("Base", "#202020", "#F3F3F3"); C("Card", "#0EFFFFFF", "#B8FFFFFF"); C("Raised", "#3A3A3A", "#FFFFFF"); C("Panel", "#2C2C2C", "#F9F9F9"); C("PanelTint", "#D82A2A2A", "#D0F9F9F9"); C("Line", "#18FFFFFF", "#17000000"); C("Control", "#10FFFFFF", "#CCFFFFFF");
             C("Hover", "#12FFFFFF", "#0C000000"); C("Chosen", "#1EFFFFFF", "#14000000"); C("Rail", "#7AFFFFFF", "#72000000"); C("Text", "#FFFFFF", "#1B1B1B"); C("Text2", "#C8C8C8", "#5A5A5A"); C("Off", "#8A8A8A", "#7A7A7A");
             C("Accent", "#EBAE58", "#E9A94B"); C("OnAccent", "#1B1204", "#1B1204"); C("AccentText", "#F0B968", "#8A4F00"); C("Cpu", "#F0B968", "#A86200"); C("Gpu", "#A9B4FF", "#4B55C9"); C("Mem", "#74D9C6", "#0C7A67"); C("Heat", "#FF9D8A", "#B4391F"); C("Good", "#7FD694", "#1A7A34"); C("Bad", "#FF9D8A", "#B4391F");
-            if (!SystemParameters.HighContrast) return;
+            if (!HighContrast()) return;
             foreach (string k in new[] { "Base", "Card", "Raised", "Panel", "Control" }) Put(k, SystemColors.WindowColor);
             foreach (string k in new[] { "Text", "Text2", "Line", "Rail", "AccentText", "Cpu", "Gpu", "Mem", "Heat", "Good", "Bad" }) Put(k, SystemColors.WindowTextColor);
             Put("Hover", Color.FromArgb(70, SystemColors.HighlightColor.R, SystemColors.HighlightColor.G, SystemColors.HighlightColor.B)); Put("Chosen", Color.FromArgb(110, SystemColors.HighlightColor.R, SystemColors.HighlightColor.G, SystemColors.HighlightColor.B));
@@ -52,7 +54,7 @@ namespace PerfLimiter.Ui
             if (panel) { int round = 2; DwmSetWindowAttribute(s.Handle, 33, ref round, 4); }
             bool clear = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1) is not 0;
             int kind = panel ? 3 : 2;
-            if (Build >= 22621 && clear && !SystemParameters.HighContrast && DwmSetWindowAttribute(s.Handle, 38, ref kind, 4) == 0)
+            if (Build >= 22621 && clear && !HighContrast() && DwmSetWindowAttribute(s.Handle, 38, ref kind, 4) == 0)
             { var all = new Margins { L = -1, R = -1, T = -1, B = -1 }; DwmExtendFrameIntoClientArea(s.Handle, ref all); s.CompositionTarget.BackgroundColor = Colors.Transparent; if (panel) w.SetResourceReference(Control.BackgroundProperty, "PanelTint"); else w.Background = Brushes.Transparent; }
             else w.SetResourceReference(Control.BackgroundProperty, panel ? "Panel" : "Base");
         }
@@ -103,6 +105,20 @@ namespace PerfLimiter.Ui
         {
             var s = Styled(new Slider { Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step, IsSnapToTickEnabled = true, Value = value }, "Slide");
             s.ValueChanged += (_, e) => moved(e.NewValue); return Named(s, name);
+        }
+        /// The number in a typed text, held inside the range; a unit after it is left out. NaN: that is not a whole number.
+        internal static double Typed(string text, double min, double max) =>
+            int.TryParse((text ?? "").Trim().TrimEnd('%', 'W', 'w').Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) ? Math.Max(min, Math.Min(max, n)) : double.NaN;
+        /// A slider with a box beside it, for typing the number instead of dragging. Both always show the same value.
+        internal static Grid WithBox(Slider s, string name)
+        {
+            var box = Styled(new TextBox { Width = 64, MaxLength = 5, Text = s.Value.ToString("0") }, "Field"); Named(box, name);
+            s.ValueChanged += (_, e) => { if (Typed(box.Text, double.MinValue, double.MaxValue) != Math.Round(e.NewValue)) box.Text = e.NewValue.ToString("0"); };
+            // While typing, a number is taken as soon as it is inside the range: "5" on the way to "55" is left alone.
+            box.TextChanged += (_, _) => { double v = Typed(box.Text, double.MinValue, double.MaxValue); if (v >= s.Minimum && v <= s.Maximum) s.Value = v; };
+            void Settle() { double v = Typed(box.Text, s.Minimum, s.Maximum); if (!double.IsNaN(v)) s.Value = v; box.Text = s.Value.ToString("0"); }
+            box.LostKeyboardFocus += (_, _) => Settle(); box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Settle(); };
+            return Cols("*,Auto", 10, s, box);
         }
         internal static string Gb(long bytes) => bytes < 0 ? "–" : bytes >= 1L << 30 ? (bytes / 1073741824.0).ToString("0.0") + " GB" : (bytes >> 20).ToString("N0") + " MB";
         internal static string N(double v, string unit, string format = "0") => double.IsNaN(v) ? "–" : v.ToString(format) + unit;

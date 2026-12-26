@@ -18,16 +18,18 @@ namespace PerfLimiter
     internal sealed class Commander : IDisposable
     {
         internal const string Usb = "1b1c:0c10"; internal const int MostMinutes = 15; const string Journal = "cooling.txt";
+        /// A probe at this temperature is too hot for PerfLimiter to take a fan over, or to give a faster one back.
+        internal const double Hot = 60;
         /// Firmware versions on which raising a fan, its effect and the way back were tested with a real controller. None so far.
         internal static readonly string[] Qualified = { };
         // Programs that talk to this controller. Two at once mix up each other's answers.
         internal static string Owner(IEnumerable<string> running) => running.FirstOrDefault(x => x.ToLowerInvariant() is "icue" or "corsair.service" or "icuedevicepluginhost" or "fancontrol" or "signalrgb" or "openrgb" or "liquidctl" or "argusmonitor" or "hwinfo64" or "hwinfo32" or "librehardwaremonitor" or "aida64");
 
         internal sealed class Fan { internal int Index, Rpm = -1, Duty = -1; internal string Plug; }      // Duty -1: a curve or a speed target runs in the controller, and it can't be read back
-        internal sealed class State { internal string Firmware = ""; internal readonly List<Fan> Fans = new(); internal readonly double[] Probes = { double.NaN, double.NaN, double.NaN, double.NaN }, Volts = { double.NaN, double.NaN, double.NaN }; internal DateTime At = DateTime.Now; }
-        internal sealed class Raised { internal int Fan, Before, Ours, RpmBefore; internal double Since, Until; internal bool Effect; }
+        internal sealed class State { internal string Firmware = ""; internal readonly List<Fan> Fans = new(); internal readonly double[] Probes = { double.NaN, double.NaN, double.NaN, double.NaN }, Volts = { double.NaN, double.NaN, double.NaN }; internal bool Blind; internal DateTime At = DateTime.Now; }      // Blind: a probe gave no sound reading
+        internal sealed class Raised { internal int Fan, Before, Ours, RpmBefore; internal double Since, Until; internal bool Effect, Held; internal string Firmware; }      // Held: kept faster past its time because of heat
 
-        readonly IHidPort port; readonly Func<string, bool> qualified; internal Raised Now { get; private set; } internal State Last { get; private set; }
+        IHidPort port; readonly Func<string, bool> qualified; internal Raised Now { get; private set; } internal State Last { get; private set; }
         internal Commander(IHidPort p, Func<string, bool> tested = null) { port = p; qualified = tested ?? Qualified.Contains; }
 
         // The first byte of an answer is 0 when the command worked.
@@ -36,12 +38,22 @@ namespace PerfLimiter
         int Duty(int fan) => Get(0x22, (byte)fan) is { } a && a[1] <= 100 ? a[1] : -1;
         int Rpm(int fan) => Get(0x21, (byte)fan) is { } a ? Big(a) : -1;
 
+        static string Version(byte[] fw) => fw == null ? null : fw[1] + "." + fw[2] + "." + fw[3];
+        // The probes that are there. Blind: one of them, or the question which are there, got no sound answer.
+        (double[] Values, bool Blind) Probes()
+        {
+            var values = new[] { double.NaN, double.NaN, double.NaN, double.NaN }; if (Get(0x10) is not { } there) return (values, true); bool blind = false;
+            for (int i = 0; i < 4; i++) if (there[1 + i] == 1) { double t = Get(0x11, (byte)i) is { } a ? (short)Big(a) / 100.0 : double.NaN; if (t is >= -20 and <= 120) values[i] = t; else blind = true; }
+            return (values, blind);
+        }
+        static double Hottest(double[] probes) => probes.Where(x => !double.IsNaN(x)).DefaultIfEmpty(double.NaN).Max();
+
         /// Null when the controller doesn't answer. It changes nothing.
         internal State Read()
         {
-            var s = new State(); if (Get(0x02) is not { } fw) return null; s.Firmware = fw[1] + "." + fw[2] + "." + fw[3];
+            var s = new State(); if (Get(0x02) is not { } fw) return null; s.Firmware = Version(fw);
             if (Get(0x20) is { } plugs) for (int i = 0; i < 6; i++) if (plugs[1 + i] is 1 or 2) s.Fans.Add(new Fan { Index = i, Plug = plugs[1 + i] == 1 ? "3 pins" : "4 pins", Rpm = Rpm(i), Duty = Duty(i) });
-            if (Get(0x10) is { } probes) for (int i = 0; i < 4; i++) if (probes[1 + i] == 1 && Get(0x11, (byte)i) is { } t) s.Probes[i] = (short)Big(t) / 100.0;
+            var (heat, blind) = Probes(); heat.CopyTo(s.Probes, 0); s.Blind = blind;
             for (int i = 0; i < 3; i++) if (Get(0x12, (byte)i) is { } v) s.Volts[i] = Big(v) / 1000.0;
             return Last = s;
         }
@@ -55,12 +67,15 @@ namespace PerfLimiter
             if (minutes is < 1 or > MostMinutes) return $"Choose 1 to {MostMinutes} minutes.";
             if (Read() is not { } s) return "The controller doesn’t answer.";
             if (!qualified(s.Firmware)) return $"Not tested yet with a real controller of firmware {s.Firmware}. Nothing was changed.";
+            if (s.Blind) return "A temperature probe of this controller gives no sound reading. Nothing was changed.";
+            if (Hottest(s.Probes) is var hot && hot >= Hot) return $"A probe reads {hot:0} °C. See to the heat first. Nothing was changed.";
             if (s.Fans.Find(x => x.Index == fan) is not { } f) return "No fan was found on this plug.";
-            if (f.Rpm <= 0) return "This fan reports no speed, so an effect couldn’t be checked.";
+            // At 0% a fan stands still on purpose and may be started. Standing still at any other setting is a fault.
+            if (f.Rpm < 0 || f.Rpm == 0 && f.Duty != 0) return f.Duty > 0 ? $"This fan reports no speed, although it is set to {f.Duty}%. It may be blocked or its speed wire missing, so an effect couldn’t be checked." : "This fan reports no speed, so an effect couldn’t be checked.";
             if (f.Duty < 0) return "A curve or speed target runs in the controller. It can’t be read, so it couldn’t be put back.";
             if (percent > 100 || percent <= f.Duty) return $"Choose more than {f.Duty}%. PerfLimiter only makes a fan faster.";
-            Data.Write(Journal, new[] { string.Join(" ", new object[] { Usb, fan, f.Duty, percent }) });      // on the disk first
-            Now = new Raised { Fan = fan, Before = f.Duty, Ours = percent, RpmBefore = f.Rpm, Since = now, Until = now + minutes * 60 };
+            Data.Write(Journal, new[] { string.Join(" ", new object[] { Usb, fan, f.Duty, percent, s.Firmware }) });      // on the disk first
+            Now = new Raised { Fan = fan, Before = f.Duty, Ours = percent, RpmBefore = f.Rpm, Since = now, Until = now + minutes * 60, Firmware = s.Firmware };
             if (Get(0x23, (byte)fan, (byte)percent) != null && Duty(fan) == percent) return null;
             return Release() ?? "The controller didn’t take the value. The setting before is back.";
         }
@@ -70,19 +85,36 @@ namespace PerfLimiter
         {
             if (Now is not { } n) return null;
             if (owner != null) { Forget(); return owner + $" is running now and owns the controller. PerfLimiter stopped. The fan was at {n.Ours}%."; }
+            if (Version(Get(0x02)) is { } fw && fw != n.Firmware) { Now = null; return "Another controller or firmware answers now. Nothing more is sent. Restore unconfirmed."; }
             int duty = Duty(n.Fan); if (duty < 0 && Get(0x02) == null) { Now = null; return "The controller doesn’t answer any more. Restore unconfirmed: PerfLimiter tries again when it is back."; }
             if (duty != n.Ours) { Forget(); return "Another program changed this fan. That choice stays."; }
-            int rpm = Rpm(n.Fan); if (rpm <= 0) return Back("The fan reports no speed any more.");
+            // A fan that was stopped on purpose gets the same few seconds to start as any change gets to show.
+            int rpm = Rpm(n.Fan); if (rpm < 0 || rpm == 0 && (n.RpmBefore > 0 || now - n.Since > 12)) return Back("The fan reports no speed any more.");
+            var (heat, blind) = Probes(); double hot = Hottest(heat);
+            if (blind && !(hot >= Hot)) return Back("A temperature probe gives no sound reading any more.");
             if (rpm > n.RpmBefore * 1.05 + 20) n.Effect = true; else if (!n.Effect && now - n.Since > 12) return Back("No measurable effect on the speed.");
-            return now >= n.Until ? Back("The time is over.") : null;
+            if (now < n.Until) return null;
+            // Never slower while something is hot.
+            if (!(hot >= Hot)) return Back("The time is over.");
+            if (n.Held) return null; n.Held = true; return $"The time is over, but a probe reads {hot:0} °C. The fan stays faster until it is cooler, or until you release it.";
+        }
+        /// The driver restarted or the controller was plugged in again, so there is a new connection. What was set is
+        /// asked for again, never assumed. Null when there is nothing to tell.
+        internal string Reconnect(IHidPort fresh, double now)
+        {
+            port.Dispose(); port = fresh; if (Now is not { } n) return Recover();
+            if (Version(Get(0x02)) != n.Firmware) { Now = null; return "Restore unconfirmed: the controller doesn’t answer as before. Nothing was sent."; }
+            if (Duty(n.Fan) != n.Ours) { Forget(); return "The controller no longer has the faster setting. Nothing was sent."; }
+            n.Effect = false; n.Since = now; return null;
         }
         string Back(string why) => why + " " + (Release() ?? "The setting before is back.");
         void Forget() { Now = null; Data.Delete(Journal); }
 
         /// Puts the setting before back, if the one in the controller is still ours. Null when confirmed.
-        internal string Release() { if (Now is not { } n) return null; Now = null; return Restore(n.Fan, n.Before, n.Ours); }
-        string Restore(int fan, int before, int ours)
+        internal string Release() { if (Now is not { } n) return null; Now = null; return Restore(n.Fan, n.Before, n.Ours, n.Firmware); }
+        string Restore(int fan, int before, int ours, string firmware)
         {
+            if (firmware != null && Version(Get(0x02)) is { } fw && fw != firmware) return "Restore unconfirmed: another controller or firmware answers now. Nothing was sent.";
             int duty = Duty(fan); if (duty < 0 && Get(0x02) == null) return "Restore unconfirmed: the controller doesn’t answer.";
             if (duty == ours) { Get(0x23, (byte)fan, (byte)before); if (Duty(fan) != before) return $"Restore unconfirmed: the fan may still be at {ours}%."; }
             Data.Delete(Journal); return null;
@@ -90,12 +122,25 @@ namespace PerfLimiter
         /// After a crash or a power cut. The fan was only ever faster in the meantime, never slower.
         internal string Recover()
         {
-            var p = (Data.Read(Journal).FirstOrDefault() ?? "").Split(' '); if (p.Length != 4 || p[0] != Usb) return null;
+            var p = (Data.Read(Journal).FirstOrDefault() ?? "").Split(' '); if (p.Length is not (4 or 5) || p[0] != Usb) return null;
             int N(string x) => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out int v) ? v : -1; int fan = N(p[1]), before = N(p[2]), ours = N(p[3]);
             if (fan is < 0 or > 5 || before is < 0 or > 100 || ours <= before || ours > 100) { Data.Delete(Journal); return null; }
-            return Restore(fan, before, ours);
+            return Restore(fan, before, ours, p.Length == 5 ? p[4] : null);
         }
         public void Dispose() { Release(); port.Dispose(); }
+
+        /// A note on the disk says that a fan was set faster and not yet put back.
+        internal static bool Noted => Data.Exists(Journal);
+        /// Puts such a fan back, after a run that ended early or once the controller is there again. Null when nothing is left to do.
+        internal static string RecoverFromNote(Func<IHidPort> open, Func<string> owner)
+        {
+            if (!Noted) return null;
+            if (owner() is { } o) return "Restore unconfirmed: " + o + " is running and manages this controller, so PerfLimiter sends nothing.";
+            using var port = open(); return port == null ? "Restore unconfirmed: the controller doesn’t answer." : new Commander(port).Recover();
+        }
+        /// The controller of this PC, or null. Only asked for when there is something to put back.
+        internal static IHidPort OpenHere() => HidPort.Open(0x1b1c, 0x0c10, 64, 17, out _);
+        internal static string OwnerHere() => Owner(Processes.Read().Select(p => Path.GetFileNameWithoutExtension(p.Image)));
 
         /// Reads the controller of this PC once. The state, or the reason why not.
         internal static (State State, string Bad) Look(Inventory v)
