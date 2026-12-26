@@ -81,6 +81,12 @@ namespace PerfLimiter
     internal sealed class GpuLimit : IDisposable
     {
         NamedPipeServerStream pipe; StreamReader reader; StreamWriter writer;
+        // One question at a time: a release can come while a limit is being set, or while Windows still asks for the rights.
+        readonly object talking = new(), starting = new(); int releases;
+        internal const string Meanwhile = "The limit was released meanwhile, so it was not set.";
+        /// Starts the administrator part for this pipe. Tests put a thread of their own here.
+        internal Func<string, IDisposable> Launch = name =>
+            Process.Start(new ProcessStartInfo(Processes.OwnPath, "--gpu-agent " + name) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
         internal string Uuid { get; private set; } internal int Milliwatts { get; private set; }
         internal bool On => Milliwatts > 0;
         /// The driver's limit when it is no longer the one that was set (after sleep or a driver restart, or by another tool); null while it holds.
@@ -95,32 +101,39 @@ namespace PerfLimiter
         /// Null when done, otherwise the reason. Windows asks for administrator rights the first time.
         internal string Set(string uuid, int milliwatts)
         {
-            if (pipe == null && Start() is { } no) return no;
-            if (Ask("set " + uuid + " " + milliwatts.ToString(CultureInfo.InvariantCulture)) is { } bad) return bad;
-            Uuid = uuid; Milliwatts = milliwatts; Instead = null; Left = 0; return null;
+            int before = Volatile.Read(ref releases);
+            lock (starting) if (writer == null && Start() is { } no) return no;      // two cards at once: one administrator part, asked for once. A release doesn't wait here
+            lock (talking)
+            {
+                if (before != releases) { if (!On) Close(); return Meanwhile; }
+                // The release that was still under way above, or a question without an answer, has closed the pipe since.
+                if (writer == null) return Meanwhile;
+                if (Ask("set " + uuid + " " + milliwatts.ToString(CultureInfo.InvariantCulture)) is { } bad) return bad;
+                Uuid = uuid; Milliwatts = milliwatts; Instead = null; Left = 0; return null;
+            }
         }
         string Start()
         {
             string name = "PerfLimiter-" + Guid.NewGuid().ToString("N");
             var who = new PipeSecurity();
             using (var me = WindowsIdentity.GetCurrent()) who.AddAccessRule(new PipeAccessRule(me.User, PipeAccessRights.FullControl, AccessControlType.Allow));
-            pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, who);
+            var mine = pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, who);
             try
             {
-                using var agent = Process.Start(new ProcessStartInfo(Processes.OwnPath, "--gpu-agent " + name) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-                var wait = pipe.WaitForConnectionAsync();
+                using var agent = Launch(name);
+                var wait = mine.WaitForConnectionAsync();
                 if (!wait.Wait(12000)) { Close(); return "The administrator part did not start."; }
             }
             catch (Win32Exception e) { Close(); return e.NativeErrorCode == 1223 ? "You declined the administrator request. Nothing was changed." : e.Message; }
             catch (AggregateException) { Close(); return "The administrator part did not start."; }
-            reader = new StreamReader(pipe); writer = new StreamWriter(pipe) { AutoFlush = true };
+            reader = new StreamReader(mine); writer = new StreamWriter(mine) { AutoFlush = true };
             return null;
         }
         string Ask(string line)
         {
             try
             {
-                writer.WriteLine(line); var a = Task.Run(() => reader.ReadLine());
+                writer.WriteLine(line); var from = reader; var a = Task.Run(() => from.ReadLine());
                 if (a.Wait(8000) && a.Result is { } said)
                 {
                     if (said == "ok") return null;
@@ -133,11 +146,15 @@ namespace PerfLimiter
         }
         internal string Release()
         {
-            Left = 0; if (pipe == null) return null;
-            string bad = Ask("restore"); if (bad == null) Close();
-            return bad;
+            Interlocked.Increment(ref releases);
+            lock (talking)
+            {
+                Left = 0; if (writer == null) return null;       // nothing was ever set: no administrator part, or none yet
+                string bad = Ask("restore"); if (bad == null) Close();
+                return bad;
+            }
         }
-        void Close() { Milliwatts = 0; Uuid = null; Instead = null; pipe?.Dispose(); pipe = null; }
+        void Close() { Milliwatts = 0; Uuid = null; Instead = null; pipe?.Dispose(); pipe = null; reader = null; writer = null; }
         public void Dispose() { Release(); Close(); }
     }
 }

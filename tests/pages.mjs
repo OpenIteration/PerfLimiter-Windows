@@ -44,7 +44,12 @@ const hero = pages['index.html'].match(/<div class="hero-copy">[\s\S]*?<\/figure
 const get = (kind) => files.files.find((f) => f.kind === kind).url;
 ok(hero.includes(`href="${get('installer')}" data-pc>Download Windows installer</a>`) && hero.includes(`href="${get('portable')}" data-zip>Portable ZIP</a>`), 'the first screen offers the installer and the portable ZIP');
 ok([...pages['index.html'].matchAll(/ data-pc>([^<]*)</g)].every((m) => m[1] === 'Download Windows installer'), 'the installer buttons have one name');
-ok(/class="other" hidden><a href="https:\/\/openiteration\.github\.io\/PerfLimiter\/\?platform=mac">Looking for Mac\?<\/a>/.test(hero), 'a Mac visitor is shown the way to the Mac download');
+ok(/class="other">Free and open source\. <a href="https:\/\/openiteration\.github\.io\/PerfLimiter\/\?platform=mac">Looking for Mac\?<\/a>/.test(hero), 'everybody finds the way to the Mac download, without a script');
+
+// The first screen names the version, the Windows it needs and the honest state, as in the record of the release. It never says more than was tested.
+ok(hero.includes(`Version ${files.version} · ${files.architecture} · ${files.platform}</p>`), 'the first screen has the version, the Windows it needs and the kind of processor');
+ok(!files.signed && files.tests.not_on.includes('physical PCs') && hero.includes('Unsigned preview, tested on virtual machines only.'), 'the first screen says unsigned preview, tested on virtual machines only');
+ok(/class="lead">For gamers, creators and anyone with long jobs\./.test(hero), 'the first screen says whom it helps');
 
 // Structured data says what the release says, and invents nothing.
 const release = JSON.parse(await text('site/release.json'));

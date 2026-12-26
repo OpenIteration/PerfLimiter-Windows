@@ -1,0 +1,12 @@
+{
+  "schema": "perflimiter.comparison.v1",
+  "source": "published-example",
+  "scope": "chip-during-generation",
+  "cohort": "m4max-48gb-ac-example",
+  "rows": [
+    {"gpuTargetPct": null, "runs": 2, "decodeTps": 138.7, "promptTps": 1576, "chipW": 86.0},
+    {"gpuTargetPct": 50,   "runs": 2, "decodeTps": 136.7, "promptTps": 1391, "chipW": 81.7},
+    {"gpuTargetPct": 30,   "runs": 2, "decodeTps": 132.9, "promptTps": 1132, "chipW": 66.2},
+    {"gpuTargetPct": 10,   "runs": 2, "decodeTps": 82.4,  "promptTps": 556,  "chipW": 32.1}
+  ]
+}

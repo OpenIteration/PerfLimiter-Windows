@@ -1,4 +1,4 @@
-// The window: overview, apps, performance, battery and cooling, this PC, settings.
+// The window: overview, apps, goals (GoalsPage.cs), performance, battery and cooling, this PC, settings.
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -41,23 +41,24 @@ namespace PerfLimiter.Ui
         public string Spoken => $"{Name}, CPU {Cpu}, memory {Memory}" + (Badge.Length > 0 ? ", " + Badge : "");
     }
 
-    internal sealed class MainWindow : Window
+    internal sealed partial class MainWindow : Window
     {
-        internal static readonly (string Id, string Name, string Glyph)[] Pages = { ("overview", "Overview", "\uE9D9"), ("apps", "Apps", "\uE71D"), ("performance", "Performance", "\uE945"), ("cooling", "Cooling & power", "\uE9CA"), ("battery", "Battery", "\uE83F"), ("pc", "This PC", "\uE977"), ("settings", "Settings", "\uE713") };
+        internal static readonly (string Id, string Name, string Glyph)[] Pages = { ("overview", "Overview", "\uE9D9"), ("replay", "Replay", "\uE81C"), ("apps", "Apps", "\uE71D"), ("goals", "Goals", "\uE7C1"), ("performance", "Performance", "\uE945"), ("ai", "Local AI", "\uE99A"), ("cooling", "Cooling & power", "\uE9CA"), ("battery", "Battery", "\uE83F"), ("pc", "This PC", "\uE977"), ("settings", "Settings", "\uE713") };
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
-        readonly Shell shell; readonly Engine e; readonly ContentControl page = new(); readonly Dictionary<string, RadioButton> nav = new(); readonly Border note; readonly TextBlock noteText = U.T("", 13.5), noteIcon = U.Icon("\uE946", 16); readonly DispatcherTimer noteEnd = new() { Interval = TimeSpan.FromSeconds(8) };
+        readonly Shell shell; readonly Engine e; readonly RunDesk runs = new(); readonly ContentControl page = new(); readonly Dictionary<string, RadioButton> nav = new(); readonly Border note; readonly TextBlock noteText = U.T("", 13.5), noteIcon = U.Icon("\uE946", 16); readonly Button noteAct = U.Btn("", null); Action noteDoes; readonly DispatcherTimer noteEnd = new() { Interval = TimeSpan.FromSeconds(8) };
         Action refresh, devices; internal string Current { get; private set; } string update; internal string Update { set { update = value; if (Current == "settings") Go("settings"); } }
 
         internal MainWindow(Shell s)
         {
-            shell = s; e = s.Engine; Title = "PerfLimiter"; Width = 1020; Height = 720; MinWidth = 780; MinHeight = 520; WindowStartupLocation = WindowStartupLocation.CenterScreen; UseLayoutRounding = true; FontSize = 14; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+            shell = s; e = s.Engine; replay = new ReplayPage(() => ReplayPage.Take(e)); Title = "PerfLimiter"; Width = 1020; Height = 720; MinWidth = 780; MinHeight = 520; WindowStartupLocation = WindowStartupLocation.CenterScreen; UseLayoutRounding = true; FontSize = 14; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
             var area = SystemParameters.WorkArea; Width = Math.Min(Width, area.Width - 16); Height = Math.Min(Height, area.Height - 16);
             Icon = Picture(Processes.OwnPath); SetResourceReference(ForegroundProperty, "Text");
             var left = new StackPanel { Margin = new Thickness(8, 10, 8, 8) };
             foreach (var p in Pages) { var b = U.Styled(new RadioButton { Content = p.Name, Tag = p.Glyph, GroupName = "nav" }, "Nav"); U.Named(b, p.Name); string id = p.Id; b.Checked += (_, _) => Go(id); nav[id] = b; left.Children.Add(b); }
+            Palette.Attach(this, e, left);
             var shut = U.Btn("\uE711", () => note.Visibility = Visibility.Collapsed, "BtnPlain"); shut.SetResourceReference(FontFamilyProperty, "Icons"); shut.MinHeight = 28; shut.Padding = new Thickness(8, 4, 8, 4); U.Named(shut, "Close message");
-            note = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 8, 8, 8), Margin = new Thickness(24, 0, 24, 14), Visibility = Visibility.Collapsed, Child = U.Cols("Auto,*,Auto", 10, noteIcon, noteText, shut) }; note.SetResourceReference(Border.BackgroundProperty, "Raised"); note.SetResourceReference(Border.BorderBrushProperty, "Line"); AutomationProperties.SetLiveSetting(noteText, AutomationLiveSetting.Polite);
-            noteEnd.Tick += (_, _) => { noteEnd.Stop(); note.Visibility = Visibility.Collapsed; };
+            note = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(14, 8, 8, 8), Margin = new Thickness(24, 0, 24, 14), Visibility = Visibility.Collapsed, Child = U.Cols("Auto,*,Auto,Auto", 10, noteIcon, noteText, noteAct, shut) }; noteAct.Click += (_, _) => { note.Visibility = Visibility.Collapsed; noteDoes?.Invoke(); }; note.SetResourceReference(Border.BackgroundProperty, "Raised"); note.SetResourceReference(Border.BorderBrushProperty, "Line");
+            noteEnd.Tick += (_, _) => { noteEnd.Stop(); note.Visibility = Visibility.Collapsed; noteDoes = null; };
             var right = new Grid(); right.RowDefinitions.Add(new RowDefinition()); right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); Grid.SetRow(note, 1); right.Children.Add(page); right.Children.Add(note); page.Focusable = false;
             // In a narrow window the menu shows only its icons, as in the apps of Windows itself.
             var all = U.Cols("226,*", 0, left, right); Content = all; bool? narrow = null;
@@ -65,7 +66,8 @@ namespace PerfLimiter.Ui
             Fit(); SizeChanged += (_, _) => Fit();
             SourceInitialized += (_, _) => Theme.Dress(this, false); Closed += (_, _) => devices = null; Closed += (_, _) => { refresh = null; noteEnd.Stop(); }; Go("overview");
         }
-        internal void Note(string text, bool problem) { noteText.Text = text; noteIcon.Text = problem ? "\uE7BA" : "\uE946"; noteIcon.SetResourceReference(TextBlock.ForegroundProperty, problem ? "Bad" : "AccentText"); note.Visibility = Visibility.Visible; noteEnd.Stop(); if (!problem) noteEnd.Start(); }
+        /// act and does: a button in the message, such as Undo, for as long as the message is there.
+        internal void Note(string text, bool problem, string act = null, Action does = null) { noteAct.Content = act; noteDoes = does; noteAct.Visibility = act == null ? Visibility.Collapsed : Visibility.Visible; noteIcon.Text = problem ? "\uE7BA" : "\uE946"; noteIcon.SetResourceReference(TextBlock.ForegroundProperty, problem ? "Bad" : "AccentText"); note.Visibility = Visibility.Visible; noteText.Text = ""; U.Say(noteText, text); noteEnd.Stop(); if (!problem) noteEnd.Start(); }
         internal void Refresh() { if (IsVisible && WindowState != WindowState.Minimized) refresh?.Invoke(); }
         /// A device came or went while the window exists. The open page looks again; otherwise the next one does.
         internal async void DevicesChanged() { if (devices != null) { devices(); return; } e.Forget(); if (await Task.Run(() => e.Rescan()) && Current == "performance") Go("performance"); }
@@ -73,7 +75,7 @@ namespace PerfLimiter.Ui
         internal void Go(string id)
         {
             Current = id; if (nav[id].IsChecked != true) { nav[id].IsChecked = true; return; }
-            refresh = devices = null; UIElement body = id switch { "apps" => Apps(), "performance" => Performance(), "cooling" => Cooling(), "battery" => BatteryPage(), "pc" => ThisPc(), "settings" => SettingsPage(), _ => Overview() };
+            refresh = devices = null; UIElement body = id switch { "replay" => Past(), "apps" => Apps(), "goals" => GoalsPage(), "performance" => Performance(), "ai" => Scroll("Local AI", null, new CompareRuns(runs, (text, bad) => Note(text, bad), () => Process.Start(new ProcessStartInfo("https://github.com/" + Updates.Repo + "/blob/main/docs/compare-runs.md") { UseShellExecute = true })), ModelCard()), "cooling" => Cooling(), "battery" => BatteryPage(), "pc" => ThisPc(), "settings" => SettingsPage(), _ => Overview() };
             page.Content = body; refresh?.Invoke(); if (!Theme.Moves) return;
             var move = new TranslateTransform(0, 14); body.RenderTransform = move; var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var d = TimeSpan.FromMilliseconds(160);
             move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, d) { EasingFunction = ease }); body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d) { FillBehavior = FillBehavior.Stop });
@@ -84,17 +86,21 @@ namespace PerfLimiter.Ui
             var v = U.V(12, all); v.Children.Insert(0, top); if (all.Length > 0 && all[0] is FrameworkElement f) f.Margin = new Thickness(0); v.Margin = new Thickness(24, 14, 24, 24); v.MaxWidth = 980;
             return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = v, Focusable = false };
         }
+        // Kept while the window is open. It is given the readings and no engine.
+        readonly ReplayPage replay;
+        UIElement Past() { var (head, body) = replay.Build(); refresh = replay.Refresh; return replay.Frame((ScrollViewer)Scroll("Replay", head, body)); }
         static Grid Pair(UIElement a, UIElement b) => U.Cols("*,*", 12, a, b);
         /// Work that may wait for Windows runs next to the window, never in it.
         async void Do(Func<string> work, string done, Button b = null)
         {
-            if (b != null) b.IsEnabled = false; string bad = await Task.Run(work); if (b != null) b.IsEnabled = true;
+            string Safely() { try { return work(); } catch (Exception x) when (x is Win32Exception or InvalidOperationException or TimeoutException or System.IO.IOException or UnauthorizedAccessException) { return x.Message; } }
+            if (b != null) b.IsEnabled = false; string bad = await Task.Run(new Func<string>(Safely)); if (b != null) b.IsEnabled = true;
             if (bad != null) Note(bad, true); else if (done != null) Note(done, false); shell.Refresh();
         }
 
         internal static List<string> ChangedList(Engine e)
         {
-            var l = new List<string>(); if (e.Profile != Profile.All[0]) l.Add(e.Custom ? $"Maximum processor state {e.Profile.CpuMax}%" + (e.Profile.Boost == 0 ? ", boost off" : "") : "Profile: " + e.Profile.Name);
+            var l = new List<string>(); if (e.Running is { } goal) l.Add(goal.Line); else if (e.Profile != Profile.All[0]) l.Add(e.Custom ? $"Maximum processor state {e.Profile.CpuMax}%" + (e.Profile.Boost == 0 ? ", boost off" : "") : "Profile: " + e.Profile.Name);
             foreach (var r in e.ActiveRules()) l.Add($"{r.Name}: at most {r.Percent}% CPU" + (r.Covered < r.Total ? $" for {r.Covered} of {r.Total} processes" : "")); if (e.GpuLimit.On) l.Add(e.GpuLimit.Instead is int other ? $"GPU: the driver now has {other / 1000.0:0} W, not the {e.GpuLimit.Milliwatts / 1000.0:0} W that was set" : $"GPU: at most {e.GpuLimit.Milliwatts / 1000.0:0} W"); if (e.RestoreOwed) l.Add("Some Windows power settings are not put back yet"); if (Awake.Left(DateTime.UtcNow) is { } left) l.Add("Keeping the PC awake, " + left); return l;
         }
 
@@ -103,7 +109,7 @@ namespace PerfLimiter.Ui
         {
             var cpu = new Tile("CPU", "Cpu", e.Cpu, "%", 100); var gpu = new Tile("Graphics", "Gpu", e.Gpu, "%", 100); var mem = new Tile("Memory", "Mem", e.Memory, "%", 100); var chip = new Tile("Graphics temperature", "Heat", e.ChipHeat, " °C", 110); var zone = new Tile("Firmware zone", "Heat", e.ZoneHeat, " °C", 110); var all = new[] { cpu, gpu, mem, chip, zone };
             var range = U.Segments("Time shown", new (string, bool, Action)[] { ("2 minutes", true, () => { foreach (var t in all) t.Graph.Hour = false; }), ("1 hour", false, () => { foreach (var t in all) t.Graph.Hour = true; }) });
-            var changed = U.V(4); var measured = U.V(4); Engine.Effect shownEffect = e.LastEffect; Measured(measured, shownEffect); var free = U.Btn("Release everything", () => shell.ReleaseAll()); free.VerticalAlignment = VerticalAlignment.Top; var facts = new StackPanel(); string before = null, factsBefore = null;
+            var changed = U.V(4); var measured = U.V(4); Engine.Effect shownEffect = e.LastEffect; Measured(measured, shownEffect); var free = U.Btn("Release everything", () => shell.ReleaseAll()); free.VerticalAlignment = VerticalAlignment.Top; var facts = new StackPanel(); var (pending, stop, ways, waysNow) = WaysBack(); string before = null, factsBefore = null;
             refresh = () =>
             {
                 var r = e.Now; cpu.Set(U.N(r.Cpu, "%"), string.Join("\n", new[] { U.N(r.Mhz / 1000, " GHz", "0.00"), U.N(r.CpuWatts, " W", "0.0") }.Where(x => x != "–")), r.At);
@@ -111,12 +117,12 @@ namespace PerfLimiter.Ui
                 mem.Set(U.N(r.Memory, "%"), U.Gb(r.MemoryUsed) + "\nof " + U.Gb(r.MemoryTotal), r.At);
                 chip.Set(U.N(r.Chip.Value, " °C"), r.Chip.Any ? r.Chip.Name : "No graphics sensor\nWindows can read", r.At);
                 zone.Set(U.N(r.Firmware.Value, " °C"), r.Firmware.Any ? r.Firmware.Name + "\nnot the CPU core" : "Windows reports\nno firmware zone", r.At);
-                var list = ChangedList(e); string now = string.Join("|", list); free.IsEnabled = e.Changed;
+                var list = ChangedList(e); string now = string.Join("|", list); free.IsEnabled = e.Changed; waysNow();
                 if (now != before) { before = now; changed.Children.Clear(); changed.Children.Add(U.T(list.Count == 0 ? "Nothing is changed" : "Changed by PerfLimiter", 15, "Text", true)); foreach (string x in list.DefaultIfEmpty("Windows and your PC’s maker are in charge. Choose a profile or limit an app to change something.")) changed.Children.Add(U.T(x, 13.5, "Text2")); }
                 if (e.LastEffect != shownEffect) { shownEffect = e.LastEffect; Measured(measured, shownEffect); }
                 var f = Facts(r); string ff = string.Join("|", f.Select(x => x.Item1 + x.Item2)); if (ff == factsBefore) return; factsBefore = ff; facts.Children.Clear(); foreach (var x in f) { var row = U.Cols("190,*", 12, U.T(x.Item1, 13.5, "Text2"), U.T(x.Item2, 13.5)); row.Margin = new Thickness(0, 3, 0, 3); facts.Children.Add(row); }
             };
-            return Scroll("Overview", range, U.Card(U.V(14, U.Cols("*,Auto", 16, changed, free), measured)), Pair(cpu, gpu), mem, Pair(chip, zone), U.Card(facts));
+            return Scroll("Overview", range, U.V(0, pending, U.Card(U.V(14, U.Cols("*,Auto", 16, changed, U.V(0, stop, free)), ways, measured))), Pair(cpu, gpu), mem, Pair(chip, zone), U.Card(facts));
         }
         // The last effect check, before and after.
         static void Measured(StackPanel into, Engine.Effect x)
@@ -182,20 +188,21 @@ namespace PerfLimiter.Ui
             var state = U.T("", 13, "Text2"); var share = U.T("", 20, "AccentText", true); int cores = Environment.ProcessorCount; double value = rule is { Percent: > 0 } ? rule.Percent : 50; void Share() => share.Text = $"{value:0}%";
             var slide = U.Slide("CPU limit in percent", 5, 95, value, 1, v => { value = v; Share(); }); Share(); int minutes = 0; var apply = U.Btn("Limit CPU", null, "BtnAccent"); var free = U.Btn("Release", () => Do(() => e.Limit(path, 0), null)); apply.Click += (_, _) => { int v = (int)value, m = minutes; Do(() => e.Limit(path, v, m) is { } bad ? (bad + " " + Processes.WayOut(bad)).Trim() : null, null, apply); };
             var time = U.Segments("How long", new (string, bool, Action)[] { ("While it runs", true, () => minutes = 0), ("15 minutes", false, () => minutes = 15) }); var forget = U.Btn("Forget the saved rule", () => Do(() => e.Forget(path), "The rule is deleted.")); AtLeft(forget);
-            var keep = U.Toggle("Every time this app runs", "Saved. Otherwise the limit ends with the app.", rule?.Keep == true, on => Do(() => { e.KeepRule(path, on); return null; }, null));
+            var keep = U.Toggle("Every time this app runs", Rule.KeepText(rule), rule?.Keep == true, on => Do(() => { e.KeepRule(path, on); return null; }, null)); var kept = (TextBlock)((StackPanel)keep.Content).Children[1];
             var gb = U.Styled(new TextBox { Text = (rule is { AlertMb: > 0 } ? rule.AlertMb / 1024.0 : Math.Max(1, Math.Round(a.Memory / 1073741824.0 * 1.5, 1))).ToString("0.#"), Width = 76 }, "Field"); U.Named(gb, "Memory alert in gigabytes");
             CheckBox alert = null; void Alert() { bool on = alert.IsChecked == true; if (!Rule.TryGigabytes(gb.Text, out double x)) { if (on) { alert.IsChecked = false; Note("Type a size in GB, for example 4.", true); } return; } Do(() => { e.Alert(path, on ? (long)(x * 1024) : 0); return null; }, null); } alert = U.Toggle("Memory alert", "Private memory in RAM, as in Task Manager", rule is { AlertMb: > 0 }, _ => Alert()); gb.LostKeyboardFocus += (_, _) => { if (alert.IsChecked == true) Alert(); };
-            var quietFor = U.T("", 12.5, "Text2"); var snooze = U.Btn("Snooze for 1 hour", null); AtLeft(snooze); snooze.Visibility = rule is { AlertMb: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+            var lasts = U.T(Rule.AlertText(rule), 12.5, "Text2"); var quietFor = U.T("", 12.5, "Text2"); var snooze = U.Btn("Snooze for 1 hour", null); AtLeft(snooze); snooze.Visibility = rule is { AlertMb: > 0 } ? Visibility.Visible : Visibility.Collapsed; var back = U.T("", 12.5, "Text2");
             snooze.Click += (_, _) => Do(() => { e.Snooze(path, e.SnoozeLeft(path) > 0 ? 0 : Engine.SnoozeMinutes); return null; }, null);
             void Live(App now)
             {
                 Use(now); if (now == null) { apply.IsEnabled = false; return; }
-                var r = e.RuleFor(path); bool on = r is { Percent: > 0, Covered: > 0 }; free.IsEnabled = on; apply.IsEnabled = !on || r.Percent != (int)value || r.Until > 0 != minutes > 0; forget.Visibility = r is { Keep: true, Percent: > 0 } ? Visibility.Visible : Visibility.Collapsed; double left = on && r.Until > 0 ? Math.Max(0, r.Until - e.Now.At) : 0; apply.Content = on ? "Change" : "Limit CPU";
+                var r = e.RuleFor(path); bool on = r is { Percent: > 0, Covered: > 0 }; if (keep.IsChecked != (r?.Keep == true)) keep.IsChecked = r?.Keep == true; kept.Text = Rule.KeepText(r); lasts.Text = Rule.AlertText(r);      // “Forget the saved rule” switches it off
+                free.IsEnabled = on; back.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (on) back.Text = GivenBack.App(r.Percent, r.Keep, r.AlertMb > 0); apply.IsEnabled = !on || r.Percent != (int)value || r.Until > 0 != minutes > 0; forget.Visibility = r is { Keep: true, Percent: > 0 } ? Visibility.Visible : Visibility.Collapsed; double left = on && r.Until > 0 ? Math.Max(0, r.Until - e.Now.At) : 0; apply.Content = on ? "Change" : "Limit CPU";
                 double quiet = e.SnoozeLeft(path); snooze.Visibility = r is { AlertMb: > 0 } ? Visibility.Visible : Visibility.Collapsed; snooze.Content = quiet > 0 ? "Warn again now" : "Snooze for 1 hour";
                 quietFor.Text = quiet > 0 ? $"The memory warning is quiet for {Math.Ceiling(quiet):0} more min, or until PerfLimiter quits." : ""; quietFor.Visibility = quiet > 0 ? Visibility.Visible : Visibility.Collapsed;
                 state.Text = r is { Paused: true } ? $"Released. Your saved {r.Percent}% limit applies again when the app is closed and opened, or when you choose Limit CPU." : (left > 0 ? $"{Math.Ceiling(left / 60):0} min left. " : "") + (!on ? (r?.Problem is { } why ? (why + " " + Processes.WayOut(why)).Trim() : $"A share of all {cores} logical processors together. The app gets slower while it needs more.") : r.Covered == r.Total ? $"On. At most {r.Percent}%" + (r.Total == 1 ? "." : $" for all {r.Total} processes.") : $"On for {r.Covered} of {r.Total} processes. {r.Problem} Close and reopen the app with “Every time this app runs” on, and new processes join from the start.");
             }
-            return (U.V(12, U.Card(U.V(10, U.T(a.Name, 16, "Text", true), use, U.Cols("*,Auto", 8, U.T("CPU limit", 14, "Text", true), share), U.WithBox(slide, "CPU limit in percent, typed"), time, U.H(8, apply, free), state, keep, forget)), U.Card(U.V(8, alert, U.H(8, gb, U.T("GB, all processes together", 13, "Text2")), U.T("A message, nothing else. The app keeps its memory.", 12.5, "Text2"), snooze, quietFor))), Live);
+            return (U.V(12, U.Card(U.V(10, U.T(a.Name, 16, "Text", true), use, U.Cols("*,Auto", 8, U.T("CPU limit", 14, "Text", true), share), U.WithBox(slide, "CPU limit in percent, typed"), time, U.H(8, apply, free), back, state, keep, forget)), U.Card(U.V(8, alert, U.H(8, gb, U.T("GB, all processes together", 13, "Text2")), lasts, snooze, quietFor))), Live);
         }
 
         // ---- performance
@@ -212,7 +219,7 @@ namespace PerfLimiter.Ui
             var apply = U.Btn("Apply", null, "BtnAccent"); apply.Click += (_, _) => { int m = (int)max; bool o = off; Do(() => e.SetCpu(m, o), null, apply); };
             var result = U.T("Runs all cores for about seven seconds, twice with the setting and twice without it, and compares the work done.", 13, "Text2"); var test = U.Btn("Check the effect", null); test.Click += async (_, _) =>
             {
-                test.IsEnabled = false; result.Text = "Measuring. Please don’t start anything heavy."; var x = await Task.Run(() => { try { return e.TryOut(); } catch (Exception q) when (q is InvalidOperationException or Win32Exception or TimeoutException) { return null; } }); test.IsEnabled = true; if (x == null) { result.Text = Engine.Idle(e.Profile.Wants(), Battery.Mains) ? "This profile applies only while the PC is plugged in, so there is nothing to compare on battery." : "There is nothing to compare right now."; return; }
+                test.IsEnabled = false; result.Text = "Measuring. Please don’t start anything heavy."; var (x, why, stopped) = await Task.Run(() => e.CheckEffect()); test.IsEnabled = true; if (x == null) { result.Text = why; if (stopped) { Note(why, true); shell.Refresh(); } return; }
                 string mhz = double.IsNaN(x.MhzWith) || double.IsNaN(x.MhzWithout) ? "" : $" Processor speed {x.MhzWith / 1000:0.0} GHz instead of {x.MhzWithout / 1000:0.0} GHz."; result.Text = (x.Clear ? "Measured here: " : "") + x.Verdict + mhz + " The Overview keeps the result.";
             };
             var gpus = U.V(10); foreach (var g in e.Gpus.All) gpus.Children.Add(GpuCard(g)); if (e.Gpus.All.Count == 0) gpus.Children.Add(U.Card(U.V(4, U.T("GPU power limit", 15, "Text", true), U.T("Windows reports no graphics hardware on this PC.", 13.5, "Text2"))));
@@ -221,11 +228,11 @@ namespace PerfLimiter.Ui
             refresh = () =>
             {
                 quiet = true; foreach (var r in radios) { bool on = !e.Custom && e.Profile.Id == r.Key; if (r.Value.IsChecked != on) r.Value.IsChecked = on; } quiet = false; about.Text = e.Custom ? $"Your own setting is on: maximum processor state {e.Profile.CpuMax}%" + (e.Profile.Boost == 0 ? ", boost off." : ".") : e.Profile.Detail; test.Visibility = result.Visibility = PowerPlan.Changed ? Visibility.Visible : Visibility.Collapsed;
-                awake.Visibility = e.Profile.Awake ? Visibility.Visible : Visibility.Collapsed; remains.Text = Awake.Left(DateTime.UtcNow) is { } left ? "Kept awake, " + left + "." : "The time is over: Windows may let the PC sleep. Choose a time to start again.";
+                awake.Visibility = e.Profile.Awake && e.Running?.Pending == null ? Visibility.Visible : Visibility.Collapsed; remains.Text = Awake.Left(DateTime.UtcNow) is { } left ? "Kept awake, " + left + "." : "The time is over: Windows may let the PC sleep. Choose a time to start again.";
                 var state = e.PowerState(); string key = string.Join("|", state.Select(x => x.Label + x.Value)); if (key == planBefore) return; planBefore = key;
                 plan.Children.Clear(); plan.Children.Add(U.T("What Windows has now", 15, "Text", true)); foreach (var x in state) { var row = U.Cols("190,*", 12, U.T(x.Label, 13.5, "Text2"), U.T(x.Value, 13.5)); row.Margin = new Thickness(0, 6, 0, 0); plan.Children.Add(row); }
             };
-            return Scroll("Performance", null, cards, about, awake, U.Cols("Auto,*", 14, test, result), U.Card(plan), U.Card(U.V(10, U.Cols("*,Auto", 8, U.V(2, U.T("Maximum processor state", 15, "Text", true), U.T("A Windows policy for the whole processor: a request, not a measured speed and not the CPU use. Processors may round it or overrule it.", 13, "Text2")), number), U.WithBox(slide, "Maximum processor state in percent, typed"), boost, AtLeft(apply))), gpus, ModelCard());
+            return Scroll("Performance", null, cards, about, awake, U.Cols("Auto,*", 14, test, result), U.Card(plan), U.Card(U.V(10, U.Cols("*,Auto", 8, U.V(2, U.T("Maximum processor state", 15, "Text", true), U.T("A Windows policy for the whole processor: a request, not a measured speed and not the CPU use. Processors may round it or overrule it.", 13, "Text2")), number), U.WithBox(slide, "Maximum processor state in percent, typed"), boost, AtLeft(apply))), gpus, AtLeft(U.Btn("Local AI: compare runs, and will a model fit", () => Go("ai"))));
         }
         static UIElement AtLeft(FrameworkElement x) { x.HorizontalAlignment = HorizontalAlignment.Left; return x; }
         static readonly Dictionary<string, int> gpuBefore = new();      // the limit each card had before PerfLimiter
@@ -253,7 +260,7 @@ namespace PerfLimiter.Ui
             bool on = e.GpuLimit.On && e.GpuLimit.Uuid == n.Uuid; if (!on) gpuBefore[n.Uuid] = n.Limit; if (!e.Settings.Is("gpu.experimental") && !on) return U.Card(U.V(8, U.T("GPU power limit", 15, "Text", true), U.T($"{g.Name}. The driver reports an adjustable limit of {n.Limit / 1000.0:0} W. PerfLimiter can lower it, but the project has tested that with a simulated card only.", 13.5, "Text2"), AtLeft(U.Btn("Allow this experimental control", () => { e.Settings.Set("gpu.experimental", true); Go("performance"); }))));
             double top = Math.Min(n.Usual, gpuBefore.TryGetValue(n.Uuid, out int had) ? had : n.Limit) / 1000.0, w = (on ? e.GpuLimit.Milliwatts : n.Limit) / 1000.0; var number = U.T($"{w:0} W", 20, "AccentText", true); var slide = U.Slide("GPU power limit in watts", Math.Ceiling(n.Min / 1000.0), Math.Floor(top), w, 1, v => { w = v; number.Text = $"{v:0} W"; });
             var apply = U.Btn("Apply", null, "BtnAccent"); apply.Click += (_, _) => { int mw = (int)(w * 1000); Do(() => e.GpuLimit.Set(n.Uuid, mw), "The driver confirmed the limit.", apply); }; var free = U.Btn("Release", async () => { string bad = await Task.Run(() => e.GpuLimit.Release()); if (bad != null) Note(bad, true); else Note(e.GpuLimit.Left > 0 ? $"The driver had another limit, {e.GpuLimit.Left / 1000.0:0} W, and it was left in place." : "The earlier limit is back.", false); shell.Refresh(); });
-            return U.Card(U.V(10, U.Cols("*,Auto", 8, U.V(2, U.T("GPU power limit", 15, "Text", true), U.T($"{g.Name}. Limit before: {top:0} W. PerfLimiter only lowers it. Lower means less heat and noise, and lower frame rates or slower AI. Windows asks for administrator rights. This control has not been tried on a real card by the project yet.", 13, "Text2")), number), U.WithBox(slide, "GPU power limit in watts, typed"), U.H(8, apply, free)));
+            return U.Card(U.V(10, U.Cols("*,Auto", 8, U.V(2, U.T("GPU power limit", 15, "Text", true), U.T($"{g.Name}. The card’s default limit: {n.Usual / 1000.0:0} W. Limit before: {top:0} W. PerfLimiter only lowers it. Lower means less heat and noise, and lower frame rates or slower AI. Windows asks for administrator rights. This control has not been tried on a real card by the project yet.", 13, "Text2")), number), U.WithBox(slide, "GPU power limit in watts, typed", watts: true), U.H(8, apply, free)));
         }
 
         // ---- advice: the tool that helps, who publishes it, where it lives, and the way there

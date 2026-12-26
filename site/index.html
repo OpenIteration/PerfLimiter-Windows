@@ -6,7 +6,7 @@
 <title>PerfLimiter for Windows | Monitor and limit your PC</title>
 <meta name="description" content="See what your PC is doing, limit an app or the whole processor, and put everything back with one click. Free and open source, for Windows 10 and 11.">
 <meta name="theme-color" content="#0d0e0e">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <link rel="canonical" href="https://openiteration.github.io/PerfLimiter-Windows/">
@@ -48,8 +48,10 @@
 <link rel="stylesheet" href="./assets/home.css">
 <link rel="stylesheet" href="./assets/tour.css">
 <link rel="stylesheet" href="./assets/pc.css">
+<link rel="stylesheet" href="./assets/budget.css">
 <link rel="modulepreload" href="./assets/js/lib.js">
 <link rel="modulepreload" href="./assets/js/timeline.js">
+<link rel="modulepreload" href="./assets/js/budget.js">
 <script type="module" src="./assets/js/pc.js"></script>
 <script type="module" src="./assets/js/tour.js"></script>
 </head>
@@ -70,6 +72,7 @@
   <div class="wrap bar">
     <a class="brand" href="./" aria-label="PerfLimiter for Windows home"><svg><use href="#i-gauge"/></svg><span>PerfLimiter</span></a>
     <nav class="links" aria-label="Main"><a href="#chapters" data-index>Chapters</a>
+      <a href="#budget">Timed limit</a>
       <a href="#full-speed">Full speed</a>
       <a href="#demo">First steps</a>
       <a href="#faq">FAQ</a>
@@ -77,6 +80,7 @@
       <a href="https://openiteration.github.io/PerfLimiter/?platform=mac" data-mac>For Mac</a></nav>
     <a class="btn btn-primary btn-sm" href="#download">Download</a>
     <details class="menu"><summary aria-label="Menu"><span></span><span></span></summary><nav aria-label="Menu"><a href="#chapters" data-index>Chapters</a>
+      <a href="#budget">Timed limit</a>
       <a href="#full-speed">Full speed</a>
       <a href="#demo">First steps</a>
       <a href="#faq">FAQ</a>
@@ -114,15 +118,16 @@
 <section class="ch hero" id="top" data-ch="top" aria-labelledby="hero-title">
   <div class="hero-copy">
     <p class="kicker"><svg class="panes" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>PerfLimiter for Windows</p>
-    <h1 id="hero-title" tabindex="-1">Your PC.<br>Your limits.</h1>
-    <p class="lead">See what your PC is doing. Limit a busy background app for 15 minutes, or the whole processor. One click puts everything back.</p>
+    <h1 id="hero-title" tabindex="-1">Your PC. <br>Your limits.</h1>
+    <p class="lead">For gamers, creators and anyone with long jobs. Hold a background app for 15 minutes at half the processor, then put everything back with one click.</p>
     <div class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe" data-pc>Download Windows installer</a>
       <a class="tour-link zip-link" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64.zip" data-zip>Portable ZIP</a>
+      <span class="tour-links"><a class="tour-link" href="#budget">Try a timed limit</a>
       <a class="tour-link" href="#full-speed" data-watch>Watch full speed</a>
-      <a class="tour-link" href="#chapters" data-index>Explore the tour</a></div>
-    <p class="facts">Free and open source · Windows 10/11 · x64</p>
-    <p class="note">Unsigned · 0.2.0-preview.3 · <a href="#download">Install and verify</a></p>
-    <p class="other" hidden><a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Looking for Mac?</a></p>
+      <a class="tour-link" href="#chapters" data-index>Explore the tour</a></span></div>
+    <p class="facts">Version 0.2.0-preview.3 · x64 · Windows 11, or Windows 10 1903 and later</p>
+    <p class="note">Unsigned preview, tested on virtual machines only. <a href="#download">Install and verify</a></p>
+    <p class="other">Free and open source. <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Looking for Mac?</a></p>
     <figure class="sheet"><figcaption>The app’s own window, on a virtual Windows 11 PC.</figcaption>
       <picture><source media="(max-width: 560px)" srcset="./assets/img/panel-phone.webp" width="744" height="818"><img src="./assets/img/panel-glass.webp" width="1486" height="974" alt="Part of the PerfLimiter window on Windows 11, on a virtual PC."></picture></figure>
   </div>
@@ -273,6 +278,59 @@
   </div>
 </section>
 </div>
+<!-- timed limit: a simulation, js/budget.js. Without scripts the pictures and the two cards at the end say the same -->
+<section id="budget" class="budget" aria-labelledby="budget-h">
+  <div class="wrap">
+    <div class="budget-head">
+      <div><p class="kicker">Timed limit, simulated</p><h2 id="budget-h" tabindex="-1">Half the processor, for 15 minutes.</h2></div>
+      <p>A video export keeps a sample PC busy while you want to work or play. Give the export half for 15 minutes, and the other half stays free for you. The numbers here are invented: this page can’t read or change your PC.</p>
+    </div>
+    <figure class="split" aria-labelledby="split-h">
+      <figcaption id="split-h">The same two minutes on a sample PC, without a limit and with half. How much of the processor the export uses, simulated.</figcaption>
+      <div class="split-in">
+        <div class="side-before"><svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 100H600"/><path class="area" d="M0 25.9L5 28.5L10 32.8L15 35.6L20 34.7L25 30.9L30 31L35 33.5L40 37.4L45 40.5L50 51.1L55 56.3L60 54.1L65 49.1L70 51.1L75 46.5L80 35.3L85 27.1L90 39.5L95 46.1L100 45.9L105 44.6L110 47.6L115 44.9L120 38L125 32L130 29.9L135 26.5L140 25.6L145 24.7L150 25.7L155 29.4L160 32.2L165 34.3L170 38.2L175 38.8L180 34.2L185 28.8L190 33.2L195 40.8L200 43.6L205 47.7L210 56.4L215 58.2L220 52.1L225 46.8L230 45.9L235 38.9L240 28.5L245 34.3L250 43.8L255 46.8L260 43.9L265 42.1L270 41.8L275 37.4L280 31L285 27.2L290 25.5L295 24.6L300 25L305 27.8L310 32.6L315 36.6L320 37.4L325 38.8L330 41.2L335 38.6L340 30.2L345 29.9L350 41.3L355 47.9L360 48.5L365 53L370 58.5L375 56.3L380 46.8L385 42L390 39L395 31.4L400 33L405 38.9L410 44.6L415 44.2L420 39.3L425 37.1L430 34.7L435 30.1L440 25.8L445 24.3L450 24.9L455 27.4L460 29.7L465 34.3L470 40L475 42.5L480 40.2L485 40.9L490 40.9L495 34.9L500 28L505 38.2L510 49L515 53.2L520 50.8L525 55.1L530 56.9L535 51.1L540 39.4L545 35.8L550 31.7L555 35.5L560 35.2L565 40L570 41.8L575 38.8L580 33.2L585 30.9L590 27.8L595 24.7L600 24.3V200H0Z"/><path class="line" d="M0 25.9L5 28.5L10 32.8L15 35.6L20 34.7L25 30.9L30 31L35 33.5L40 37.4L45 40.5L50 51.1L55 56.3L60 54.1L65 49.1L70 51.1L75 46.5L80 35.3L85 27.1L90 39.5L95 46.1L100 45.9L105 44.6L110 47.6L115 44.9L120 38L125 32L130 29.9L135 26.5L140 25.6L145 24.7L150 25.7L155 29.4L160 32.2L165 34.3L170 38.2L175 38.8L180 34.2L185 28.8L190 33.2L195 40.8L200 43.6L205 47.7L210 56.4L215 58.2L220 52.1L225 46.8L230 45.9L235 38.9L240 28.5L245 34.3L250 43.8L255 46.8L260 43.9L265 42.1L270 41.8L275 37.4L280 31L285 27.2L290 25.5L295 24.6L300 25L305 27.8L310 32.6L315 36.6L320 37.4L325 38.8L330 41.2L335 38.6L340 30.2L345 29.9L350 41.3L355 47.9L360 48.5L365 53L370 58.5L375 56.3L380 46.8L385 42L390 39L395 31.4L400 33L405 38.9L410 44.6L415 44.2L420 39.3L425 37.1L430 34.7L435 30.1L440 25.8L445 24.3L450 24.9L455 27.4L460 29.7L465 34.3L470 40L475 42.5L480 40.2L485 40.9L490 40.9L495 34.9L500 28L505 38.2L510 49L515 53.2L520 50.8L525 55.1L530 56.9L535 51.1L540 39.4L545 35.8L550 31.7L555 35.5L560 35.2L565 40L570 41.8L575 38.8L580 33.2L585 30.9L590 27.8L595 24.7L600 24.3"/></svg><p><b>No limit</b><strong>Up to 88%</strong><span>At least 12% left for other apps</span></p></div>
+        <div class="side-after"><svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 100H600"/><path class="area" d="M0 100.1L5 100.3L10 100.7L15 100.9L20 100.8L25 100.5L30 100.5L35 100.7L40 101L45 101.3L50 102.1L55 102.5L60 102.3L65 101.9L70 102.1L75 101.7L80 100.9L85 100.2L90 101.2L95 101.7L100 101.7L105 101.6L110 101.8L115 101.6L120 101.1L125 100.6L130 100.5L135 100.2L140 100.1L145 100.1L150 100.1L155 100.4L160 100.6L165 100.8L170 101.1L175 101.1L180 100.8L185 100.4L190 100.7L195 101.3L200 101.5L205 101.8L210 102.5L215 102.6L220 102.2L225 101.8L230 101.7L235 101.1L240 100.3L245 100.8L250 101.5L255 101.8L260 101.5L265 101.4L270 101.4L275 101L280 100.5L285 100.2L290 100.1L295 100L300 100.1L305 100.3L310 100.7L315 101L320 101L325 101.1L330 101.3L335 101.1L340 100.5L345 100.5L350 101.3L355 101.8L360 101.9L365 102.2L370 102.7L375 102.5L380 101.8L385 101.4L390 101.2L395 100.6L400 100.7L405 101.1L410 101.6L415 101.6L420 101.2L425 101L430 100.8L435 100.5L440 100.1L445 100L450 100.1L455 100.3L460 100.4L465 100.8L470 101.2L475 101.4L480 101.2L485 101.3L490 101.3L495 100.8L500 100.3L505 101.1L510 101.9L515 102.2L520 102.1L525 102.4L530 102.5L535 102.1L540 101.2L545 100.9L550 100.6L555 100.9L560 100.9L565 101.2L570 101.4L575 101.1L580 100.7L585 100.5L590 100.3L595 100.1L600 100V200H0Z"/><path class="line" d="M0 100.1L5 100.3L10 100.7L15 100.9L20 100.8L25 100.5L30 100.5L35 100.7L40 101L45 101.3L50 102.1L55 102.5L60 102.3L65 101.9L70 102.1L75 101.7L80 100.9L85 100.2L90 101.2L95 101.7L100 101.7L105 101.6L110 101.8L115 101.6L120 101.1L125 100.6L130 100.5L135 100.2L140 100.1L145 100.1L150 100.1L155 100.4L160 100.6L165 100.8L170 101.1L175 101.1L180 100.8L185 100.4L190 100.7L195 101.3L200 101.5L205 101.8L210 102.5L215 102.6L220 102.2L225 101.8L230 101.7L235 101.1L240 100.3L245 100.8L250 101.5L255 101.8L260 101.5L265 101.4L270 101.4L275 101L280 100.5L285 100.2L290 100.1L295 100L300 100.1L305 100.3L310 100.7L315 101L320 101L325 101.1L330 101.3L335 101.1L340 100.5L345 100.5L350 101.3L355 101.8L360 101.9L365 102.2L370 102.7L375 102.5L380 101.8L385 101.4L390 101.2L395 100.6L400 100.7L405 101.1L410 101.6L415 101.6L420 101.2L425 101L430 100.8L435 100.5L440 100.1L445 100L450 100.1L455 100.3L460 100.4L465 100.8L470 101.2L475 101.4L480 101.2L485 101.3L490 101.3L495 100.8L500 100.3L505 101.1L510 101.9L515 102.2L520 102.1L525 102.4L530 102.5L535 102.1L540 101.2L545 100.9L550 100.6L555 100.9L560 100.9L565 101.2L570 101.4L575 101.1L580 100.7L585 100.5L590 100.3L595 100.1L600 100"/></svg><p><b>Limited to half</b><strong>Up to 50%</strong><span>At least 50% left for other apps</span></p></div>
+        <input type="range" min="0" max="100" step="0.5" value="50" autocomplete="off" aria-label="Compare without and with the limit" hidden>
+      </div>
+      <p class="hint split-hint">Drag the divider, or use the arrow keys.</p>
+    </figure>
+    <div class="bench" hidden>
+      <div class="bench-view">
+        <div class="bench-top"><h3>Try it</h3><p>Simulated data, minute by minute</p></div>
+        <dl class="bench-facts"><div><dt>Export uses</dt><dd data-b="uses">88%</dd></div><div><dt>Left for other apps</dt><dd data-b="free">12%</dd></div><div><dt>Export done in</dt><dd data-b="left">1 h 25 min</dd></div></dl>
+        <div class="plot" data-b="plot"><span class="y top" aria-hidden="true">100%</span><span class="y mid" aria-hidden="true">50%</span>
+          <svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" data-b="graph" aria-label="Simulated: processor use of the example export."><path class="grid" d="M0 .5H600M0 100H600M0 199.5H600"/><path class="area" data-b="area" d="M0 200L0 24L5 34.4L10 41.5L15 31.2L20 24L25 36.7L30 38.5L35 25.9L40 24L45 35.1L50 35.3L55 29.5L60 24L65 36.4L70 32.1L75 31.4L80 24L85 31.6L90 26.6L95 34.2L100 24L100 24L100 200Z"/><path class="line" data-b="line" d="M0 24L5 34.4L10 41.5L15 31.2L20 24L25 36.7L30 38.5L35 25.9L40 24L45 35.1L50 35.3L55 29.5L60 24L65 36.4L70 32.1L75 31.4L80 24L85 31.6L90 26.6L95 34.2L100 24L100 24"/><path class="cap" data-b="cap" d="M0 0"/></svg><i data-b="dot" aria-hidden="true"></i><p class="toast gone" data-b="saidbox"><b>PerfLimiter</b><span data-b="said"></span></p></div>
+        <p class="axis" aria-hidden="true"><span>0 min</span><span>10 min</span><span>20 min</span><span>30 min</span></p>
+        <dl class="fates"><div data-b="nowbox"><dt>Running now</dt><dd><strong data-b="now">No limit</strong><span data-b="now2">running freely</span></dd></div><div data-b="laterbox"><dt>Next time it opens</dt><dd><strong data-b="later">No limit</strong><span data-b="later2">nothing is saved</span></dd></div></dl>
+      </div>
+      <div class="app-card" role="group" aria-label="Sample of the app’s card for one program">
+        <p class="card-name">Example export</p>
+        <p class="card-use" data-b="use">CPU 88.0%   Memory 1.2 GB</p>
+        <p class="card-row"><label for="b-share">CPU limit</label><output data-b="percent" for="b-share">50%</output></p>
+        <input type="range" id="b-share" data-b="share" min="5" max="95" step="1" value="50" autocomplete="off">
+        <div class="seg-btn" role="group" aria-label="How long"><button type="button" data-minutes="0" aria-pressed="false">While it runs</button><button type="button" data-minutes="15" aria-pressed="true">15 minutes</button></div>
+        <p class="card-go"><button type="button" class="go" data-b="limit">Limit CPU</button><button type="button" data-b="release" aria-disabled="true">Release</button></p>
+        <p class="card-state" data-b="card">A share of all 16 logical processors together. The app gets slower while it needs more.</p>
+        <label class="card-keep"><span>Every time this app runs<small data-b="kept">Off: the limit ends with the app.</small></span><input type="checkbox" role="switch" autocomplete="off" data-b="keep" aria-disabled="true"></label>
+        <p class="card-go"><button type="button" class="gone" data-b="forget">Forget the saved rule</button></p>
+      </div>
+      <div class="bench-time">
+        <p class="next" data-b="hint">Set to half for 15 minutes. Press Limit CPU.</p>
+        <p class="actions"><button type="button" class="btn btn-quiet btn-sm" data-b="wait">Let 5 minutes pass</button><button type="button" class="btn btn-quiet btn-sm" data-b="open">Close the app</button><button type="button" class="textlink" data-b="back" aria-disabled="true">Step back</button><button type="button" class="textlink" data-b="over" aria-disabled="true">Start over</button></p>
+        <p class="sr" role="status" data-b="live"></p>
+      </div>
+    </div>
+    <h3 class="ways-h" id="release-forget">Release or Forget?</h3>
+    <div class="ways">
+      <article aria-labelledby="way-r"><h4 id="way-r">Release</h4>
+        <dl><div><dt>The running app</dt><dd>Its limit ends now. The app keeps running.</dd></div><div><dt>Next time it opens</dt><dd>A saved limit applies again, with no end time. If you never saved it, nothing comes back.</dd></div><div><dt>The app says</dt><dd><q>Released. Your saved 50% limit applies again when the app is closed and opened, or when you choose Limit CPU.</q></dd></div></dl></article>
+      <article aria-labelledby="way-f"><h4 id="way-f">Forget the saved rule</h4>
+        <dl><div><dt>The running app</dt><dd>Its limit ends now. The app keeps running.</dd></div><div><dt>Next time it opens</dt><dd>No limit: the saved rule is deleted. A memory alert for this app stays.</dd></div><div><dt>The app says</dt><dd><q>The rule is deleted.</q></dd></div></dl></article>
+    </div>
+    <p class="hint">The 15 minutes end by themselves, like Release. Only the percentage is saved, never the minutes, and only if you switch on <strong>Every time this app runs</strong>. An app that already needs less than its limit won’t change.</p>
+  </div>
+</section>
+<!-- /timed limit -->
 <section id="full-speed" class="speed" aria-labelledby="fs-title">
   <div class="wrap">
     <div class="speed-head">
@@ -312,7 +370,7 @@
   </div>
 </section>
 <section id="demo" class="how wrap">
-  <div class="how-intro"><p class="kicker">First steps</p><h2>Try it on one app.</h2><p>Start with something unimportant. Keep the work the same while you compare.</p><p class="guides"><a href="./gaming.html">Gaming guide</a> <a href="./laptop.html">Laptop guide</a></p></div>
+  <div class="how-intro"><p class="kicker">First steps</p><h2>Try it on one app.</h2><p>Start with something unimportant. Keep the work the same while you compare.</p><p class="guides"><a href="#budget">Try a timed limit here</a> <a href="./gaming.html">Gaming guide</a> <a href="./laptop.html">Laptop guide</a></p></div>
   <ol class="steps">
     <li><h3>Pick an app</h3><p>Open <strong>Apps</strong> and select one. All processes of the app are listed as one.</p></li>
     <li><h3>Choose a share</h3><p>Move the slider and press <strong>Limit CPU</strong>, for 15 minutes or while the app runs. An app that already needs less will look unchanged. A lower limit can make it slower.</p></li>
@@ -438,7 +496,7 @@
 <li><a href="#local-ai" data-plate="local-ai" data-title="Keep a long run going." data-line="Awake, with a memory alert."><b>04</b><span>Local AI</span></a></li>
 <li><a href="#hand-back" data-plate="hand-back" data-title="Put it all back." data-line="One click, also after a crash."><b>05</b><span>Restore</span></a></li>
 </ol>
-    <p class="index-more"><a href="#top">Overview</a><a href="#demo">First steps</a><a href="#download">Download</a><a href="#faq">FAQ</a></p>
+    <p class="index-more"><a href="#top">Overview</a><a href="#budget">Timed limit</a><a href="#demo">First steps</a><a href="#download">Download</a><a href="#faq">FAQ</a></p>
   </div>
 </dialog>
 </body>

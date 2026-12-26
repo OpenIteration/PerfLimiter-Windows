@@ -113,8 +113,8 @@ namespace PerfLimiter.Ui
         // An amber dot on the icon while something is changed.
         void Mark()
         {
-            bool on = Engine.Changed; marked = on; var size = F.SystemInformation.SmallIconSize; using var plain = D.Icon.ExtractAssociatedIcon(Processes.OwnPath); using var fit = new D.Icon(plain, size); using var picture = new D.Bitmap(size.Width, size.Height);
-            using (var g = D.Graphics.FromImage(picture)) { g.SmoothingMode = D.Drawing2D.SmoothingMode.AntiAlias; g.DrawImage(fit.ToBitmap(), 0, 0, size.Width, size.Height); if (on) { float s = size.Width * .5f; using var dot = new D.SolidBrush(D.Color.FromArgb(255, 174, 66)); g.FillEllipse(dot, size.Width - s, size.Height - s, s - .5f, s - .5f); } }
+            bool on = Engine.Changed; marked = on; var size = F.SystemInformation.SmallIconSize; using var plain = D.Icon.ExtractAssociatedIcon(Processes.OwnPath); using var fit = new D.Icon(plain, size); using var small = fit.ToBitmap(); using var picture = new D.Bitmap(size.Width, size.Height);
+            using (var g = D.Graphics.FromImage(picture)) { g.SmoothingMode = D.Drawing2D.SmoothingMode.AntiAlias; g.DrawImage(small, 0, 0, size.Width, size.Height); if (on) { float s = size.Width * .5f; using var dot = new D.SolidBrush(D.Color.FromArgb(255, 174, 66)); g.FillEllipse(dot, size.Width - s, size.Height - s, s - .5f, s - .5f); } }
             IntPtr h = picture.GetHicon(); var old = tray.Icon; using (var t = D.Icon.FromHandle(h)) tray.Icon = (D.Icon)t.Clone(); DestroyIcon(h); old?.Dispose();
         }
         internal void Say(string title, string text, bool problem)
@@ -127,7 +127,7 @@ namespace PerfLimiter.Ui
         internal Func<string> Fetch = () => Updates.Newer(Program.Version);
         internal async void LookForUpdate(bool asked = false)
         {
-            string today = DateTime.UtcNow.ToString("yyyy-MM-dd"); if (!asked && (!Engine.Settings.Is("updates") || Engine.Settings["updates.day"] == today)) return;
+            string today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); if (!asked && (!Engine.Settings.Is("updates") || Engine.Settings["updates.day"] == today)) return;
             try
             {
                 string v = await Task.Run(Fetch); Engine.Settings["updates.day"] = today; if (main != null) main.Update = v;
@@ -138,7 +138,7 @@ namespace PerfLimiter.Ui
         internal void Leave()
         {
             if (leaving) return; leaving = true; tray.Visible = false; plugged.Stop(); watch.DestroyHandle(); panel?.Close(); main?.Close();
-            Engine.Dispose(); tray.Dispose(); App.Shutdown(exit);
+            try { Engine.Dispose(); } finally { tray.Dispose(); App.Shutdown(exit); }      // whatever goes wrong there, no program without a window or icon stays behind
         }
     }
 
@@ -183,7 +183,7 @@ namespace PerfLimiter.Ui
         {
             var e = shell.Engine; var r = e.Now; tiles[0].Set(U.N(r.Cpu, "%"), double.IsNaN(r.Mhz) ? "" : U.N(r.Mhz / 1000, " GHz", "0.00"), r.At); var g = e.Gpus.All.OrderByDescending(x => double.IsNaN(x.Load) ? -1 : x.Load).FirstOrDefault();
             tiles[1].Set(g == null ? "–" : U.N(g.Load, "%"), g == null ? "No graphics hardware" : U.N(g.Temperature, " °C") is "–" ? "" : U.N(g.Temperature, " °C"), r.At); tiles[2].Set(U.N(r.Memory, "%"), U.Gb(r.MemoryUsed) + " used", r.At);
-            var rules = e.ActiveRules(); state.Text = e.Profile == Profile.All[0] && rules.Length == 0 && !e.GpuLimit.On && !e.RestoreOwed ? "Nothing is changed. Windows decides." : string.Join(". ", MainWindow.ChangedList(e)) + "."; free.IsEnabled = e.Changed; cooling.Text = e.CoolingLine(r);
+            var rules = e.ActiveRules(); state.Text = e.Profile == Profile.All[0] && rules.Length == 0 && !e.GpuLimit.On && !e.RestoreOwed && !Awake.On ? "Nothing is changed. Windows decides." : string.Join(". ", MainWindow.ChangedList(e)) + "."; free.IsEnabled = e.Changed; cooling.Text = e.CoolingLine(r);
         }
     }
 }

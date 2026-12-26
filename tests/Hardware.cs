@@ -258,6 +258,7 @@ namespace PerfLimiter.Tests
             var many = new List<string>(); for (int i = 0; i < 40; i++) many = Shelf.Flip(many, "d" + i); Checks.Is(many.Count == Shelf.Most && many[0] == "d8", "pins: the list stays short");
             using (var e = new Engine()) { e.Pinned = pins; using var again = new Engine(); Checks.Is(again.Pinned.SequenceEqual(pins), "pins are in the settings"); e.Pinned = new List<string>(); }
             Checks.Is(Ui.U.Typed("55", 20, 100) == 55 && Ui.U.Typed(" 55 % ", 20, 100) == 55 && Ui.U.Typed("250 W", 100, 360) == 250 && Ui.U.Typed("5", 20, 100) == 20 && Ui.U.Typed("999", 20, 100) == 100 && double.IsNaN(Ui.U.Typed("", 20, 100)) && double.IsNaN(Ui.U.Typed("-5", 20, 100)) && double.IsNaN(Ui.U.Typed("5.5", 20, 100)) && double.IsNaN(Ui.U.Typed("fast", 20, 100)), "a typed number is held inside the range");
+            Checks.Is(double.IsNaN(Ui.U.Typed("70%", 100, 360, watts: true)) && double.IsNaN(Ui.U.Typed("70 %", 100, 360, watts: true)) && Ui.U.Typed("245 W", 100, 360, watts: true) == 245, "percent typed where watts are asked for is not taken as watts");
         }
         // What a value is, what can be done with it and what PerfLimiter has set, for a described PC.
         static void Records()

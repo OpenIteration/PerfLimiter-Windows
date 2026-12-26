@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 namespace PerfLimiter
 {
-    internal struct Want { internal Guid Setting; internal int Value; internal bool PluggedInOnly; }
+    internal struct Want { internal Guid Setting; internal int Value; internal bool PluggedInOnly, BatteryOnly; internal bool[] Sides => PluggedInOnly ? new[] { true } : BatteryOnly ? new[] { false } : new[] { true, false }; }      // Sides: true is plugged in
 
     internal sealed class PowerPlan
     {
@@ -166,7 +166,7 @@ namespace PerfLimiter
                 if (Read(scheme, e.Setting, e.Ac) is int v && v != (int)e.Applied && v != (int)e.Prior) e.Original = e.Applied = e.Prior = (uint)v;
             var target = new Dictionary<(Guid, bool), uint>();
             foreach (var w in wants)
-                foreach (bool ac in w.PluggedInOnly ? new[] { true } : new[] { true, false })
+                foreach (bool ac in w.Sides)
                     if (Read(scheme, w.Setting, ac) != null) target[(w.Setting, ac)] = (uint)w.Value;     // an absent setting means this PC has no such cores
             // A minimum above the new maximum would undo it.
             foreach (var (max, min) in new[] { (MaxState, MinState), (MaxState1, MinState1) })
@@ -194,6 +194,16 @@ namespace PerfLimiter
             return 0;
         }
 
+        /// What a release would leave for each value of this plan: the one from before, or the newer choice of somebody else. The record is read once, for all of them.
+        internal static Func<Guid, bool, int?> Later(Guid scheme)
+        {
+            var all = Load();
+            return (setting, ac) =>
+            {
+                int? now = Read(scheme, setting, ac); var e = all.Find(x => x.Scheme == scheme && x.Setting == setting && x.Ac == ac);
+                return e != null && (now == (int)e.Applied || now == (int)e.Prior) ? (int)e.Original : now;
+            };
+        }
         static int? Original(List<Entry> all, Guid scheme, Guid setting, bool ac) =>
             all.Find(x => x.Scheme == scheme && x.Setting == setting && x.Ac == ac) is { } e ? (int)e.Original : Read(scheme, setting, ac);
 
@@ -266,6 +276,7 @@ namespace PerfLimiter
     internal static class PlanState
     {
         static readonly string[] BoostModes = { "off", "on", "aggressive", "efficient", "efficient aggressive", "aggressive up to the guaranteed level", "efficient aggressive up to the guaranteed level" };
+        internal static string BoostWord(int v) => v >= 0 && v < BoostModes.Length ? BoostModes[v] : "mode " + v;
         internal static List<(string Label, string Value)> Lines(bool? mains, string plan, Func<Guid, bool, int?> read, IReadOnlyCollection<Want> wants)
         {
             string Both(Guid setting, Func<int, string> say)
@@ -275,7 +286,7 @@ namespace PerfLimiter
             }
             var missing = new List<string>();
             foreach (var w in wants)
-                foreach (bool ac in w.PluggedInOnly ? new[] { true } : new[] { true, false })
+                foreach (bool ac in w.Sides)
                 {
                     int? now = read(w.Setting, ac);
                     // The settings for performance cores are absent on most PCs, which is nothing to report.
@@ -283,12 +294,13 @@ namespace PerfLimiter
                     else if (now != w.Value) missing.Add($"{PowerPlan.NameOf(w.Setting)} {(ac ? "plugged in" : "on battery")}: asked for {w.Value}, Windows has {now}");
                 }
             if (wants.Count > 0 && mains == false && wants.All(w => w.PluggedInOnly)) missing.Add("Nothing applies on battery: this profile works only while plugged in");
+            if (wants.Count > 0 && mains == true && wants.All(w => w.BatteryOnly)) missing.Add("Nothing applies while plugged in: these values are for battery");
             List<(string, string)> lines = new()
             {
                 ("Power source", mains is not bool m ? "Not reported" : m ? "Mains power" : "Battery"),
                 ("Power plan", plan ?? "Name not reported"),
                 ("Maximum processor state", Both(PowerPlan.MaxState, v => v + "%")),
-                ("Processor boost", Both(PowerPlan.Boost, v => v >= 0 && v < BoostModes.Length ? BoostModes[v] : "mode " + v)),
+                ("Processor boost", Both(PowerPlan.Boost, BoostWord)),
                 ("Energy preference (0 work, 100 saving)", Both(PowerPlan.Preference, v => v.ToString(CultureInfo.InvariantCulture))),
             };
             // Some processors have two kinds of cores, and the plan has its own values for the fast ones. Shown only where it has them.
@@ -305,6 +317,10 @@ namespace PerfLimiter
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
         static Thread holder; static ManualResetEvent stop; static DateTime ends = DateTime.MaxValue;
         internal static bool On => holder != null;
+        /// When it ends by itself, in UTC. Null: it is off, or has no end.
+        internal static DateTime? Ends => On && ends != DateTime.MaxValue ? ends : (DateTime?)null;
+        /// On until this moment (UTC); null: until released.
+        internal static void Keep(DateTime? until) { Set(true); ends = until ?? DateTime.MaxValue; }
         /// Whether a time was set and has passed.
         internal static bool Over(DateTime now) => On && now >= ends;
         /// How long the PC is still kept awake, in words; null when it isn't.

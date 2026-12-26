@@ -1,4 +1,4 @@
-// Checks.exe            everything      Checks.exe logic | hardware | limits | restart | lost | leftover | power | leaks | ui     one part
+// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | lost | leftover | power | leaks | ui     one part
 // Loads run only in worker processes started here. The power plan of this PC is changed for some seconds and put back.
 using System;
 using System.Collections.Generic;
@@ -31,7 +31,8 @@ namespace PerfLimiter.Tests
             if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(300000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Console.WriteLine(e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
-            var parts = new (string, Action)[] { ("logic", Logic.Run), ("hardware", Hardware.Run), ("power", Power.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
+            if (how == "--own-goal") return GoalRuns.Own();
+            var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
             foreach (var (name, run) in parts)
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
@@ -256,6 +257,14 @@ namespace PerfLimiter.Tests
             using (var e = new Engine())
             { e.SetProfile(Profile.Find("saver")); using (var r = Checks.Start(Processes.OwnPath, "--restore")) r.WaitForExit(); for (int i = 0; i < 6; i++) e.Sample(); Checks.Is(All() == before && e.Profile == Profile.All[0] && !e.Changed, "restored from outside: the app shows Balanced, not a profile that is no longer on"); }
 
+            // An effect check that can't go on names the reason. It is not the same as having nothing to compare.
+            using (var e = new Engine())
+            {
+                var none = e.CheckEffect(200); Checks.Is(none.Result == null && !none.Stopped && none.Why == "There is nothing to compare right now.", "effect check: without a setting there is nothing to compare", none.Why);
+                e.SetCpu(40, true); (Engine.Effect Result, string Why, bool Stopped) held; using (new FileStream(Data.File("restore.txt"), FileMode.Open, FileAccess.Read, FileShare.None)) held = e.CheckEffect(200);
+                Checks.Is(held.Result == null && held.Stopped && held.Why.StartsWith("The check stopped. ") && held.Why.Length > 100, "effect check: one that is stopped says why", held.Why); Checks.Is(e.ReleaseAll() == null && All() == before, "and everything goes back afterwards", All());
+            }
+
             // Somebody else holds the record open, as a virus scanner does: it must neither be lost nor read as "nothing to do".
             using (var e = new Engine())
             {
@@ -361,7 +370,9 @@ namespace PerfLimiter.Tests
                     Thread.Sleep(3500); double later = Checks.Use(app, 5000); Checks.Is(later is > 10 and < 26, "slow start: held to its share once it works", $"{later:0.0}%"); Checks.Stop(slow); Thread.Sleep(300); e.Sample();
                 }
                 using (var fresh = Checks.Start(app, "--busy " + n)) { Thread.Sleep(300); e.Sample(); Checks.Is(e.ActiveRules().Length == 1 && e.Paused == 0, "opened anew, the app is under its saved rule again"); Checks.Is(e.Limit(app, 0) == null && e.ActiveRules().Length == 0 && new Settings().Rules.Count == 1, "Release for one app keeps the saved rule too"); e.Alert(app, 4000); Checks.Is(e.Forget(app) == null && e.RuleFor(app) is { Percent: 0, AlertMb: 4000 } && new Settings().Rules.All(x => x.StartsWith("0|4000|")), "Forget deletes the saved limit, the memory alert stays", string.Join(" ", new Settings().Rules.Select(x => x.Substring(0, 8)))); e.Alert(app, 0);
-                    told.Clear(); Checks.Is(e.Limit(app, 30, 1) == null && e.RuleFor(app).Until > e.Now.At + 50, "a limit for some minutes has an end"); e.RuleFor(app).Until = 0.001; e.Sample(); Checks.Is(e.ActiveRules().Length == 0 && told.Any(t => t.Contains("time is over")) && !e.Guard.Alive, "and ends by itself, with a message", string.Join(" / ", told)); Checks.Stop(fresh); }
+                    told.Clear(); Checks.Is(e.Limit(app, 30, 1) == null && e.RuleFor(app).Until > e.Now.At + 50, "a limit for some minutes has an end"); e.RuleFor(app).Until = 0.001; e.Sample(); Checks.Is(e.ActiveRules().Length == 0 && told.Any(t => t.Contains("time is over")) && !e.Guard.Alive, "and ends by itself, with a message", string.Join(" / ", told));
+                    // “Every time” is still on from before. Without this the rule stays in the settings and is one more in the parts after this one.
+                    Checks.Is(e.Forget(app) == null && new Settings().Rules.Count == 0, "the rule of this part is deleted", string.Join(" ", new Settings().Rules)); Checks.Stop(fresh); }
 
                 using var w = Checks.Start(other, "--busy " + n); Thread.Sleep(400); using var owner = Checks.Start(Processes.OwnPath, "--own-limit \"" + other + "\" \"" + Path.GetDirectoryName(app) + "\"", true); string said = owner.StandardOutput.ReadLine(); Thread.Sleep(300);
                 double held = Checks.Use(other, 5000); Checks.Stop(owner); Thread.Sleep(500); double back = Checks.Use(other, 1500); Checks.Is(said == "on" && held < 22 && back > 60 && !w.HasExited, "after a crash the app is free again within half a second", $"{said}, {held:0.0}% then {back:0.0}%"); Checks.Stop(w);
@@ -434,15 +445,15 @@ namespace PerfLimiter.Tests
             {
                 bool Running(Process one) => Checks.Until(() => Processes.Read().Any(x => x.Id == one.Id && x.Cpu > 0), 10000);
                 Checks.Is(Running(a), "restart: the worker runs");
-                using (var e = new Engine()) { e.Sample(); string bad = e.Limit(app, 20); e.KeepRule(app, true); Checks.Is(bad == null && e.ReleaseAll() == null && e.Paused == 1, "restart: a saved limit is set and then released", bad); }
+                using (var e = new Engine()) { e.Sample(); string bad = e.Limit(app, 20); e.KeepRule(app, true); string left = e.ReleaseAll(); Checks.Is(bad == null && left == null && e.Paused == 1, "restart: a saved limit is set and then released", bad ?? left ?? e.Paused + " released"); }
                 using (var e = new Engine()) { Checks.Is(e.Paused == 1, "restart: the release is read back"); e.Sample(); Thread.Sleep(300); e.Sample(); Checks.Is(e.RuleFor(app) is { Paused: true, Percent: 20, Covered: 0 } && e.ActiveRules().Length == 0, "restart: the app that is still running stays released"); }
                 Checks.Stop(a); a = Checks.Start(app, "--busy 1"); Checks.Is(Running(a), "restart: the worker runs again");
                 using (var e = new Engine()) { e.Sample(); Checks.Is(e.RuleFor(app) is { Paused: false, Percent: 20, Covered: > 0 }, "restart: opened anew while PerfLimiter was closed, the app gets its saved rule"); }
                 // Released in the tray before PerfLimiter has read the processes even once: remembered all the same.
-                using (var e = new Engine()) Checks.Is(e.ReleaseAll() == null && e.Paused == 1, "restart: released before the first reading");
+                using (var e = new Engine()) { string left = e.ReleaseAll(); Checks.Is(left == null && e.Paused == 1, "restart: released before the first reading", left ?? e.Paused + " released"); }
                 using (var e = new Engine())
                 {
-                    Checks.Is(e.Paused == 1, "restart: that release is read back"); e.Sample(); Thread.Sleep(300); e.Sample();
+                    Checks.Is(e.Paused == 1, "restart: that release is read back", e.Paused + " released"); e.Sample(); Thread.Sleep(300); e.Sample();
                     Checks.Is(e.RuleFor(app) is { Paused: true, Percent: 20, Covered: 0 } && e.ActiveRules().Length == 0, "restart: and the running app stays released"); Checks.Is(e.Forget(app) == null, "restart: the rule of this test is deleted");
                 }
             }

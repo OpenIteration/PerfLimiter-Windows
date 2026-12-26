@@ -1,0 +1,7 @@
+These files are copies. The originals are in the repository of the Mac app, https://github.com/OpenIteration/PerfLimiter,
+in the folder shared/comparison/v1. Change them there first, copy them here, and write the new git blob ids below.
+"git ls-tree -r HEAD shared/comparison" there and "git hash-object shared/comparison/v1/*" here must show the same ids.
+
+ce016ef047338d808b555787025f78bfa817a7aa cases.json
+4f9fe3b4a1d9438607ed111323ed7eb0237c24ea example.json
+4430e6a87259771747addd19753b9c197d20577b template.json

@@ -153,7 +153,7 @@ namespace PerfLimiter
         internal static bool Matches(Device d, string words)
         {
             string all = string.Join(" ", new[] { d.Name, d.Link, d.Kind, Device.Say(d.Route) }.Concat(d.Channels.Select(c => c.Name)));
-            return (words ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).All(w => all.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0);
+            return (words ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).All(w => all.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
         }
         internal static List<string> Read(string kept) => (kept ?? "").Split(new[] { '\t' }, StringSplitOptions.RemoveEmptyEntries).Distinct().Take(Most).ToList();
         internal static string Write(IEnumerable<string> pins) => string.Join("\t", pins.Take(Most));
@@ -299,9 +299,9 @@ namespace PerfLimiter
         internal static string Known(string s)
         {
             s = Regex.Replace(s ?? "", @"\s+", " ").Trim();
-            return Regex.IsMatch(s, @"^(|0+|x\.x|none|unknown|default string|not (applicable|available|specified)|n/a|o\.?e\.?m\.?|to be filled.*|system (manufacturer|product name|version|name)|base ?board.*|invalid)$", RegexOptions.IgnoreCase) ? "" : s;
+            return Regex.IsMatch(s, @"^(|0+|x\.x|none|unknown|default string|not (applicable|available|specified)|n/a|o\.?e\.?m\.?|to be filled.*|system (manufacturer|product name|version|name)|base ?board.*|invalid)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ? "" : s;
         }
-        internal static bool IsVirtual(string maker, string model) => Regex.IsMatch(maker + " | " + model, "virtual machine|vmware|virtualbox|innotek|qemu|\\bkvm\\b|\\bxen\\b|parallels|amazon ec2|google compute|openstack|bochs", RegexOptions.IgnoreCase);
+        internal static bool IsVirtual(string maker, string model) => Regex.IsMatch(maker + " | " + model, "virtual machine|vmware|virtualbox|innotek|qemu|\\bkvm\\b|\\bxen\\b|parallels|amazon ec2|google compute|openstack|bochs", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         static List<string> Ids(string bus)
         {
@@ -313,9 +313,9 @@ namespace PerfLimiter
             return new List<string>();
         }
         /// "USB\VID_1B1C&PID_0C10\number" becomes "1b1c:0c10". The last part can be a serial number: it is dropped here. "&MI_01" is a part of a device, not another one.
-        internal static List<string> UsbDevices(IEnumerable<string> ids) => ids.Select(x => Regex.Match(x, @"^USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})\\", RegexOptions.IgnoreCase)).Where(m => m.Success).Select(m => (m.Groups[1].Value + ":" + m.Groups[2].Value).ToLowerInvariant()).ToList();
+        internal static List<string> UsbDevices(IEnumerable<string> ids) => ids.Select(x => Regex.Match(x, @"^USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)).Where(m => m.Success).Select(m => (m.Groups[1].Value + ":" + m.Groups[2].Value).ToLowerInvariant()).ToList();
 
-        static string UsbKey(string id) => Regex.Match(id, @"^(?:USB|HID)\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:&[^\\]*)?\\", RegexOptions.IgnoreCase) is { Success: true } m ? (m.Groups[1].Value + ":" + m.Groups[2].Value).ToLowerInvariant() : null;
+        static string UsbKey(string id) => Regex.Match(id, @"^(?:USB|HID)\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:&[^\\]*)?\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) is { Success: true } m ? (m.Groups[1].Value + ":" + m.Groups[2].Value).ToLowerInvariant() : null;
         /// The revision of a USB device and what its HID interfaces say they are, from the hardware IDs Windows keeps. No device is opened.
         internal static (Dictionary<string, List<string>> Revisions, Dictionary<string, List<string>> Usages) Details(IEnumerable<string> ids, Func<string, IEnumerable<string>> hardware)
         {
@@ -326,8 +326,8 @@ namespace PerfLimiter
                 if (UsbKey(id) is not { } key) continue;
                 foreach (string h in hardware(id))
                 {
-                    if (Regex.Match(h, @"&REV_([0-9A-F]{4})", RegexOptions.IgnoreCase) is { Success: true } r) Add(revisions, key, r.Groups[1].Value.ToLowerInvariant());
-                    if (Regex.Match(h, @"^HID_DEVICE_UP:([0-9A-F]{4})_U:([0-9A-F]{4})$", RegexOptions.IgnoreCase) is { Success: true } u) Add(usages, key, (u.Groups[1].Value + ":" + u.Groups[2].Value).ToLowerInvariant());
+                    if (Regex.Match(h, @"&REV_([0-9A-F]{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) is { Success: true } r) Add(revisions, key, r.Groups[1].Value.ToLowerInvariant());
+                    if (Regex.Match(h, @"^HID_DEVICE_UP:([0-9A-F]{4})_U:([0-9A-F]{4})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) is { Success: true } u) Add(usages, key, (u.Groups[1].Value + ":" + u.Groups[2].Value).ToLowerInvariant());
                 }
             }
             return (revisions, usages);
@@ -508,7 +508,7 @@ namespace PerfLimiter
         internal const string WiringFirst = "First check the wiring: a fan that only has a power cable from the power supply runs at one speed, and no program can reach it. For control it has to be on a fan header or a controller.";
         static string Domain(string meter)
         {
-            var m = Regex.Match(meter, @"Package(\d+)_(\w+)$", RegexOptions.IgnoreCase); if (!m.Success) return meter; string p = m.Groups[1].Value == "0" ? "" : " " + (int.Parse(m.Groups[1].Value) + 1);
+            var m = Regex.Match(meter, @"Package(\d+)_(\w+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant); if (!m.Success) return meter; string p = m.Groups[1].Value == "0" ? "" : " " + (int.Parse(m.Groups[1].Value) + 1);
             return m.Groups[2].Value.ToUpperInvariant() switch { "PKG" => "Processor package" + p, "PP0" => "Processor cores" + p, "PP1" => "Integrated graphics" + p, "DRAM" => "Memory" + p, _ => meter };
         }
         internal static string BoardTool(string maker) { string m = maker.ToLowerInvariant(); return m.Contains("asustek") || m == "asus" ? "asus-board" : m.Contains("micro-star") || m == "msi" ? "msi-board" : m.Contains("gigabyte") ? "gigabyte-board" : m.Contains("asrock") ? "asrock-board" : null; }

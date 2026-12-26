@@ -45,11 +45,13 @@ namespace PerfLimiter
     }
 
     // Plain "name=value" lines. Unknown lines from a newer version are kept.
+    // The window and the reading loop both use them, so every access holds the same lock.
     internal sealed class Settings
     {
         const string Name = "settings.txt";
         readonly Dictionary<string, string> all = new(StringComparer.Ordinal);
         internal List<string> Rules = new(); readonly bool unread;       // a file that could not be read is never written over
+        bool missed; internal bool Written => !unread && !missed;       // whether the file has what is here
         internal Settings()
         {
             string[] lines; try { lines = Data.Read(Name); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { lines = new string[0]; unread = true; }
@@ -60,17 +62,21 @@ namespace PerfLimiter
                 if (line.StartsWith("app=", StringComparison.Ordinal)) Rules.Add(line.Substring(4)); else all[line.Substring(0, i)] = line.Substring(i + 1);
             }
         }
-        internal string this[string key] { get => all.TryGetValue(key, out var v) ? v : ""; set { if (this[key] == value) return; all[key] = value; Save(); } }
+        internal string this[string key] { get { lock (all) return all.TryGetValue(key, out var v) ? v : ""; } set { lock (all) { if (this[key] == value) return; all[key] = value; Save(); } } }
         internal bool Is(string key, bool usual = false) => this[key] is { Length: > 0 } v ? v == "1" : usual;
         internal void Set(string key, bool on) => this[key] = on ? "1" : "0";
         internal int Number(string key, int usual, int low, int high) =>
             int.TryParse(this[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Max(low, Math.Min(high, n)) : usual;
         internal void Save()
         {
-            if (unread) return; var lines = new List<string>();
-            foreach (var p in all) lines.Add(p.Key + "=" + p.Value);
-            foreach (string r in Rules) lines.Add("app=" + r);
-            try { Data.Write(Name, lines); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            if (unread) return;
+            lock (all)
+            {
+                var lines = new List<string>();
+                foreach (var p in all) lines.Add(p.Key + "=" + p.Value);
+                foreach (string r in Rules) lines.Add("app=" + r);
+                try { Data.Write(Name, lines); missed = false; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { missed = true; }
+            }
         }
     }
 }

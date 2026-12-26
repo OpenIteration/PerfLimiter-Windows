@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Markup;
@@ -89,6 +90,14 @@ namespace PerfLimiter.Ui
         }
         internal static T Styled<T>(T e, string style) where T : FrameworkElement { e.SetResourceReference(FrameworkElement.StyleProperty, style); return e; }
         internal static T Named<T>(T e, string name) where T : DependencyObject { AutomationProperties.SetName(e, name); return e; }
+        /// Has a screen reader read this text, or its name if it has one, although nobody sees it.
+        internal static void Speak(TextBlock t) => Announce(t);
+        /// A text that changes while the page is open. Screen readers say the new one; a live setting alone tells them nothing.
+        internal static void Say(TextBlock t, string text)
+        {
+            if (t.Text == text) return; t.Text = text; AutomationProperties.SetLiveSetting(t, AutomationLiveSetting.Polite);
+            if (text.Length > 0) Announce(t);
+        }
         internal static Button Btn(string text, Action click, string style = "Btn") { var b = Styled(new Button { Content = text }, style); if (click != null) b.Click += (_, _) => click(); return b; }
         internal static CheckBox Toggle(string title, string detail, bool on, Action<bool> set)
         {
@@ -106,17 +115,21 @@ namespace PerfLimiter.Ui
             var s = Styled(new Slider { Minimum = min, Maximum = max, SmallChange = step, LargeChange = step * 5, TickFrequency = step, IsSnapToTickEnabled = true, Value = value }, "Slide");
             s.ValueChanged += (_, e) => moved(e.NewValue); return Named(s, name);
         }
-        /// The number in a typed text, held inside the range; a unit after it is left out. NaN: that is not a whole number.
-        internal static double Typed(string text, double min, double max) =>
-            int.TryParse((text ?? "").Trim().TrimEnd('%', 'W', 'w').Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) ? Math.Max(min, Math.Min(max, n)) : double.NaN;
+        /// A screen reader says this text by itself. Being marked as a live region is not enough: WPF raises no event for it.
+        internal static void Say(TextBlock t) { if (t.IsVisible && t.Text.Length > 0) Announce(t); }
+        /// A check listens here, where no screen reader runs.
+        internal static Action<TextBlock> Announce = t => { if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)) UIElementAutomationPeer.CreatePeerForElement(t)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); };
+        /// The number in a typed text, held inside the range; a unit after it is left out. NaN: that is not a whole number, or it is percent where watts are asked for.
+        internal static double Typed(string text, double min, double max, bool watts = false) =>
+            int.TryParse((text ?? "").Trim().TrimEnd(watts ? new[] { 'W', 'w' } : new[] { '%', 'W', 'w' }).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) ? Math.Max(min, Math.Min(max, n)) : double.NaN;
         /// A slider with a box beside it, for typing the number instead of dragging. Both always show the same value.
-        internal static Grid WithBox(Slider s, string name)
+        internal static Grid WithBox(Slider s, string name, bool watts = false)
         {
             var box = Styled(new TextBox { Width = 64, MaxLength = 5, Text = s.Value.ToString("0") }, "Field"); Named(box, name);
             s.ValueChanged += (_, e) => { if (Typed(box.Text, double.MinValue, double.MaxValue) != Math.Round(e.NewValue)) box.Text = e.NewValue.ToString("0"); };
             // While typing, a number is taken as soon as it is inside the range: "5" on the way to "55" is left alone.
-            box.TextChanged += (_, _) => { double v = Typed(box.Text, double.MinValue, double.MaxValue); if (v >= s.Minimum && v <= s.Maximum) s.Value = v; };
-            void Settle() { double v = Typed(box.Text, s.Minimum, s.Maximum); if (!double.IsNaN(v)) s.Value = v; box.Text = s.Value.ToString("0"); }
+            box.TextChanged += (_, _) => { double v = Typed(box.Text, double.MinValue, double.MaxValue, watts); if (v >= s.Minimum && v <= s.Maximum) s.Value = v; };
+            void Settle() { double v = Typed(box.Text, s.Minimum, s.Maximum, watts); if (!double.IsNaN(v)) s.Value = v; box.Text = s.Value.ToString("0"); }
             box.LostKeyboardFocus += (_, _) => Settle(); box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Settle(); };
             return Cols("*,Auto", 10, s, box);
         }

@@ -65,6 +65,12 @@ namespace PerfLimiter
             if (Alive) try { child.StandardInput.WriteLine("end"); child.StandardInput.Close(); child.WaitForExit(2000); } catch (IOException) { }
             Drop();
         }
+        /// The app ends and could not put everything back. A pipe that closes without "end" makes the guard try on its own.
+        internal void Abandon()
+        {
+            if (Alive) try { child.StandardInput.Close(); } catch (IOException) { }
+            child?.Dispose(); child = null;
+        }
         public void Dispose() => End();
 
         // ---- the guard itself

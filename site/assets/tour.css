@@ -309,4 +309,4 @@ html:not(.live) .versus { margin-top: 18px; }
 @media (min-aspect-ratio: 1/2) and (max-aspect-ratio: 3/5) { .poster img { top: 21%; } .poster.late img { top: 0; } }   /* .08 + .13 of timeline.js; pictures of other places stay where they are */
 /* small words over the picture */
 .live .hero .note { color: var(--soft); }
-.live .kicker { text-shadow: 0 0 3px #0d0e0e, 0 0 10px #0d0e0e; } .live #fans .kicker b { color: #edbf7d; }
+.live .tour .kicker { text-shadow: 0 0 3px #0d0e0e, 0 0 10px #0d0e0e; } .live #fans .kicker b { color: #edbf7d; }

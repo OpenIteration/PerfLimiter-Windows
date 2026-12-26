@@ -62,7 +62,13 @@ namespace PerfLimiter
             var m when m.Contains("surface") => "the Surface app", var m when m.Contains("razer") => "Razer Synapse", var m when m.Contains("lg ") => "LG Control Center", _ => other };
         static string ChargeTool() => Tool("the one for your laptop, or the BIOS setup");
 
+        /// The report is written for whoever helps, so its numbers look the same whatever the region of the PC.
         internal static string Text(Engine e)
+        {
+            var region = CultureInfo.CurrentCulture; CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            try { return Write(e); } finally { CultureInfo.CurrentCulture = region; }
+        }
+        static string Write(Engine e)
         {
             var r = e.Now; var b = new StringBuilder(); b.AppendLine("PerfLimiter " + Program.Version + ", compatibility report").AppendLine(Windows).AppendLine($"{Engine.CpuName}, {Environment.ProcessorCount} logical processors, {r.MemoryTotal / 1073741824.0:0} GB memory");
             b.AppendLine("Made " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC from what Windows, the drivers and the firmware report.");

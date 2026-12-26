@@ -149,7 +149,7 @@ Every model on the list. **Simulated** is logic tested without the device; **pen
 
 ## Added after 0.2.0-preview.3
 
-The checks for these are written and have **not run yet**. Nothing here counts as tested.
+Most checks for these ran once, on Windows Server 2025, before the last corrections. [How it is tested](TESTING.md) says which passed, which failed and which have **not run yet**. Until a whole run passes, nothing here counts as tested.
 
 | Feature | What the checks will cover | What stays untested |
 | --- | --- | --- |

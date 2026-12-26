@@ -13,7 +13,7 @@ if (!mobile && /Windows|Win32|Win64/i.test(platform)) {
   // Which Windows runs here is a guess by the browser. What the package is made for is a fact and stands below it.
   document.getElementById('pc-version').firstChild.textContent = 'Windows detected. Preview ';
 } else if (!mobile && /Mac/i.test(platform) && navigator.maxTouchPoints < 2) {
-  document.querySelector('.other').hidden = false;
+  document.querySelector('.other').classList.add('yours');      // the link is there for everybody; a Mac visitor sees it first
 }
 
 for (const copy of document.querySelectorAll('.copy-hash')) {
@@ -52,3 +52,6 @@ choose('board');
 
 const playFilm = reel(document.getElementById('fs-film'));
 for (const a of document.querySelectorAll('[data-watch]')) a.addEventListener('click', (e) => { e.preventDefault(); document.getElementById('fs-film').scrollIntoView({ block: 'center' }); playFilm(); });
+
+// The timed limit to try comes last and on its own: if it can't be loaded, the rest of the page works, and its empty place goes.
+import('./budget.js').then((m) => m.initBudget()).catch(() => { for (const e of document.querySelectorAll('.bench, .split-hint')) e.remove(); });

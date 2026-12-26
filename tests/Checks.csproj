@@ -12,5 +12,8 @@
     <Compile Include="*.cs" />
     <EmbeddedResource Include="..\src\Ui\Theme.xaml" LogicalName="Theme.xaml" />
     <EmbeddedResource Include="..\data\tools.json" LogicalName="tools.json" />
+    <EmbeddedResource Include="..\shared\comparison\v1\*.json" LogicalName="shared/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\shared\comparison\SOURCE.txt" LogicalName="shared/SOURCE.txt" />
+    <EmbeddedResource Include="..\src\RunComparison.cs;..\src\Ui\CompareRuns.cs" WithCulture="false" LogicalName="source/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

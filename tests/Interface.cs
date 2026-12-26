@@ -18,7 +18,7 @@ using PerfLimiter.Ui;
 
 namespace PerfLimiter.Tests
 {
-    internal static class Interface
+    internal static partial class Interface
     {
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out Box r, int size);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -67,24 +67,31 @@ namespace PerfLimiter.Tests
             // On the described PC, what is not available names its tool, with the way there.
             d.Invoke(() => w.Go("pc")); Thread.Sleep(900); Shoot(w, d, "example-pc"); d.Invoke(() => { Names(w, "example This PC"); var tools = Report.Checks(s.Engine).Where(c => c.Tool != null).Select(c => "Official page: " + Catalog.Tools[c.Tool].Host).Distinct().ToList(); if (tools.Count == 0) Checks.Info("SKIPPED: nothing with a tool is unavailable on this machine"); else Checks.Is(tools.All(u => Find<Button>(w).Any(b => b.Content as string == u)), "an unavailable item links to the tool that helps", string.Join(", ", tools)); });
             d.Invoke(() => w.Go("cooling")); Thread.Sleep(600);
-            // Finding and pinning a device, on the described PC.
-            d.Invoke(() =>
-            {
-                var find = Find<TextBox>(w).First(x => System.Windows.Automation.AutomationProperties.GetName(x).StartsWith("Find a device"));
-                int Cards() { w.UpdateLayout(); return Find<Button>(w).Count(x => (x.Content as string) is "Pin to the top" or "Unpin"); }
-                int all = Cards(); find.Text = "commander"; int some = Cards(); Click(w, "Pin to the top"); w.UpdateLayout(); bool pinned = s.Engine.Pinned.Count == 1 && Find<TextBlock>(w).Any(x => x.Text == "Pinned");
-                Click(w, "Unpin"); find.Text = "no such thing"; int none = Cards(); bool said = Find<TextBlock>(w).Any(x => x.Text == "No device matches what you typed."); find.Text = ""; int back = Cards();
-                Checks.Is(some > 0 && some < all && pinned && none == 0 && said && back == all && s.Engine.Pinned.Count == 0, "Cooling: a device can be found by a word and pinned", $"{all} {some} {none} {back}");
-            });
+            // Finding and pinning a device, on the described PC. A click made here is only put in the window's queue, so what it does is looked for in a later call.
+            TextBox find = null; int Cards() { w.UpdateLayout(); return Find<Button>(w).Count(x => (x.Content as string) is "Pin to the top" or "Unpin"); } bool Has(string text) => Find<TextBlock>(w).Any(x => x.Text == text);
+            int all = 0, some = 0, none = 0, back = 0; bool said = false;
+            d.Invoke(() => { find = Find<TextBox>(w).First(x => System.Windows.Automation.AutomationProperties.GetName(x).StartsWith("Find a device")); all = Cards(); find.Text = "commander"; some = Cards(); Click(w, "Pin to the top"); });
+            Checks.Is(Checks.Until(() => d.Invoke(() => s.Engine.Pinned.Count == 1 && Has("Pinned"))), "Cooling: a device is pinned to the top"); Shoot(w, d, "example-cooling-pinned");
+            d.Invoke(() => Click(w, "Unpin")); Checks.Is(Checks.Until(() => d.Invoke(() => s.Engine.Pinned.Count == 0 && !Has("Pinned"))), "Cooling: and unpinned again");
+            d.Invoke(() => { find.Text = "no such thing"; none = Cards(); said = Has("No device matches what you typed."); find.Text = ""; back = Cards(); });
+            Checks.Is(some > 0 && some < all && none == 0 && said && back == all, "Cooling: a device is found by a word", $"{all} {some} {none} {back}");
             d.Invoke(() => { w.Width = w.MinWidth; w.Height = w.MinHeight; }); Thread.Sleep(700); Shoot(w, d, "example-cooling-small"); d.Invoke(() => { Names(w, "small example cooling"); Inside(w, "small example cooling"); w.Width = 1020; w.Height = 720; }); d.Invoke(() => Click(w, "Scan my PC")); Checks.Is(Checks.Until(() => s.Engine.Hardware?.Usb.Contains("1e71:3008") == false), "Scan my PC looks at the real machine again"); d.Invoke(() => { w.Go("pc"); w.UpdateLayout(); Click(w, "Show report"); }); Thread.Sleep(1500); Shoot(w, d, "dark-report");
             Checks.Is(d.Invoke(() => Find<Button>(w).Any(b => b.Content as string == "Save report" && b.IsEnabled) && (Report.Checks(s.Engine).All(c => c.State != Support.Missing) || Find<TextBlock>(w).Any(t => t.Text.StartsWith("Why unavailable? ")))), "This PC: the report can be saved, and what is missing says why");
             (double W, double H) size = d.Invoke(() => (w.Width, w.Height)); d.Invoke(() => { w.Width = w.MinWidth; w.Height = w.MinHeight; });
             foreach (var p in MainWindow.Pages) { d.Invoke(() => w.Go(p.Id)); Thread.Sleep(900); Shoot(w, d, "small-" + p.Id); d.Invoke(() => { Names(w, "small " + p.Id); Inside(w, "small " + p.Id); }); }
-            d.Invoke(() => { w.Width = size.W; w.Height = size.H; });
+            d.Invoke(() => { w.Width = size.W; w.Height = size.H; }); CompareRunsPage(s, w, d);
+            ReplayChecks.Pages(s, d, w, Shoot, Names, Inside);
             // What the buttons do
             d.Invoke(() => { s.SetTheme("dark"); w.Go("apps"); }); Thread.Sleep(1300); d.Invoke(() => { var l = Find<ListBox>(w).First(); l.SelectedItem = l.Items.OfType<AppRow>().First(r => r.Path.Equals(app, StringComparison.OrdinalIgnoreCase)); }); Thread.Sleep(300);
             d.Invoke(() => { var box = Find<TextBox>(w).First(x => System.Windows.Automation.AutomationProperties.GetName(x) == "CPU limit in percent, typed"); var slide = Find<Slider>(w).First(); box.Text = "30"; double typed = slide.Value; slide.Value = 40; Checks.Is(typed == 30 && box.Text == "40", "Apps: the typed box and the slider show the same number", $"{typed} {box.Text}"); });
             d.Invoke(() => { Find<Slider>(w).First().Value = 10; Click(w, "Limit CPU"); }); Checks.Is(Checks.Until(() => s.Engine.RuleFor(app) is { Percent: 10, Covered: > 0 }), "Limit CPU limits the chosen app"); Thread.Sleep(5000); Shoot(w, d, "dark-apps-limited");
+            CheckBox Every() => Find<CheckBox>(w).First(x => System.Windows.Automation.AutomationProperties.GetName(x) == "Every time this app runs");
+            s.Engine.KeepRule(app, true); Checks.Is(Checks.Until(() => d.Invoke(() => Every().IsChecked == true)), "Apps: the switch shows that the rule is saved"); d.Invoke(() => Click(w, "Forget the saved rule"));
+            Checks.Is(Checks.Until(() => d.Invoke(() => Every().IsChecked == false) && s.Engine.RuleFor(app) is null or { Percent: 0, Keep: false }), "Apps: forgetting the rule ends the limit and switches it off");
+            // The same with a memory alert, which stays saved: the switch and the words under it follow the limit, not the alert.
+            bool Reads(string start) => Find<TextBlock>(w).Any(x => x.Text.StartsWith(start)); s.Engine.Alert(app, 4000); s.Engine.KeepRule(app, true); Checks.Is(Checks.Until(() => d.Invoke(() => Every().IsChecked == true && Reads("Not saved yet."))), "Apps: switched on without a limit, it says that nothing is saved yet");
+            s.Engine.Limit(app, 10); Checks.Is(Checks.Until(() => d.Invoke(() => Reads("Saved: "))), "Apps: with the limit it says saved"); d.Invoke(() => Click(w, "Forget the saved rule"));
+            Checks.Is(Checks.Until(() => d.Invoke(() => Every().IsChecked == false && Reads("Off: "))) && s.Engine.RuleFor(app) is { Percent: 0, Keep: false, AlertMb: 4000 }, "Apps: forgetting the rule switches it off with a memory alert set too"); s.Engine.Alert(app, 0); s.Engine.Limit(app, 10);
             d.Invoke(() => w.Go("performance")); Thread.Sleep(500); d.Invoke(() => Find<RadioButton>(w).First(r => r.GroupName == "profile" && System.Windows.Automation.AutomationProperties.GetName(r).StartsWith("Quiet")).IsChecked = true); bool plan = PowerPlan.Read(PowerPlan.Active(), PowerPlan.Boost, true) != null; if (plan) Checks.Is(Checks.Until(() => PowerPlan.Changed && s.Engine.Profile.Id == "quiet"), "choosing Quiet changes the Windows plan"); Thread.Sleep(1500); Shoot(w, d, "dark-performance-quiet");
             Checks.Is(d.Invoke(() => Find<TextBlock>(w).Any(x => x.Text == "What Windows has now") && Find<TextBlock>(w).Any(x => x.Text == "Asked for, not in force")), "Performance shows what Windows has now");
             d.Invoke(() => w.Go("overview")); Thread.Sleep(1800); Shoot(w, d, "dark-overview-changed"); Checks.Is(d.Invoke(() => Find<TextBlock>(w).Any(x => x.Text == "Graphics temperature") && Find<TextBlock>(w).Any(x => x.Text == "Firmware zone")), "Overview has two labelled temperatures"); var area = System.Windows.Forms.Screen.PrimaryScreen.Bounds; Ui.Panel panel = null; d.Invoke(() => { w.Topmost = false; w.WindowState = WindowState.Minimized; panel = s.ShowPanel(new System.Drawing.Point(area.Right - 60, area.Bottom - 10)); }); Thread.Sleep(2500);
@@ -101,14 +108,15 @@ namespace PerfLimiter.Tests
                 Checks.Is(card >= 0 && card < tile && texts.Any(x => x.StartsWith("Last effect check, ") && x.EndsWith("a described check")) && texts.Contains("81%") && texts.Contains("2.0 GHz") && texts.Contains("4.0 GHz"), "Overview starts with what is changed, and the last effect check before and after", $"{card} {tile}");
             });
             d.Invoke(() => { w.WindowState = WindowState.Normal; w.Go("overview"); }); Thread.Sleep(1300); d.Invoke(() => Click(w, "Release everything")); Checks.Is(Checks.Until(() => !s.Engine.Changed && !PowerPlan.Changed), "Release everything");
+            GoalsPage(s, d, w);
 
             using var me = Process.GetCurrentProcess(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
             (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); return Checks.Held(me); }
             // Windows opens and closes some handles of its own and keeps freed memory for a while, so single rounds go up and down. A leak shows as a trend:
-            // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages; now there are seven pages.
+            // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages; now there are ten pages.
             Tour(4); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
             var (own, whole, handles) = Checks.Slopes(at);
-            Checks.Is(Checks.Flat(own, whole, handles), at.Count - 1 + " rounds of 140 page changes leave nothing behind",
+            Checks.Is(Checks.Flat(own, whole, handles), at.Count - 1 + $" rounds of {MainWindow.Pages.Length * 20} page changes leave nothing behind",
                 $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
 
             d.Invoke(() => w.Close()); Checks.Is(Checks.Until(() => d.Invoke(() => !s.App.Windows.OfType<MainWindow>().Any())) && !s.Engine.Visible, "closing the window leaves it in the tray"); d.Invoke(() => { s.Engine.Hardware = Hardware.Desktop(); SendMessage(s.DeviceWindow, 0x219, (IntPtr)7, IntPtr.Zero); }); Checks.Is(Checks.Until(() => s.Engine.Hardware == null), "with only the tray open a device change is heard, and the next look reads the PC anew"); wake.Set(); Checks.Is(Checks.Until(() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => x.IsVisible))), "a second start brings the window back"); Thread.Sleep(400);
@@ -141,7 +149,8 @@ namespace PerfLimiter.Tests
             p.Save(Path.Combine(Out, name + ".png"), ImageFormat.Png); var colors = new HashSet<int>(); for (int i = 0; i < x; i += 9) for (int j = 0; j < y; j += 9) colors.Add(p.GetPixel(i, j).ToArgb()); if (colors.Count < 12) Checks.Is(false, "picture " + name + " is empty", colors.Count);
         }
         static IEnumerable<T> Find<T>(DependencyObject o) where T : DependencyObject { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); if (c is T t) yield return t; foreach (var x in Find<T>(c)) yield return x; } }
-        static void Click(Window w, string text) { var b = Find<Button>(w).First(x => x.Content as string == text); if (!b.IsEnabled) throw new InvalidOperationException(text + " is off"); ((System.Windows.Automation.Provider.IInvokeProvider)new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke)).Invoke(); }
+        // Puts the click in the queue of the window, as a screen reader would. It has not happened yet when this returns.
+        static void Click(Window w, string text) { var b = Find<Button>(w).FirstOrDefault(x => x.Content as string == text) ?? throw new InvalidOperationException("There is no button “" + text + "”."); if (!b.IsEnabled) throw new InvalidOperationException(text + " is off"); ((System.Windows.Automation.Provider.IInvokeProvider)new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke)).Invoke(); }
         // Buttons, switches and fields must not be cut off at the right edge.
         static void Inside(Window w, string page)
         {

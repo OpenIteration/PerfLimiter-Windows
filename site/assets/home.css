@@ -16,6 +16,14 @@
   --quiet: #1617160f; --warm: #825410; --mark: #a86c20; --link: #161716; --ring: #825410; --bad: #a4281a;
 }
 .paper { background: var(--bg); color: var(--text); }
+/* A visitor whose system is light reads on light paper. The instrument, the film and the header stay dark: they are pictures of a dark room. */
+@media (prefers-color-scheme: light) {
+  :root { color-scheme: light; --bg: #fbfaf6; --raise: #fff; --text: #161716; --soft: #43443f; --dim: #5c5d57; --line: #16171624; --edge: #7b7b74; --quiet: #1617160f; --warm: #825410; --silver: #66675f; --mark: #a86c20; --link: #161716; --ring: #825410; --bad: #a4281a; }
+  :is(.site-head, .tour, .speed, #index) { color-scheme: dark; --bg: #0d0e0e; --raise: #191a19; --text: #f4f2ec; --soft: #c0bfb9; --dim: #a3a29c; --line: #f4f2ec24; --edge: #7d7c77; --quiet: #f4f2ec14; --warm: #e4af65; --silver: #c9c7bf; --mark: #e4af65; --link: #f4f2ec; --ring: #e4af65; --bad: #ff8d78; color: var(--text); }
+  .speed { background-color: var(--bg); }
+  html:not(:has(.tour)) { background: var(--bg); }
+}
+@media (prefers-contrast: more) { :root, .site-head, .tour, .speed, #index { --soft: var(--text); --dim: var(--text); --edge: var(--text); --line: color-mix(in srgb, var(--text) 60%, transparent); } }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: #0d0e0e; scroll-behavior: smooth; scroll-padding-top: 62px; -webkit-text-size-adjust: 100%; }

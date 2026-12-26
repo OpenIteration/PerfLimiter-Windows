@@ -5,6 +5,10 @@
 .hero .other, .hero .note { color: var(--soft); font-size: .925rem; margin-top: 7px; }
 .hero .other a, .hero .tour-link { color: var(--warm); }
 .hero .actions { column-gap: 1.15rem; row-gap: 0; }
+.hero .tour-links { display:flex; flex-wrap:wrap; column-gap:1.15rem; flex-basis:100%; }
+.hero .other.yours a { color:var(--text); font-weight:600; }
+/* In a very wide window the words line up with the header and with every section below. */
+@media (min-aspect-ratio:2/1) and (min-width:1600px) { .hero-copy { margin-left:calc((100vw - 1296px) / 2 - 5vw); } }
 .hero .tour-link { display:inline-flex; align-items:center; min-height:44px; font-size: 1rem; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .hero .lead { max-width: 26em; }
 .hero h1 { font-size:clamp(2.6rem,5.45vw,6.25rem); }
@@ -71,7 +75,8 @@
   html:not(.live) .hero h1 { font-size:5.5vw; }
 }
 @media(max-width:500px) {
-  .hero .tour-link:not(.zip-link) { display:none; }
+  /* No room for every link: the one to try stays, beside the ZIP. */
+  .hero .tour-links { flex-basis:auto; } .hero .tour-links a:not([href="#budget"]) { display:none; }
   .checksum { flex-flow:column; align-items:flex-start; gap:0; padding-bottom:.35rem; }
   .hero h1 { font-size:clamp(2.1rem,11.5vw,3.3rem); }
   .hero .note { margin-top:4px; }
@@ -83,12 +88,13 @@
   .live #gpu .body, .live #local-ai .body { display:block; }
   .live .copy .body { font-size:.94rem; }
 }
-.live .paper .kicker, .live .how .kicker { text-shadow:none; }
+.live .paper .kicker { text-shadow:none; }
 
 .shots { padding-bottom:clamp(66px,8vw,125px); display:grid; grid-template-columns:1fr 1fr; gap:clamp(22px,3vw,44px); }
 .shots h2 { grid-column:1 / -1; font-size:clamp(2rem,3.2vw,3.5rem); line-height:1.06; letter-spacing:-.035em; }
 .shots figure:first-of-type { grid-column:1 / -1; }
 .shots img { display:block; width:100%; height:auto; border-radius:10px; box-shadow:0 0 0 1px var(--line), 0 24px 60px #0007; }
+@media (prefers-color-scheme:light) { .shots img { box-shadow:0 0 0 1px var(--line), 0 18px 44px #16171633; } }
 .shots figure:first-of-type img { max-width:994px; margin-inline:auto; }
 .shots figcaption, .shots-note { color:var(--soft); font-size:1rem; margin-top:.9rem; }
 .shots figure:first-of-type figcaption { text-align:center; }
@@ -127,6 +133,9 @@
 .sample dt::after { content:":"; }
 .sample dd { display:inline; margin:0 0 0 .35em; }
 @media (max-width:940px) and (max-height:760px) { .live #gpu .sample { display:none; } }
+/* A phone held sideways: one line for the heading, so the version, the requirement and the Mac link stay on the first screen. */
+@media (max-height:480px) and (min-aspect-ratio:9/10) { html:not(.live) .hero h1 { font-size:2.05rem; } .hero h1 br, .hero .tour-links a:not([href="#budget"]) { display:none; } .hero .tour-links { flex-basis:auto; } .hero .lead { font-size:.95rem; margin-top:8px; } .hero .actions { margin-block:8px 4px; } .hero .facts, .hero .note, .hero .other { font-size:.8rem; line-height:1.4; } .hero-copy { padding-top:8px; } .hero .other { margin:2px 0; } }
+@media (max-height:480px) and (min-width:640px) { html:not(.live) .hero .actions { flex-wrap:nowrap; width:max-content; white-space:nowrap; } }
 /* In almost square windows the sheet of glass needs more room. */
 @media (min-aspect-ratio:9/10) and (max-aspect-ratio:3/2) { .hero .lead { max-width:17em; } .hero .actions { flex-direction:column; align-items:flex-start; } }
 
@@ -150,7 +159,7 @@
 @media (max-width: 940px) { .reel-foot { grid-template-columns: minmax(0, 1fr); } }
 
 /* Quick to full speed */
-.speed { padding-block:clamp(72px,9vw,136px); background:radial-gradient(70% 640px at 50% 420px,#6b4a1a4d,#0d0e0e00); }
+.speed { padding-block:clamp(72px,9vw,136px); background-image:radial-gradient(70% 640px at 50% 420px,#6b4a1a4d,#0d0e0e00); }
 .speed .reel { --go:#efb866; box-shadow:0 0 0 1px #f4f2ec24, 0 0 120px -20px #c28a2f80; }
 .speed .kicker { color:var(--warm); }
 .speed-head { display:grid; grid-template-columns:7fr 5fr; gap:24px 5vw; align-items:end; margin-bottom:clamp(28px,4vw,56px); }
@@ -165,7 +174,9 @@
 @media(max-width:420px) { .speed-facts { grid-template-columns:minmax(0,1fr); gap:18px; } }
 
 /* Targets that stand on their own are at least 44 px. Links inside a sentence keep the line. */
-.brand { min-height:44px; }
+.brand { min-height:44px; min-width:44px; }
+.round { flex:none; }
+@media (max-width:380px) { .front-act .front-go { min-width:0; } .hero h1 { margin-top:2px; } .hero .sheet figcaption { font-size:13px; } }
 .bar .links a { padding-inline:8px; margin-inline:-8px; }
 .hero .note a { padding:23px 0 5px; }        /* padding of an inline link: a larger target, the same layout */
 .hero .other a { padding:8px 0 20px; }
