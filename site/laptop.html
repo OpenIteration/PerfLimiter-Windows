@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laptops and PerfLimiter for Windows</title>
+<meta name="description" content="What belongs to your laptop maker’s tool, what PerfLimiter adds, and what has not been tested on a real laptop.">
+<meta name="theme-color" content="#0d0e0e">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="canonical" href="https://openiteration.github.io/PerfLimiter-Windows/laptop.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="PerfLimiter for Windows">
+<meta property="og:title" content="Laptops and PerfLimiter for Windows">
+<meta property="og:description" content="What belongs to your laptop maker’s tool, what PerfLimiter adds, and what has not been tested on a real laptop.">
+<meta property="og:url" content="https://openiteration.github.io/PerfLimiter-Windows/laptop.html">
+<meta property="og:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
+<meta property="og:image:width" content="994">
+<meta property="og:image:height" content="697">
+<meta property="og:image:alt" content="The overview page of PerfLimiter for Windows.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Laptops and PerfLimiter for Windows">
+<meta name="twitter:description" content="What belongs to your laptop maker’s tool, what PerfLimiter adds, and what has not been tested on a real laptop.">
+<meta name="twitter:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
+<meta name="twitter:image:alt" content="The overview page of PerfLimiter for Windows.">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/home.css">
+<link rel="stylesheet" href="./assets/pc.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg class="defs" aria-hidden="true" focusable="false">
+  <symbol id="i-gauge" viewBox="0 0 20 20"><path d="M4.4 15.2a7.4 7.4 0 1 1 11.2 0M10 11 7.2 7"/><circle cx="10" cy="11" r="1.4" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<header class="site-head">
+  <div class="wrap bar">
+    <a class="brand" href="./" aria-label="PerfLimiter for Windows home"><svg><use href="#i-gauge"/></svg><span>PerfLimiter</span></a>
+    <nav class="links" aria-label="Main"><a href="./gaming.html">Gaming guide</a><a href="./laptop.html" aria-current="page">Laptop guide</a><a href="./#faq">FAQ</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a></nav>
+    <a class="btn btn-primary btn-sm" href="./#download">Download</a>
+    <details class="menu"><summary aria-label="Menu"><span></span><span></span></summary><nav aria-label="Menu"><a href="./gaming.html">Gaming guide</a><a href="./laptop.html" aria-current="page">Laptop guide</a><a href="./#faq">FAQ</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Source</a></nav></details>
+  </div>
+</header>
+<main id="main" class="guide">
+  <p class="kicker">Laptop guide</p>
+  <h1>Start with your maker’s tool.</h1>
+  <p>On a laptop, fans, performance modes and the battery charge limit are usually up to the maker’s own program or the BIOS setup. PerfLimiter controls no fans and sets no charge limit.</p>
+  <h2>What the maker’s tool does</h2>
+  <p>Use it for fan behaviour, quiet or performance modes and, where it is offered, a charge limit. What it offers depends on the exact model. <a href="./#cooling">Find my cooling options</a> names the official tools under <strong>Laptop</strong>. Use only one program at a time for the same fans.</p>
+  <h2>What PerfLimiter adds</h2>
+  <ol>
+    <li>A CPU limit for one busy app, for 15 minutes or while it runs.</li>
+    <li><strong>Quiet</strong> asks Windows to switch processor boost off. <strong>Power saving</strong> also sets the maximum processor state to 60%. Both apply on battery and when plugged in.</li>
+    <li><strong>Gaming</strong> and <strong>Local AI</strong> change the speed settings only while plugged in. Local AI also asks Windows to stay awake while PerfLimiter runs.</li>
+    <li>The <strong>Battery</strong> page shows what the battery reports, such as charge, power and capacity.</li>
+  </ol>
+  <p>A maker’s firmware or the Windows power mode can overrule a processor setting. <strong>Check the effect</strong> shows what a profile does on your own laptop. PerfLimiter has no measured figure for battery life.</p>
+  <h2>Not tested on laptops yet</h2>
+  <p>Real batteries, sleep and wake, and the effect of the processor settings on real hardware are untested. The NVIDIA power limit has only been tested with a simulated card, and many laptops don’t allow it.</p>
+  <p class="status">PerfLimiter for Windows is an unsigned preview. It was tested on virtual machines only: not on a physical PC, a real graphics card or a real battery. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md">What is tested</a>.</p>
+  <p class="guide-next"><a href="./#download">Get the Windows preview</a><a href="./gaming.html">Gaming guide</a></p>
+</main>
+<footer><div class="wrap pc-foot"><a class="brand" href="./"><svg><use href="#i-gauge"/></svg>PerfLimiter</a>
+  <nav aria-label="Project"><a href="./gaming.html">Gaming guide</a><a href="./laptop.html">Laptop guide</a><a href="./#uninstall">Uninstall</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows">Windows source</a><a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/LICENSE">MIT license</a></nav>
+</div></footer>
+</body>
+</html>
