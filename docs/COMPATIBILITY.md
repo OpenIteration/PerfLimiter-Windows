@@ -31,7 +31,7 @@ The x86 program is built and tested on 64-bit Windows only. It is not published.
 | What does Windows say? | SmartScreen may say “Windows protected your PC” and name an unknown publisher. Smart App Control, or the rules of a company, may block the files without a choice. Which PCs show what was not recorded |
 | What should I do? | Leave your protections on. Compare the [SHA-256](../README.md#if-windows-warns-you) first. If Windows still blocks the file, this preview does not run on that PC |
 | What does a matching checksum prove? | That the file is the one published in the project’s GitHub release. Not who built it |
-| Which rights? | None beyond your own. Only the experimental NVIDIA power limit asks for an administrator, and Windows then names an unknown publisher too |
+| Which rights? | None beyond your own on Windows 11. Windows Server lets only administrators change power settings, so profiles do nothing there in an ordinary account; its own `powercfg` is refused too. Only the experimental NVIDIA power limit asks for an administrator, and Windows then names an unknown publisher too |
 | What has to be there? | .NET Framework 4.8, which these versions of Windows contain. [The complete list](DEPENDENCIES.md) |
 
 ## Graphics of the app itself

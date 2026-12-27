@@ -220,10 +220,10 @@ if ($Person) {
       # Windows Server refuses changes of power settings to ordinary accounts, Windows 10 and 11 allow them. Windows' own tool is asked, with the value that is set already.
       if (!$changed) {
         $set = @([regex]::Matches(((powercfg.exe /query SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX) -join "`n"), '0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
-        $refused = $false; if ($set.Count -ge 2) { $null = powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX $set[-2] 2>&1; $refused = $LASTEXITCODE -ne 0 }
+        $refused = $false; if ($set.Count -ge 2) { $tool = Wait-End (Start-It "$env:SystemRoot\System32\powercfg.exe" "/setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX $($set[-2])") 20; $refused = $tool -is [int] -and $tool -ne 0 }
       }
       if (!$changed -and $refused) {
-        Skip 'a saved profile without administrator rights' "this Windows refuses its own powercfg in this account too (exit code $LASTEXITCODE)"
+        Skip 'a saved profile without administrator rights' "this Windows refuses its own powercfg in this account too (exit code $tool)"
         Is (!$script:running.HasExited -and (Plan) -eq $before) 'the program goes on running there, and nothing has changed'; Is (Quit-App) 'and ends in order'
       }
       else { Is $changed 'uses a saved profile without administrator rights' }

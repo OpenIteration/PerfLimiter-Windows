@@ -273,9 +273,14 @@ namespace PerfLimiter.Tests
             // Somebody else holds the record open, as a virus scanner does: it must neither be lost nor read as "nothing to do".
             using (var e = new Engine())
             {
+                // Windows runs and removes what stands under RunOnce when its desktop starts, and on a machine that was just made that can be now. A second,
+                // harmless entry shows it: if that one is gone too, it was Windows, and the record is written once more. If only ours is gone, the check fails.
+                using var signIn = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"); const string Probe = "PerfLimiter.Check"; signIn.SetValue(Probe, "cmd.exe /c exit");
                 e.SetCpu(60, false); string path = Data.File("restore.txt"), old = File.ReadAllText(path); bool threw = false;
+                for (int i = 0; i < 3 && signIn.GetValue(Probe) == null; i++) { Checks.Info("Windows ran and removed the entries for the sign-in just now"); signIn.SetValue(Probe, "cmd.exe /c exit"); e.SetCpu(i % 2 == 0 ? 65 : 60, false); old = File.ReadAllText(path); Thread.Sleep(300); }
                 using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) try { PowerPlan.Restore(); } catch (IOException) { threw = true; }
-                bool there = File.Exists(path), same = there && File.ReadAllText(path) == old, once = Once(); Checks.Is(threw && there && same && once, "a record that cannot be read is kept", $"refused {threw}, there {there}, unchanged {same}, waits for the next sign-in {once}");
+                bool there = File.Exists(path), same = there && File.ReadAllText(path) == old, once = Once(), swept = signIn.GetValue(Probe) == null; signIn.DeleteValue(Probe, false); if (swept) Checks.Info("Windows ran and removed the entries for the sign-in during this check");
+                Checks.Is(threw && there && same && (once || swept), "a record that cannot be read is kept", $"refused {threw}, there {there}, unchanged {same}, waits for the next sign-in {once}, Windows emptied that list {swept}");
                 Checks.Is(PowerPlan.LastRestore.Contains("did not finish"), "and the note for the report says that this restore did not finish", PowerPlan.LastRestore);
                 var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); var t = new Thread(() => { Thread.Sleep(400); f.Dispose(); }); t.Start(); Checks.Is(PowerPlan.Restore() && All() == before && !Once(), "and restored as soon as it can be read", All()); t.Join();
             }
