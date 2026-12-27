@@ -2,6 +2,31 @@
 
 Notes of earlier versions are on the [releases page](https://github.com/OpenIteration/PerfLimiter-Windows/releases).
 
+## 0.4.0-preview.1
+
+**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview1).
+
+### What you can do now
+
+- **Use one installer on every supported PC.** `PerfLimiter-Setup.exe` contains the program for Intel and AMD and the one for Arm, and picks the right one. It installs for you only, asks for no administrator rights and needs no network.
+- **Run PerfLimiter on Windows 11 on Arm without emulation**, if .NET Framework 4.8.1 is there. Otherwise the installer takes the x64 program, which Windows 11 runs through its emulation.
+- **Update from inside the app.** In Settings, press **Check now**, or switch on the daily look. Then press **Download**, see the progress, and cancel or go on later if you want. The file has to match the checksum that GitHub gives and the published `.sha256` before it can be opened. PerfLimiter puts everything back first, then the installer opens where you can see it. A portable copy gets a link to the ZIP instead.
+- **Choose which versions you hear about:** stable ones only, or previews too.
+- **Choose how much is drawn:** by itself, or ultra, balanced or light. A switch draws without the graphics card, for PCs whose display driver makes trouble.
+
+### What is better
+
+- **An update that doesn’t start is taken back.** The installer tries the new program before it finishes, and otherwise puts the earlier one back.
+- **The graphics step down by themselves** when drawing takes too long, over remote desktop, while saving battery, and when Windows’ animations are off.
+- **32-bit Windows and Windows before version 1903** get a clear message from the installer, and nothing is changed.
+
+### For people who look closer
+
+- The ZIPs are now two: `…-x64.zip` and `…-arm64.zip`.
+- `PerfLimiter.exe --check-start` tries whether the program can start, shows no window and changes no Windows setting. It ends with 0 if all is well.
+- [What PerfLimiter depends on](docs/DEPENDENCIES.md), and why nothing is bundled.
+- [A test for your own PC](docs/TESTING.md#test-it-on-your-pc-in-10-minutes) that takes 10 minutes.
+
 ## 0.3.0-preview.1
 
 **This is an unsigned preview, tested on virtual machines only:** Windows 11, Windows Server 2025 and Windows Server 2022. No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [What was tested and how](docs/TESTING.md).

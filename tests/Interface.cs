@@ -108,7 +108,7 @@ namespace PerfLimiter.Tests
                 Checks.Is(card >= 0 && card < tile && texts.Any(x => x.StartsWith("Last effect check, ") && x.EndsWith("a described check")) && texts.Contains("81%") && texts.Contains("2.0 GHz") && texts.Contains("4.0 GHz") && Find<Graph>(w).Any(g => System.Windows.Automation.AutomationProperties.GetName(g).EndsWith("work done 81% with, 100% without")), "Overview starts with what is changed, and the last effect check before and after", $"{card} {tile}");
             });
             d.Invoke(() => { w.WindowState = WindowState.Normal; w.Go("overview"); }); Thread.Sleep(1300); d.Invoke(() => Click(w, "Release everything")); Checks.Is(Checks.Until(() => !s.Engine.Changed && !PowerPlan.Changed), "Release everything");
-            GoalsPage(s, d, w); Messages(s, d, w); OtherPages(s, d, w);
+            GoalsPage(s, d, w); Messages(s, d, w); OtherPages(s, d, w); GraphicsLevels(s, d, w); UpdatePage(s, d, w);
 
             using var me = Process.GetCurrentProcess(); var left = new System.Collections.Generic.List<(string Page, WeakReference Body)>(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); left.Add((p.Id, new WeakReference(w.Body))); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
             (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); return Checks.Held(me); }
@@ -129,6 +129,7 @@ namespace PerfLimiter.Tests
             bool Told() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => Find<TextBlock>(x).Any(t => t.IsVisible && t.Text.StartsWith("A reading failed") && t.Text.EndsWith("Made up for this check."))));
             Checks.Is(Checks.Until(Told), "the window opened later shows the fault"); d.Invoke(() => { w = s.App.Windows.OfType<MainWindow>().First(); }); Thread.Sleep(500); Shoot(w, d, "dark-fault");
             d.Invoke(() => w.Note("Something else.", false)); Thread.Sleep(2500); Checks.Is(Told(), "another message does not replace it"); s.Engine.Failing = null; Checks.Is(Checks.Until(() => !Told(), 20000), "and it goes when readings work again");
+            UpdateEnds(s, d);
         }
         static Box Bounds(Window w) { DwmGetWindowAttribute(new WindowInteropHelper(w).Handle, 9, out var b, 16); return b; }
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p);

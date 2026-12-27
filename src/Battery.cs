@@ -37,6 +37,7 @@ namespace PerfLimiter
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SystemPower s);
 
         internal static bool PluggedIn => GetSystemPowerStatus(out var s) && s.Ac == 1;
+        internal static bool Saver => GetSystemPowerStatus(out var s) && s.Saver == 1;
         /// Mains or battery. Null: Windows doesn't say.
         internal static bool? Mains => GetSystemPowerStatus(out var s) && s.Ac <= 1 ? s.Ac == 1 : null;
 
@@ -97,7 +98,8 @@ namespace PerfLimiter
                     SetupDiGetDeviceInterfaceDetail(set, ref d, IntPtr.Zero, 0, out int size, IntPtr.Zero);
                     if (size is < 8 or > 8192) continue;
                     IntPtr p = Marshal.AllocHGlobal(size);
-                    try { Marshal.WriteInt32(p, 8); if (SetupDiGetDeviceInterfaceDetail(set, ref d, p, size, out _, IntPtr.Zero)) list.Add(Marshal.PtrToStringUni(IntPtr.Add(p, 4))); }
+                    try { Marshal.WriteInt32(p, IntPtr.Size == 8 ? 8 : 6);      // the size of the fixed part, which 32-bit Windows packs without a gap
+                        if (SetupDiGetDeviceInterfaceDetail(set, ref d, p, size, out _, IntPtr.Zero)) list.Add(Marshal.PtrToStringUni(IntPtr.Add(p, 4))); }
                     finally { Marshal.FreeHGlobal(p); }
                 }
             }

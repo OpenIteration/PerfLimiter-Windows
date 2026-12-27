@@ -81,13 +81,13 @@ ok(/Id = "gaming"[^\n]*PluggedInOnly = true/.test(app) && /Id = "ai"[^\n]*Awake 
 
 // The uninstall steps against the installer and the ZIP.
 const iss = await text('installer/PerfLimiter.iss'), build = await text('check.ps1');
-ok(/\[UninstallRun\][\s\S]*--quit/.test(iss) && iss.includes('uninsdeletevalue') && /\[UninstallDelete\]\s*Type: filesandordirs; Name: "\{localappdata\}\\PerfLimiter"/.test(iss) && iss.includes('{userprograms}\\PerfLimiter'), 'the installer does what the steps say it does');
-ok(build.includes('Compress-Archive -Path $exe, LICENSE, README.md') && ['PerfLimiter.exe', 'LICENSE', 'README.md'].every((n) => removal.includes(`<code>${n}</code>`)), 'the ZIP steps name the files that are in the ZIP');
+ok(/\[UninstallRun\][\s\S]*--quit/.test(iss) && iss.includes('uninsdeletevalue') && /\[UninstallDelete\]\s*(?:Type: [^\n]*\n\s*)*?Type: filesandordirs; Name: "\{localappdata\}\\PerfLimiter"/.test(iss) && iss.includes('{userprograms}\\PerfLimiter'), 'the installer does what the steps say it does');
+ok(/Compress-Archive -Path [^\n]*, LICENSE, README\.md/.test(build) && ['PerfLimiter.exe', 'LICENSE', 'README.md'].every((n) => removal.includes(`<code>${n}</code>`)), 'the ZIP steps name the files that are in the ZIP');
 ok(app.includes('free.IsEnabled = e.Changed') && removal.includes('isn’t greyed out') && removal.includes('<strong>Everything is back to normal.</strong>'), 'the ZIP steps wait for the app’s own message, and allow for a greyed out button');
 ok(removal.includes('<code>%LOCALAPPDATA%\\PerfLimiter</code>') && (await text('src/Data.cs')).includes('SpecialFolder.LocalApplicationData), "PerfLimiter")'), 'the settings folder is the one the app uses');
 
 const copies = [...pages['index.html'].matchAll(/class="copy-hash"[^>]*>([^<]+)</g)].map((m) => m[1]);
-ok(copies.length === 2 && new Set(copies).size === 2, 'the two copy buttons have different names', copies.join(' / '));
+ok(copies.length === files.files.length && new Set(copies).size === copies.length, 'one copy button for each file, each with its own name', copies.join(' / '));
 
 console.log(`pages: ${passed} checks passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

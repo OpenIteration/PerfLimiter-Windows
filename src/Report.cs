@@ -19,7 +19,7 @@ namespace PerfLimiter
         {
             get
             {
-                using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                using var machine = Arch.LocalMachine(); using var k = machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
                 string name = k?.GetValue("ProductName") as string ?? "Windows", build = k?.GetValue("CurrentBuildNumber") as string ?? "?";
                 if (int.TryParse(build, out int b) && b >= 22000 && name.StartsWith("Windows 10", StringComparison.Ordinal)) name = "Windows 11" + name.Substring(10);      // Windows 11 still calls itself 10 here
                 return $"{name} {k?.GetValue("DisplayVersion")} (build {build}.{k?.GetValue("UBR")})";
@@ -31,7 +31,7 @@ namespace PerfLimiter
             bool virtualPc = e.Hardware?.Virtual ?? Inventory.IsVirtual(Maker, ""); string Fits(string tool) => virtualPc ? null : tool;
             Add("CPU use", double.IsNaN(r.Cpu) ? Support.Missing : Support.ReadOnly, double.IsNaN(r.Cpu) ? "Windows has given no reading of the processor use yet." : "Measured by Windows.");
             Add("CPU speed", double.IsNaN(r.Mhz) ? Support.Missing : Support.ReadOnly, double.IsNaN(r.Mhz) ? "Windows reports no processor speed here." : "Average of all cores, the same source as Task Manager.");
-            Add("CPU power", double.IsNaN(r.CpuWatts) ? Support.Missing : Support.ReadOnly, double.IsNaN(r.CpuWatts) ? "This PC has no energy meter that Windows can read. A program would need a driver of its own, and PerfLimiter installs none." : "Processor package, from the energy meter in the processor.", double.IsNaN(r.CpuWatts) ? Fits("hwinfo") : null);
+            Add("CPU power", double.IsNaN(r.CpuWatts) ? Support.Missing : Support.ReadOnly, double.IsNaN(r.CpuWatts) ? r.Meters.Count > 0 ? "Windows has energy meters on this PC, but none for the whole processor." : "This PC has no energy meter that Windows can read. A program would need a driver of its own, and PerfLimiter installs none." : "Processor package, from the energy meter in the processor.", double.IsNaN(r.CpuWatts) ? Fits("hwinfo") : null);
             Add("Firmware temperature zone", double.IsNaN(r.Zone) ? Support.Missing : Support.ReadOnly, double.IsNaN(r.Zone) ? "Windows offers no processor temperature without a special driver, and this PC reports no thermal zone either."
                 : "Not the processor core: a thermal zone the PC’s firmware reports" + (e.ZoneHigh - e.ZoneLow < 0.05 ? ". It hasn’t changed since the start; some PCs report a fixed value." : "."), double.IsNaN(r.Zone) ? Fits("hwinfo") : null);
             bool plan = false; try { plan = PowerPlan.Read(PowerPlan.Active(), PowerPlan.MaxState, true) != null; } catch (System.ComponentModel.Win32Exception) { }
@@ -72,7 +72,7 @@ namespace PerfLimiter
         }
         static string Write(Engine e)
         {
-            var r = e.Now; var s = e.Scan(r); var b = new StringBuilder(); b.AppendLine("PerfLimiter " + Program.Version + ", compatibility report").AppendLine(Windows).AppendLine($"{Engine.CpuName}, {Environment.ProcessorCount} logical processors, {r.MemoryTotal / 1073741824.0:0} GB memory");
+            var r = e.Now; var s = e.Scan(r); var b = new StringBuilder(); b.AppendLine("PerfLimiter " + Program.Version + ", compatibility report").AppendLine(Windows).AppendLine(Arch.Say(Arch.Program, Arch.Windows)).AppendLine($"{Engine.CpuName}, {Environment.ProcessorCount} logical processors, {r.MemoryTotal / 1073741824.0:0} GB memory");
             b.AppendLine("Made " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC from what Windows, the drivers and the firmware report.");
             b.AppendLine("Test method: values were read, no load was run and nothing was changed to make this report. \"control\" means the app offers a control here, not that it was tried on this PC.").AppendLine();
             foreach (var c in Checks(e, r)) b.AppendLine($"[{(c.State == Support.Works ? "control" : c.State == Support.ReadOnly ? "reading" : "not available")}] {c.Area}: {c.Text}");

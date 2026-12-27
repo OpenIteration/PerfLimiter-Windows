@@ -141,12 +141,18 @@ namespace PerfLimiter
                 Put(uuid, milliwatts); Left = 0; return null;
             }
         }
+        /// Who may talk through the pipe: this account, and an administrator, because in an ordinary account Windows starts the part as the administrator who agreed.
+        internal static PipeSecurity Who()
+        {
+            var who = new PipeSecurity();
+            using (var me = WindowsIdentity.GetCurrent()) who.AddAccessRule(new PipeAccessRule(me.User, PipeAccessRights.FullControl, AccessControlType.Allow));
+            who.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            return who;
+        }
         string Start()
         {
             string name = "PerfLimiter-" + Guid.NewGuid().ToString("N");
-            var who = new PipeSecurity();
-            using (var me = WindowsIdentity.GetCurrent()) who.AddAccessRule(new PipeAccessRule(me.User, PipeAccessRights.FullControl, AccessControlType.Allow));
-            var mine = pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, who);
+            var mine = pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, Who());
             try
             {
                 using var agent = Launch(name);

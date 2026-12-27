@@ -1,30 +1,63 @@
-# Compatibility of PerfLimiter for Windows 0.3.0-preview.1
+# Compatibility of PerfLimiter for Windows 0.4.0-preview.1
 
-**Tested** means that the feature ran in the automated tests of this version and its effect was measured or read back. **Simulated** means that only the logic was tested, without the hardware. **Untested** means that the code exists and nobody has tried it on such a PC yet. If you try one, the report on the page This PC is the best thing to [send](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new).
+Three kinds of evidence, never mixed:
+
+- **Physical PC**: a person ran it on a real computer. **There is none so far.**
+- **Virtual machine**: the automated tests ran on real Windows, on a computer that is itself simulated. The effect was measured or read back there.
+- **Simulated**: only the logic ran, with a described or made-up device.
+
+**Untested** means that the code exists and nobody has tried it in that way yet. The virtual machine results named below are from 0.3.0-preview.1. Those of 0.4.0-preview.1 stand in [one place](TESTING.md#results-for-040-preview1). If you have a PC and 10 minutes, [this test](TESTING.md#test-it-on-your-pc-in-10-minutes) helps most.
 
 ## Windows
 
-| System | State |
+| System | Program | Physical PC | Virtual machine | Simulated |
+| --- | --- | --- | --- | --- |
+| Windows 11 on Intel or AMD | x64 | **Untested** | No machine with exactly this. Windows Server 2025 (build 26100) has the same base as Windows 11 24H2: passed with 0.3.0-preview.1 | – |
+| Windows 11 on Arm, with .NET Framework 4.8.1 | Arm64, new in 0.4.0-preview.1 | **Untested** | [Results](TESTING.md#results-for-040-preview1) | – |
+| Windows 11 on Arm, without it | x64, through Windows’ emulation | **Untested** | Enterprise 25H2, build 26200: the x64 program passed with 0.3.0-preview.1. Its very first start took 9 to 31 seconds there, later ones 1 to 2: Windows translates it first | – |
+| Windows 10, version 1903 to 22H2 | x64 | **Untested** | **Untested.** Built for it; no test machine was available | – |
+| Windows Server 2025, build 26100 | x64 | **Untested** | Passed with 0.3.0-preview.1 | – |
+| Windows Server 2022, build 20348 | x64 | **Untested** | Passed with 0.3.0-preview.1 | – |
+| Windows 10 on Arm | Arm64, only with .NET Framework 4.8.1 | **Untested** | **Untested** | – |
+| 32-bit Windows, Windows before version 1903 | None | Not supported | The installer should say so and change nothing. **Untested**, because there is no such machine | – |
+
+The x86 program is built and tested on 64-bit Windows only. It is not published.
+
+## Installer and signature
+
+| Question | Answer |
 | --- | --- |
-| Windows 11 Enterprise 25H2, build 26200 | Tested on a virtual Arm machine, where Windows runs this x64 program through its emulation |
-| Windows Server 2025, build 26100 (same base as Windows 11 24H2) | Tested, virtual machine |
-| Windows Server 2022, build 20348 | Tested, virtual machine |
-| Windows 11 on a physical Intel or AMD PC | **Untested** |
-| Windows 10, version 1903 to 22H2 | **Untested.** Built for it; no test machine was available |
-| 32-bit Windows, Windows 10 before 1903 | Not supported |
+| Are the files signed? | **No.** Neither the installer nor the program has a publisher signature |
+| What does Windows say? | SmartScreen may say “Windows protected your PC” and name an unknown publisher. Smart App Control, or the rules of a company, may block the files without a choice. Which PCs show what was not recorded |
+| What should I do? | Leave your protections on. Compare the [SHA-256](../README.md#if-windows-warns-you) first. If Windows still blocks the file, this preview does not run on that PC |
+| What does a matching checksum prove? | That the file is the one published in the project’s GitHub release. Not who built it |
+| Which rights? | None beyond your own on Windows 11. Windows Server lets only administrators change power settings, so profiles do nothing there in an ordinary account; its own `powercfg` is refused too. Only the experimental NVIDIA power limit asks for an administrator, and Windows then names an unknown publisher too. That part is the same program file, started from your own folder, so allow it only on a PC you trust |
+| What has to be there? | .NET Framework 4.8, which these versions of Windows contain. [The complete list](DEPENDENCIES.md) |
+
+## Graphics of the app itself
+
+This is about how PerfLimiter draws its own window, not about your games.
+
+| Situation | What it does | Physical PC | Virtual machine | Simulated |
+| --- | --- | --- | --- | --- |
+| A usual graphics card | Shadows and transitions, as much as the PC can draw quickly | **Untested** | Not possible: these machines have none | [Results](TESTING.md#results-for-040-preview1) |
+| No graphics acceleration, remote desktop, battery saver, animations off | Draws less by itself | **Untested** | [Results](TESTING.md#results-for-040-preview1) | [Results](TESTING.md#results-for-040-preview1) |
+| The display driver makes trouble | **Draw without the graphics card**, in Settings and in the menu of the tray icon (right-click), draws without it. The menu can still be read if the window stays black | **Untested** | [Results](TESTING.md#results-for-040-preview1) | – |
 
 ## Hardware
 
+**State** is about virtual machines and simulations. On a physical PC every row is untested.
+
 | Part | What PerfLimiter does | State |
 | --- | --- | --- |
-| Intel and AMD processors | Use, speed, limit for apps | Tested on virtual Xeon and EPYC machines |
-| | Limit for the whole processor (Windows calls it maximum processor state), processor boost off, profiles | Tested that Windows takes and returns every value. **The effect on speed and heat is untested**, because virtual machines ignore these settings. “Check the effect” measures it on your PC |
+| Intel and AMD processors | Use, speed, limit for apps | Virtual machine: tested on virtual Xeon and EPYC processors |
+| | Limit for the whole processor (Windows calls it maximum processor state), processor boost off, profiles | Virtual machine: Windows takes and returns every value. **The effect on speed and heat is untested**, because virtual machines ignore these settings. “Check the effect” measures it on your PC |
 | Processor power | Read, if Windows reports the energy meter | Untested |
 | Processor temperature | Not available without a driver. A thermal zone of the firmware is shown separately, as a firmware zone, if there is one. It is never called the processor’s temperature | Untested |
-| Any graphics card | Load, video memory, temperature, power share, fan speed: whatever its Windows driver reports | Adding up of the counters tested with example values. Untested on a real card |
+| Any graphics card | Load, video memory, temperature, power share, fan speed: whatever its Windows driver reports | **Simulated**: adding up of the counters, with example values. Untested on a real card |
 | NVIDIA | Power in watts, target of each fan, and a power limit from the card’s minimum up to the limit it had before, if the driver allows it. Many laptops don’t. The control is off until you allow experimental controls | **Simulated** |
 | AMD Radeon, Intel graphics | Readings only. No power limit in this version | Untested |
-| Battery | Charge, power, health, capacity, cycles, if the battery reports them | Untested. PCs without a battery: tested |
+| Battery | Charge, power, health, capacity, cycles, if the battery reports them | Untested. Without a battery: virtual machine, tested |
 | Fans | See “Cooling & power” below | |
 | Battery charge limit | No control. The app names the maker’s own tool | Not offered |
 | Overclocking, voltage, temperature limits | Never touched | Not offered |
@@ -36,7 +69,7 @@ Five different questions, answered one by one. A “yes” in one column says no
 | Device | Found | Read | Changed | Effect measured | Put back |
 | --- | --- | --- | --- | --- | --- |
 | Mainboard and laptop fans | The maker and model from the firmware’s description, tested on virtual machines and with described PCs | No. Windows has no reader for the sensor chip, and PerfLimiter installs no driver | No | – | – |
-| 78 USB controllers and coolers (Corsair, NZXT, LIAN LI, Aqua Computer) | By their exact USB number. Simulated; no real device yet | No, except for the next row | No | – | – |
+| 78 USB controllers and coolers (Corsair, NZXT, Aqua Computer) | By their exact USB number. Simulated; no real device yet | No, except for the next row | No | – | – |
 | Corsair Commander PRO | As above | Speeds, probes and voltages when you press “Read this controller”. **Simulated** | A faster fan for up to 15 minutes is written, and **locked in this version** because no real controller was tested | Simulated | Simulated: time over, another program, lost signal, unplugged, crash |
 | Graphics card fans | From the display driver | Speed, or the driver’s target per fan (NVIDIA). Simulated | No. A manual fan setting could stay behind if the program that made it is ended | – | – |
 | NVIDIA power limit | From NVIDIA’s driver library | Simulated | Simulated. Lower only | **Not yet on a real card** | Simulated |
@@ -147,7 +180,7 @@ Every model on the list. **Simulated** is logic tested without the device; **pen
 | Aqua Computer farbwerk (lighting only) | 0c70:f00a | pending (simulated) | – | – | – | – |
 | Aqua Computer farbwerk 360 (lighting only) | 0c70:f010 | pending (simulated) | – | – | – | – |
 
-## New in 0.3.0-preview.1
+## What was new in 0.3.0-preview.1
 
 The checks for these passed on 26 December 2026 in [one run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093) on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual machines. [How it is tested](TESTING.md) has the details, also about two checks of the small panel that Windows 11 did not reach. The last column is still open.
 
@@ -168,7 +201,7 @@ The checks for these passed on 26 December 2026 in [one run](https://github.com/
 | Devices that are removed, and fan faults | Simulated lists and a simulated Commander PRO | Removing real hardware. Without the main window open, a removed graphics card stays listed until the next scan |
 | Keep awake for one or four hours, with the time left, and the performance-core values of the power plan | The times, a described plan | A real PC that would go to sleep, processors with two kinds of cores |
 | Battery totals with several packs or packs without units, and an 80% reminder that is off unless chosen | Described packs | Any real battery, the message on a real laptop |
-| Installing the new version over 0.2.0-preview.3 keeps the settings | The test machines on GitHub only | A person’s own PC |
+| Installing 0.3.0-preview.1 over 0.2.0-preview.3 keeps the settings | The test machines on GitHub only | A person’s own PC |
 | High contrast | The colors, with high contrast said to be on | A real high contrast theme, looked at by a person |
 | The last effect check on the Overview, before and after, and its times marked on the processor graph | The card with made-up results; the marks of a real check on a test machine | How the marks read on a screen |
 | Release or another choice during an effect check | Done within about a second on the test machines | – |
@@ -181,6 +214,8 @@ The checks for these passed on 26 December 2026 in [one run](https://github.com/
 
 ## Situations
 
+The states here are from the virtual machines, with 0.3.0-preview.1.
+
 | Situation | State |
 | --- | --- |
 | Quit, second start, `--quit` from the installer | Tested |
@@ -191,6 +226,7 @@ The checks for these passed on 26 December 2026 in [one run](https://github.com/
 | Sign-out, restart, shut down | Tested with the messages Windows sends to every window. No real restart |
 | Another program changes the power plan in the meantime | Tested: that choice stays |
 | Sleep and wake | **Untested** |
-| Several screens, 125% to 200% scaling | **Untested.** Built for it; the test machines have one screen at 100% |
+| 125% to 175% scaling | Not tested with 0.3.0-preview.1. From 0.4.0-preview.1 on, the installer’s check opens the window at each size that the virtual machine offers and compares its dpi: [results](TESTING.md#results-for-040-preview1). Whether all text fits there is not checked |
+| Several screens, 200% scaling and more | **Untested.** Built for it; the test machines have one screen |
 | High contrast themes | **Untested** |
 | Games with anti-cheat software | **Untested.** Don’t limit such a game: its anti-cheat may object |

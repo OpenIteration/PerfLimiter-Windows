@@ -217,6 +217,18 @@ namespace PerfLimiter.Tests
                 e.SetProfile(Profile.Find("saver")); Begin(e, Make(50, null, true)); told.Clear(); e.Guard.End(); e.Guard.Broken = true; string left = e.StopGoal(); e.Guard.Broken = false;
                 Checks.Is(left == null && All() == before && !PowerPlan.Changed && e.Running == null && e.Profile == Profile.All[0] && !Awake.On && told.Count == 1 && told[0].Contains("The profile Power saving could not be switched on again"), "a goal over a profile ends without the recovery process, too, with everything back", left + string.Join(" / ", told));
 
+                // The same with a profile under the goal, and the record held so that it can be read but not replaced: some values are back by then. No other program is blamed, and the profile comes back.
+                bad = e.SetProfile(Profile.Find("gaming")); string gaming = All(); Begin(e, Make(60, 0, null)); told.Clear(); e.Running.Ends = DateTime.UtcNow.AddSeconds(-1);
+                using (new System.IO.FileStream(Data.File("restore.txt"), System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read)) e.GoalTick(DateTime.UtcNow);
+                bool part = !PowerPlan.Holds(); for (int i = 0; i < 6; i++) e.Sample(); bool pending = e.Running?.Pending != null; e.GoalTick(DateTime.UtcNow.AddSeconds(31));
+                Checks.Is(bad == null && part && pending && e.Running == null && e.Profile.Id == "gaming" && All() == gaming && !told.Any(x => x.Contains("Another program")), "a goal that is only partly back keeps waiting through the readings, and then its profile is on again", bad + " " + string.Join(" / ", told)); e.ReleaseAll();
+
+                // Balanced is chosen and Windows refuses to take the values back: the choice counts, and the rest is tried again. First without a goal, then with one over a profile that keeps the PC awake.
+                e.SetProfile(Profile.Find("quiet")); PowerPlan.Kept = 1; string kept = e.SetProfile(Profile.All[0]); bool owes = e.RestoreOwed && e.Profile == Profile.All[0] && e.Settings["profile"] == "balanced" && e.Guard.Alive; e.GoalTick(DateTime.UtcNow.AddSeconds(31));
+                Checks.Is(kept?.Contains("tries again") == true && owes && !e.RestoreOwed && !e.Changed && !e.Guard.Alive && All() == before, "Balanced that Windows refuses is tried again without a goal, too", kept);
+                e.SetProfile(Profile.Find("ai")); Begin(e, Make(60, null, null)); bool kept2 = Awake.On; PowerPlan.Kept = 1; kept = e.SetProfile(Profile.All[0]); owes = e.Running?.Pending != null && !Awake.On && e.Settings["profile"] == "balanced"; e.GoalTick(DateTime.UtcNow.AddSeconds(31));
+                Checks.Is(kept2 && kept != null && owes && e.Running == null && e.Profile == Profile.All[0] && !Awake.On && !e.Changed && All() == before, "Balanced chosen during a goal ends keeping awake, and is remembered, also when Windows refuses at first", kept);
+
                 Begin(e, Make(60, null, null)); e.Running.Pending = "described"; Checks.Is(e.RestoreAgain() == null && e.Running == null && All() == before, "“Try again” puts it back at once");
             }
             Checks.Is(All() == before, "goals: the power plan is as it was", All()); Data.Delete("settings.txt");

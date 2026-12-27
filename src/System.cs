@@ -1,9 +1,5 @@
-// Start with Windows, and looking for a newer version. Both are off until the person switches them on.
+// Start with Windows. Off until the person switches it on.
 using System;
-using System.Collections.Generic;
-using System.Net;
-using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
 namespace PerfLimiter
@@ -19,33 +15,5 @@ namespace PerfLimiter
         }
         // Switched off in Task Manager or in the Windows settings.
         static bool Off { get { using var a = Registry.CurrentUser.OpenSubKey(Allowed); return a?.GetValue(Name) is byte[] { Length: > 0 } b && (b[0] & 1) == 1; } }
-    }
-
-    internal static class Updates
-    {
-        internal const string Repo = "OpenIteration/PerfLimiter-Windows", Page = "https://github.com/" + Repo + "/releases/tag/v";
-        // One request to GitHub without any detail about this PC. Nothing is ever downloaded or started by itself.
-        internal static string Newer(string mine, string json = null)
-        {
-            if (json == null)
-            {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                using var c = new WebClient(); c.Headers[HttpRequestHeader.UserAgent] = "PerfLimiter-Windows"; c.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                json = c.DownloadString("https://api.github.com/repos/" + Repo + "/releases?per_page=40");
-            }
-            string best = null;
-            foreach (var o in new JavaScriptSerializer { MaxJsonLength = 1 << 23 }.Deserialize<List<Dictionary<string, object>>>(json))
-                if (o.TryGetValue("tag_name", out var t) && t is string tag && Regex.Match(tag, @"^v(\d{1,4}\.\d{1,4}\.\d{1,4}(-preview\.\d{1,4})?)$") is { Success: true } m && !(o.TryGetValue("draft", out var d) && d is true)
-                    && Compare(m.Groups[1].Value, best ?? mine) > 0) best = m.Groups[1].Value;
-            return best;
-        }
-        /// Which releases this copy belongs to, and how to check a download of it.
-        internal static string Channel(string version) => version.Contains("-preview.") ? "preview" : "stable";
-        internal static string HowToCheck(string version) => "Every download on the release page has a .sha256 file next to it. In PowerShell, run Get-FileHash .\\PerfLimiter-Windows-" + version + "-x64-Setup.exe (or the .zip) and compare the result with that file. A matching checksum shows that the file is unchanged, not who made it.";
-        internal static int Compare(string a, string b)
-        {
-            (Version V, int P) Parse(string s) { var m = Regex.Match(s, @"^(\d+\.\d+\.\d+)(?:-preview\.(\d+))?"); return m.Success ? (new Version(m.Groups[1].Value), m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : int.MaxValue) : (new Version(0, 0, 0), 0); }
-            var x = Parse(a); var y = Parse(b); int c = x.V.CompareTo(y.V); return c != 0 ? c : x.P.CompareTo(y.P);
-        }
     }
 }
