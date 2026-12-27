@@ -149,7 +149,7 @@ Every model on the list. **Simulated** is logic tested without the device; **pen
 
 ## New in 0.3.0-preview.1
 
-The checks for these passed on 26 December 2026 in [one run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52030543334) on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual machines. In the run after it one other check failed, about [memory left behind by page changes](TESTING.md#the-open-leak-check). [How it is tested](TESTING.md) has the details. The last column is still open.
+The checks for these passed on 26 December 2026 in [one run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093) on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual machines. [How it is tested](TESTING.md) has the details, also about two checks of the small panel that Windows 11 did not reach. The last column is still open.
 
 | Feature | What the checks covered | What stays untested |
 | --- | --- | --- |
@@ -170,7 +170,12 @@ The checks for these passed on 26 December 2026 in [one run](https://github.com/
 | Battery totals with several packs or packs without units, and an 80% reminder that is off unless chosen | Described packs | Any real battery, the message on a real laptop |
 | Installing the new version over 0.2.0-preview.3 keeps the settings | The test machines on GitHub only | A person’s own PC |
 | High contrast | The colors, with high contrast said to be on | A real high contrast theme, looked at by a person |
-| The last effect check on the Overview, before and after, and its times marked on the processor graph | Made-up results; the marks of a real check on a test machine | How the marks read on a screen |
+| The last effect check on the Overview, before and after, and its times marked on the processor graph | The card with made-up results; the marks of a real check on a test machine | How the marks read on a screen |
+| Release or another choice during an effect check | Done within about a second on the test machines | – |
+| The small panel: what is changed first, each with its own Release, then the profiles with their names | The real panel on the test machines, with a profile released from it | The Release button of an app limit there, touch |
+| Undo for a deleted goal that stays, and Ctrl+Z | The window | A screen reader used by a person |
+| A restore of power settings that is tried again every half minute | The record was blocked on purpose | What blocks it on a person’s PC |
+| Several NVIDIA cards, each with its own limit | Two simulated cards | Any real card |
 | Finding and pinning devices, and a box to type a number beside each slider | Described PCs and the window | A screen reader used by a person, touch |
 | Who runs each device, what kind each value is, locked controls, “Restore pending”, the GPU power and compatibility sections, the cooling line of the small panel | Described PCs and a simulated Commander PRO | A real controller, a real graphics card |
 

@@ -7,28 +7,28 @@ export const SAMPLE = { name: 'Example export', processors: 16, needs: 88, minut
 export const LONGEST = 60, SPAN = 30, WAIT = 5;      // simulated minutes: where the sample ends, what the graph shows, one press of the button
 
 /* ---- the sample. A state is never changed, so every step can be taken back. ---- */
-export const fresh = () => ({ at: 5, open: true, percent: 0, until: null, keep: false, paused: false, done: 5 * SAMPLE.needs, said: '', line: [{ from: 0, to: 5, use: SAMPLE.needs, limit: 0 }] });
+export const fresh = () => ({ at: 5, open: true, percent: 0, stored: null, until: null, keep: false, paused: false, done: 5 * SAMPLE.needs, said: '', line: [{ from: 0, to: 5, use: SAMPLE.needs, limit: 0 }] });
 export const isOn = (s) => s.open && s.percent > 0 && !s.paused;
 export const use = (s) => (!s.open ? 0 : isOn(s) ? Math.min(SAMPLE.needs, s.percent) : SAMPLE.needs);
+/* What would be in force after the app is closed and opened once more: the saved percent, or 0. A limit for some minutes never takes its place, so `stored` holds the saved one meanwhile. */
+export const next = (s) => (s.keep ? s.stored ?? s.percent : 0);
 /* A rule that is not saved ends with its limit. A saved one waits, and has no minutes: those are never saved. */
-const end = (s) => (s.keep && s.percent ? { ...s, paused: true, until: null } : { ...s, percent: 0, paused: false, until: null });
+const end = (s) => ({ ...s, percent: next(s), stored: null, paused: next(s) > 0, until: null });
 const run = (s, to) => ({ ...s, at: to, done: s.done + use(s) * (to - s.at), line: [...s.line, { from: s.at, to, use: s.open ? use(s) : null, limit: isOn(s) ? s.percent : 0 }] });
 export const acts = {
-  limit: (s, percent, minutes) => (s.open ? { ...s, percent, paused: false, until: minutes ? s.at + minutes : null, said: '' } : s),
+  limit: (s, percent, minutes) => (s.open ? { ...s, percent, stored: minutes && s.keep ? next(s) : null, paused: false, until: minutes ? s.at + minutes : null, said: '' } : s),
   release: (s) => (isOn(s) ? { ...end(s), said: '' } : s),
-  keep: (s, on) => (!s.open || on === s.keep ? s : !on && s.paused ? { ...s, keep: false, percent: 0, paused: false, said: '' } : { ...s, keep: on, said: '' }),
-  forget: (s) => (s.keep && s.percent ? { ...s, percent: 0, paused: false, until: null, keep: false, said: 'The rule is deleted.' } : s),
+  keep: (s, on) => (!s.open || on === s.keep ? s : !on && s.paused ? { ...s, keep: false, percent: 0, paused: false, said: '' } : { ...s, keep: on, stored: null, said: '' }),
+  forget: (s) => (next(s) ? { ...s, percent: 0, stored: null, paused: false, until: null, keep: false, said: 'The rule is deleted.' } : s),
   wait(s, minutes = WAIT) {
     const to = Math.min(LONGEST, s.at + minutes); if (to <= s.at) return s;
     if (!isOn(s) || s.until == null || s.until > to) return { ...run(s, to), said: '' };
     const over = end(run(s, s.until)), said = `The time is over: the ${s.percent}% CPU limit is off.${over.paused ? ' The saved rule stays and applies when the app is opened again.' : ''}`;
     return { ...(s.until < to ? run(over, to) : over), said };
   },
-  close: (s) => (!s.open ? s : { ...s, open: false, paused: false, until: null, percent: s.keep ? s.percent : 0, keep: s.keep && s.percent > 0, said: s.percent && !s.keep ? 'The app was closed, so its limit ended.' : '' }),
+  close: (s) => (!s.open ? s : { ...s, open: false, paused: false, until: null, percent: next(s), stored: null, keep: next(s) > 0, said: s.percent && !next(s) ? 'The app was closed, so its limit ended.' : '' }),
   open: (s) => (s.open ? s : { ...s, open: true, done: 0, said: '' }),
 };
-/* What would be in force after the app is closed and opened once more. */
-export const next = (s) => (s.keep && s.percent ? s.percent : 0);
 /* Minutes until the sample's work is done, if nothing else is changed. */
 export function left(s) {
   const rest = SAMPLE.minutes * SAMPLE.needs - s.done; if (!s.open) return NaN;
@@ -40,15 +40,17 @@ export function left(s) {
 export const time = (m) => { const all = Math.round(m), h = Math.floor(all / 60); return h ? `${h} h ${String(all % 60).padStart(2, '0')} min` : `${all} min`; };
 export const card = (s) => (s.paused ? `Released. Your saved ${s.percent}% limit applies again when the app is closed and opened, or when you choose Limit CPU.`
   : isOn(s) ? `${s.until != null ? `${Math.ceil(s.until - s.at)} min left. ` : ''}On. At most ${s.percent}%.` : `A share of all ${SAMPLE.processors} logical processors together. The app gets slower while it needs more.`);
-export const kept = (s) => (!s.keep ? 'Off: the limit ends with the app.' : s.percent ? 'Saved: the limit applies whenever this app runs.' : 'Not saved yet. Press Limit CPU to save this rule.');
+export const kept = (s) => (!s.keep ? 'Off: the limit ends with the app.' : next(s) ? (s.stored && s.stored !== s.percent ? `Saved: at most ${s.stored}% whenever this app runs. The ${s.percent}% now is only for some minutes.` : 'Saved: the limit applies whenever this app runs.')
+  : s.percent ? 'Not saved yet: a limit for some minutes is not kept. Choose “While it runs” and press Limit CPU to save this rule.' : 'Not saved yet. Press Limit CPU to save this rule.');
 export const now = (s) => (!s.open ? ['Not running', 'Nothing to limit.'] : isOn(s) ? [`At most ${s.percent}%`, s.until != null ? `for ${Math.ceil(s.until - s.at)} more min` : 'until it closes'] : ['No limit', s.paused ? 'released, and running on' : 'running freely']);
-export const later = (s) => (next(s) ? [`At most ${s.percent}%`, 'a saved rule, with no end time'] : ['No limit', 'nothing is saved']);
+export const later = (s) => (next(s) ? [`At most ${next(s)}%`, 'a saved rule, with no end time'] : ['No limit', 'nothing is saved']);
 /* What to do next. `percent` and `minutes` are what is chosen on the card, which need not be in force yet. */
 export function hint(s, percent, minutes) {
   if (s.at >= LONGEST) return 'The sample hour is over. Step back, or start over.';
   if (!s.open) return s.percent ? 'Its rule is saved. Open the app again.' : 'Open the app again: no limit comes back.';
   if (s.paused) return 'Released, but the rule is saved. Close the app and open it again.';
   if (isOn(s) && s.percent !== percent) return `Now ${percent}% is chosen. Press Change to use it.`;
+  if (isOn(s) && s.keep && !next(s)) return 'Minutes are never saved. Choose “While it runs” and press Change to save it.';
   if (isOn(s) && s.keep) return s.until == null ? 'The saved limit has no end time. Press Release, or Forget the saved rule.' : 'Saved now. Press Release, step back, then press Forget the saved rule.';
   if (isOn(s)) return s.until == null ? 'This limit ends when the app closes. Release ends it now.' : `Let ${s.until - s.at < 15 ? 'the last ' : ''}${Math.ceil(s.until - s.at)} minutes pass, or switch on “Every time this app runs”.`;
   if (s.said.startsWith('The time is over')) return 'The 15 minutes are over, and nothing is saved.';
@@ -90,7 +92,7 @@ export function initBudget() {
     for (const b of $$('[data-minutes]', bench)) b.setAttribute('aria-pressed', String(+b.dataset.minutes === minutes));
     put(at.limit, on ? 'Change' : 'Limit CPU'); can(at.limit, s.open && (!on || s.percent !== percent || (s.until != null) !== minutes > 0)); can(at.release, on);
     put(at.card, s.open ? card(s) : ''); at.keep.checked = s.keep; can(at.keep, s.open); put(at.kept, kept(s));
-    const gone = !(s.keep && s.percent); if (gone && document.activeElement === at.forget) at.limit.focus({ preventScroll: true }); at.forget.classList.toggle('gone', gone);
+    const gone = !next(s); if (gone && document.activeElement === at.forget) at.limit.focus({ preventScroll: true }); at.forget.classList.toggle('gone', gone);
     put(at.now, n1); put(at.now2, n2); put(at.later, l1); put(at.later2, l2); at.nowbox.dataset.on = on; at.laterbox.dataset.on = next(s) > 0;
     put(at.uses, `${u}%`); put(at.free, `${100 - u}%`); put(at.left, s.open ? time(left(s)) : '–');
     at.line.setAttribute('d', t.line || 'M0 0'); at.area.setAttribute('d', t.area || 'M0 0'); at.cap.setAttribute('d', t.limit || 'M0 0'); at.dot.style.left = `${t.x}%`; at.dot.style.top = `${t.y}%`; at.dot.hidden = !s.open; at.plot.dataset.on = on;

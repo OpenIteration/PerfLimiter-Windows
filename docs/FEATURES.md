@@ -4,14 +4,13 @@ One row for each thing a person can do or see. It is here so that no change drop
 
 **Evidence**
 
-- **VM**: its check passed on 26 December 2026 in [the last run that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52030543334), on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual.
+- **VM**: its check passed on 26 December 2026 in [the last run that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093), on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual.
 - **Simulated**: only the logic ran, with described or made-up devices.
 - **Untested**: nobody has seen it work.
 
 No row has evidence from a physical PC. [How it is tested](TESTING.md) and the [compatibility list](COMPATIBILITY.md) have the details.
 
-**State** is about that run. In [the run after it](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52031521614) the same checks passed, except one that belongs to no single row: on two of the three machines, changing pages many times left a little more memory behind than allowed. [That is open](TESTING.md#the-open-leak-check).
-
+**State** is about that run. Two checks of the small panel were not reached there on Windows 11; its row says so.
 
 - *Works*: every check named in the row passed there. A part that no check covers is named under Evidence.
 - *Simulation only*: every check named in the row passed there, but with described or made-up devices. Nobody has seen it with a real one.
@@ -26,7 +25,7 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | Feature | Where | Code | Stored in | Devices | Test | Evidence | State |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | CPU limit for an app, all its processes, several apps at once | Apps, choose an app, **Limit CPU** | `Engine.cs`, `RateJob.cs`, `Ui/MainWindow.cs` | Until the app ends; `limited.txt` for recovery | Any PC. Not for apps that run as administrator | `limits`, `nested`, `ui` | VM | Works |
-| Limit that ends after 15 minutes | Apps, **How long** | `Engine.cs` | Not kept | Any PC | `limits` | VM; the choice in the window has no check | Works |
+| Limit that ends after 15 minutes; a saved percentage stays as it was | Apps, **How long** | `Engine.cs` | Not kept | Any PC | `limits`, `together` | VM; the choice in the window has no check | Works |
 | Saved rule | Apps, **Every time this app runs** | `Engine.cs` | `settings.txt`, `app=` | Any PC | `limits`, `again`, `ui` | VM | Works |
 | Release one app, the saved rule stays | Apps, **Release** | `Engine.cs` | `released.txt` | Any PC | `limits`, `again` | VM; the button has no check | Works |
 | Release everything | Overview, small panel, menu of the tray icon | `Engine.cs`, `Ui/Shell.cs` | `released.txt`: rules released by hand | Any PC | `limits`, `power`, `restart`, `again` | VM; **Release everything** in the small panel and in the menu of the tray icon has no check | Works |
@@ -35,14 +34,14 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | Snooze a memory alert for 1 hour | Apps, **Snooze for 1 hour** | `Engine.cs` | Not kept | Any PC | `limits` | VM; the button has no check | Works |
 | Profiles: Balanced, Gaming, Local AI, Quiet, Power saving | Performance | `Engine.cs`, `PowerPlan.cs` | `restore.txt`: the values before | Any PC whose power plan has these settings | `power`, `ui` | VM; in the window the check chooses only Quiet. Effect on speed and heat untested | Works |
 | Maximum processor state and boost of your own | Performance, **Apply** | `PowerPlan.cs` | `restore.txt` | As above | `power` | VM; the page's **Apply** has no check | Works |
-| Check the effect: about seven seconds of load, with and without the setting | Performance, **Check the effect** | `Engine.cs` | Not kept | As above | `power`, `logic` | VM; virtual machines hide most of the effect | Works |
+| Check the effect: about seven seconds of load, with and without the setting. A release or another choice ends it | Performance, **Check the effect** | `Engine.cs` | Not kept | As above | `power`, `logic`, `together` | VM; virtual machines hide most of the effect | Works |
 | Keep the PC awake: until released, 1 or 4 hours | Performance, with Local AI | `Engine.cs`, `PowerPlan.cs` | `settings.txt`, `awake.minutes` | Any PC | `power`, `logic` | VM: Windows lists the request. The times are simulated | Works |
 | Goals for some time: Local AI, Build, Gaming, Quiet, Video export, Battery deadline, with every change shown before it is made | Goals, **Start this goal**; ended with **Stop this goal** on the Overview | `Goals.cs`, `GoalRun.cs`, `Ui/GoalsPage.cs` | `restore.txt`: the values before | As the profiles | `goals`, `goalruns`, `ui` | VM. The effect on speed, heat and battery time untested | Works |
 | Edit, save, duplicate and delete a goal, with Undo | Goals | `Goals.cs`, `Ui/GoalsPage.cs` | `settings.txt`, `goals` | Any PC | `goals`, `goalruns`, `ui` | VM | Works |
 | Battery deadline: what the battery allows until a time, beside the recent use | Goals, Overview | `Goals.cs`, `GoalRun.cs` | Not kept | Laptops whose battery reports Wh | `goals` | Simulated | Simulation only |
-| What goes back and what stays, shown before stopping a goal or releasing; a restore that failed stands first, with **Try again** | Overview, Apps | `Goals.cs`, `GoalRun.cs`, `Ui/GoalsPage.cs` | – | Any PC | `goals`, `goalruns`, `ui` | VM; the line on Apps has no check | Works |
+| What goes back and what stays, shown before stopping a goal or releasing; a restore that failed stands first, with **Try again**, and is tried again by itself every half minute | Overview, Apps | `Goals.cs`, `GoalRun.cs`, `Engine.cs`, `Ui/GoalsPage.cs` | – | Any PC | `goals`, `goalruns`, `together`, `ui` | VM; the line on Apps has no check | Works |
 | Typed number beside each slider | Apps, Performance | `Ui/Theme.cs` | – | Any PC | `hardware`, `ui` | VM; in the window the check uses only the box on Apps | Works |
-| NVIDIA power limit, only lower than before | Performance, **Allow this experimental control** | `GpuAgent.cs`, `Gpus.cs` | `settings.txt`, `gpu.experimental` | NVIDIA cards whose driver allows it; asks for administrator rights | `logic`, `wake`, `again` | Simulated | Simulation only |
+| NVIDIA power limit, only lower than before | Performance, **Allow this experimental control** | `GpuAgent.cs`, `Gpus.cs` | `settings.txt`, `gpu.experimental` | NVIDIA cards whose driver allows it; asks for administrator rights | `logic`, `wake`, `again`, `together` | Simulated, also with two cards and two accounts | Simulation only |
 | Faster fan for up to 15 minutes | Cooling & power | `Commander.cs` | `cooling.txt`: the setting before | Corsair Commander PRO | `hardware` | Simulated | Locked |
 | Restore automatic cooling | Cooling & power, menu of the tray icon | `Commander.cs`, `Engine.cs` | `cooling.txt` | As above | `hardware` | Simulated | Simulation only |
 
@@ -53,12 +52,12 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | Processor use, speed and power | Overview | `Engine.cs`, `Counters.cs` | Not kept | Any PC; power only where Windows reports a meter | `logic`, `leaks`, `again` | VM for use; power untested | Works |
 | Memory in use | Overview, Apps | `Engine.cs`, `Processes.cs` | Not kept | Any PC | `limits`, `leaks` | VM | Works |
 | Graphics load, video memory, temperature | Overview | `Gpus.cs`, `Counters.cs` | Not kept | What the display driver reports | `logic`, `hardware` | Simulated | Simulation only |
-| Two temperatures, each naming its sensor; a firmware zone is never called the processor. What this PC doesn’t report stands in one line | Overview | `Hardware.cs`, `Engine.cs` | Not kept | Where a sensor exists | `hardware`, `leaks`, `ui` | Simulated; on the page untested | Check waits |
+| Two temperatures, each naming its sensor; a firmware zone is never called the processor. What this PC doesn’t report stands in one line | Overview | `Hardware.cs`, `Engine.cs` | Not kept | Where a sensor exists | `hardware`, `leaks`, `ui` | Simulated; on the page VM, where no sensor reports a temperature | Simulation only |
 | Graphs of two minutes and one hour, with gaps and marks | Overview | `Ui/Graph.cs`, `Engine.cs` | Not kept | Any PC | `logic` | VM | Works |
 | Replay the past hour: time cursor, events, two pinned moments, table | Replay | `Replay.cs`, `Ui/ReplayPage.cs` | Not kept | Any PC | `replay`, `ui` | VM; graphics, temperature and sleep with made-up readings | Works |
 | What changed? A span compared with the same time just before it | Replay | `Replay.cs`, `Ui/ReplayPage.cs` | Not kept | Any PC | `replay` | Made-up readings | Simulation only |
-| Last effect check, before and after | Overview | `Engine.cs`, `Ui/OverviewPage.cs` | Not kept | Any PC | `power`, `logic`, `ui` | VM; the card untested | Check waits |
-| Find an app, and sort by CPU, memory or name | Apps, **Find an app**, **Sort by** | `Ui/MainWindow.cs` | Until PerfLimiter quits | Any PC | No check | Untested | Check waits |
+| Last effect check, before and after | Overview | `Engine.cs`, `Ui/OverviewPage.cs` | Not kept | Any PC | `power`, `logic`, `ui` | VM; the card is shown with made-up results | Works |
+| Find an app, and sort by CPU, memory or name | Apps, **Find an app**, **Sort by** | `Ui/MainWindow.cs` | Until PerfLimiter quits | Any PC | No check | VM only for the words in the field; the list it gives is untested | No check |
 | Apps with their processes, use and memory | Apps | `Processes.cs` | Not kept | Any PC | `limits`, `ui` | VM | Works |
 | What Windows has now, and what was asked for but is not in force | Performance | `PowerPlan.cs`, `Engine.cs` | – | Any PC | `logic`, `ui` | VM; what is asked for but not in force: simulated | Works |
 | Will a local AI model fit in video memory | Local AI, **Estimate**; a button on Performance leads there | `Gpus.cs` | Nothing is kept | Cards with memory of their own | `hardware` | Simulated: arithmetic only | Simulation only |
@@ -71,7 +70,7 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | Battery: charge, power, health, cycles, several packs | Battery | `Battery.cs` | Not kept | Laptops | `logic` | Simulated | Simulation only |
 | Reminder at 80% | Battery, **Remind me at 80%** | `Battery.cs` | `settings.txt`, `charge.remind` | Laptops | `logic` | Simulated | Simulation only |
 | What works on this PC, and why something doesn't | This PC | `Report.cs` | – | Any PC | `leaks`, `ui` | VM | Works |
-| Compatibility report without names, serial numbers or paths: show, copy, save | This PC, or `PerfLimiter.exe --report FILE` | `Report.cs`, `Program.cs` | A file you choose | Any PC | `leaks`, `ui`, `check.ps1` | VM for the report and the saved file; pressing **Copy report** and **Save report** has no check | Works |
+| Compatibility report without names, serial numbers or paths: show, copy, save | This PC, or `PerfLimiter.exe --report FILE` | `Report.cs`, `Program.cs` | A file you choose | Any PC | `leaks`, `ui`, `together`, `check.ps1` | VM for the report and the saved file; pressing **Copy report** and **Save report** has no check | Works |
 
 ## Running, recovery and installation
 
@@ -79,8 +78,9 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A device that is plugged in or removed is noticed: the open page looks again | By itself | `Ui/Shell.cs`, `Ui/MainWindow.cs`, `Engine.cs` | – | Any PC | `ui` | VM: Windows’ message is sent with only the tray open, no device is moved. With the window open: no check | Works |
 | Main window with ten pages | Tray icon, double-click | `Ui/MainWindow.cs` | – | Any PC | `ui` | VM, in its usual and its smallest size | Works |
-| Small panel by the clock | Tray icon, click; **Quick panel** in its menu for the keyboard | `Ui/Panel.cs`, `Ui/Shell.cs` | – | Any PC | `logic`, `ui` | VM for its place; the panel VM, preview.3 | Check waits |
-| What is changed now, one line for each limit or goal with its time left and a button that gives back this one | Small panel, **Changed now** | `Ui/OverviewPage.cs`, `Ui/Panel.cs` | – | Any PC | `ui` | Untested: written after the last run | Check waits |
+| Small panel by the clock | Tray icon, click; **Quick panel** in its menu for the keyboard | `Ui/Panel.cs`, `Ui/Shell.cs` | – | Any PC | `logic`, `ui` | VM; that a refusal stays until the next choice was seen on the two servers, and on Windows 11 only in the run before | Works |
+| What is changed now, one line for each limit or goal with its time left and a button that gives back this one | Small panel, **Changed now** | `Ui/OverviewPage.cs`, `Ui/Panel.cs` | – | Any PC | `ui` | VM; pressed for a profile, the button of an app limit has no check | Works |
+| Messages: one with **Undo** stays until it is closed or another message takes its place, and Ctrl+Z does the same; a fault stays in view while it lasts | At the foot of the window | `Ui/MessageBar.cs`, `Engine.cs` | – | Any PC | `again`, `ui` | VM | Works |
 | Tray icon with a dot while something is changed | Beside the clock | `Ui/Shell.cs` | `settings.txt`, `told.tray` | Any PC | `check.ps1` | VM for the running icon; the dot has no check | Works |
 | CPU and memory in the icon’s tooltip, and whether settings are changed | Mouse over the tray icon | `Ui/Shell.cs` | – | Any PC | No check | Untested | No check |
 | Start in the tray, without a window | `PerfLimiter.exe --tray`; Start with Windows uses it | `Program.cs`, `System.cs` | – | Any PC | `check.ps1` | VM | Works |

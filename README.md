@@ -1,12 +1,12 @@
 # PerfLimiter for Windows
 
-See what your PC is doing, limit one app or the whole processor, and put everything back with one click. Free, open source, one small file. It lives next to the clock.
+See what your PC is doing, limit one app or the whole processor, and put everything back with one click. Free, open source, one small file. It lives next to the clock, where a small panel shows what is changed and lets you end each thing by itself.
 
 **Version 0.3.0-preview.1 is an unsigned preview.** It passed its automated tests on virtual machines with Windows 11, Windows Server 2025 and Windows Server 2022. It has not been tried on Windows 10 or on any physical PC yet, so no real NVIDIA card, battery, sleep or fan controller was tested. [What is tested and what isn’t](docs/COMPATIBILITY.md) · [What is new](CHANGELOG.md)
 
 [Download](https://github.com/OpenIteration/PerfLimiter-Windows/releases/tag/v0.3.0-preview.1) · [Website](https://openiteration.github.io/PerfLimiter-Windows/) · [Report a problem](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new)
 
-![The overview on Windows 11, with a profile and an app limit on](docs/images/overview.png)
+![The Overview on a virtual Windows 11 PC. The profile Quiet and a 10% limit for an example task are on. Below stands what goes back if the app is released, and what stays.](docs/images/overview.png)
 
 This is the Windows app. The [Mac app](https://github.com/OpenIteration/PerfLimiter) is a separate program in its own repository, with its own code, builds and releases.
 

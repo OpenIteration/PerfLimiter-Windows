@@ -60,6 +60,7 @@ namespace PerfLimiter.Tests
             Checks.Is(d.Invoke(() => bar.Undo()) && Checks.Until(() => s.Engine.MyGoals.Count == goals + 1), "messages: Ctrl+Z does the same as the button"); s.Engine.DropGoal(mine.Id);
             bool here = d.Invoke(() => { w.Go("settings"); w.UpdateLayout(); w.Activate(); var from = Find<CheckBox>(w).First(); w.Note("An example.", false); w.UpdateLayout(); if (!from.Focus() || !Shut().Focus()) return false; bar.Over(); bool stays = bar.IsVisible; ((IInvokeProvider)new ButtonAutomationPeer(Shut()).GetPattern(PatternInterface.Invoke)).Invoke(); w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Input); return stays && !bar.IsVisible && ReferenceEquals(Keyboard.FocusedElement, from); });
             Checks.Is(here, "messages: one that has the keyboard stays, and gives it back where it came from"); Checks.Is(d.Invoke(() => { w.Note("An example.", false); w.UpdateLayout(); bar.Over(); return !bar.IsVisible; }), "messages: a plain one goes when its time is over");
+            Checks.Is(d.Invoke(() => { w.Note("An example.", false); w.Go("apps"); bool plain = !bar.IsVisible; w.Note("An example.", true); w.Go("settings"); w.UpdateLayout(); bool problem = bar.IsVisible; bar.End(); return plain && problem; }), "messages: a plain one stays on its page, a problem goes along");
         }
 
         static void OtherPages(Shell s, System.Windows.Threading.Dispatcher d, MainWindow w)

@@ -9,12 +9,14 @@ Notes of earlier versions are on the [releases page](https://github.com/OpenIter
 ### What you can do now
 
 - **Goals.** Set the PC up for local AI, a build, gaming, quiet, a video export or a battery deadline, for as long as you need it. Before anything changes, the page shows every value from and to, what speaks against it, what it costs and when it ends. When the goal ends, only what it changed goes back, and a profile or limit from before is on again.
-- **Your own goals.** Edit, save, duplicate and delete them, with Undo. Each setting can be left unchanged.
+- **Your own goals.** Edit, save, duplicate and delete them. Undo stays until you close the message, and Ctrl+Z does the same. Each setting can be left unchanged.
 - **Battery deadline.** See whether the battery lasts until the time you choose, going by the recent use. That figure is a comparison and is never set as a limit. The goal itself saves power with a lower processor state and boost off.
 - **Replay.** Look back through the past hour on one time axis: move the time cursor, step between events, pin two moments, or read the same as a table. Replay never changes a setting.
 - **What changed?** Compare a span of time with the same length just before it. Events are listed as coincidence, never as a cause.
-- **Compare runs**, on the new page Local AI. Open your own measurements of a local model and see which GPU target kept the speed you need with the least chip power. It says when a difference is too small to be certain. It starts no model, changes no setting, stores nothing and sends nothing. One published example from an M4 Max Mac is included, as history: nothing in it can be applied to a PC. [Guide](docs/compare-runs.md).
+- **Compare runs**, on the new page Local AI. Open your own measurements of a local model and see which GPU target kept the speed you need with the least chip power. The answer comes first, the details below it. It says when a difference is too small to be certain. It starts no model, changes no setting, stores nothing and sends nothing. One published example from an M4 Max Mac is included, as history: nothing in it can be applied to a PC. [Guide](docs/compare-runs.md).
 - **Search with Ctrl+K.** Type a word and go to the page, the control or the running app. If something can’t be used right now, it says why.
+- **A small panel that starts with what is changed.** Each limit, profile or goal stands there with its time left and its own button to end it. Below are “Release everything” and the profiles with their names. CPU and memory lead to their page. If something is refused, the reason stays until your next choice.
+- **A clearer Overview.** What is changed comes first. Graphs appear only for what your PC reports; the rest is named in one line.
 - **What goes back, and what stays.** The Overview shows it before you stop a goal, release an app or release everything. A restore that failed stands first, with “Try again”.
 - **What Windows has now.** Performance shows the power settings that are really in force, and what was asked for but is not.
 - **Check the effect** keeps its last result on the Overview, before and after.
@@ -27,6 +29,14 @@ Notes of earlier versions are on the [releases page](https://github.com/OpenIter
 
 ### Fixed
 
+- Release takes about a second during “Check the effect”. Before, it had to wait up to about seven seconds. Another choice ends the check too.
+- If power settings can’t be put back, PerfLimiter tries again every half minute. Before, it waited for its next start.
+- A limit for 15 minutes no longer replaces the percentage you saved for that app.
+- A compatibility report made with `--report` only reads. Before, it could take back the settings of a PerfLimiter that was running.
+- A reading that keeps failing brings one message instead of a new one each time, and the fault stays in view until it is over.
+- A Windows counter that is missing when PerfLimiter starts is found later.
+- Changing pages many times no longer leaves a little memory behind each time.
+- With several NVIDIA cards, each one has its own limit. A card that another Windows account has lowered is left alone. Tested with simulated cards only.
 - A saved limit now applies when its app is closed and opened again right after “Release everything”. An app you released stays free when PerfLimiter starts again.
 - If Windows refuses to take one limit off, the power plan, the graphics card and the fan go back all the same. The recovery process tries again after PerfLimiter quits.
 - A saved rule is no longer lost when the recovery process ends and can’t be started again at once. PerfLimiter says so and tries again.

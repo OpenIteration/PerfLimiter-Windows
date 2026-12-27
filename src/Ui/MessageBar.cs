@@ -29,6 +29,8 @@ namespace PerfLimiter.Ui
         }
         /// The time of a plain message is over. While the pointer or the keyboard is on it, it stays for another turn.
         internal void Over() { if (Visibility == Visibility.Visible && (IsMouseOver || IsKeyboardFocusWithin)) return; End(); }
+        /// Another page is opened: a plain message was about the page before. A problem and an answer such as Undo stay.
+        internal void Left() { if (end.IsEnabled) End(); }
         internal void End() { end.Stop(); does = null; from = null; Visibility = Visibility.Collapsed; }
         // The keyboard goes back to where it was before it came here, not to the start of the window.
         void Leave() { bool here = IsKeyboardFocusWithin; var back = from; End(); if (here && !(back is UIElement { IsVisible: true, IsEnabled: true } b && b.Focus())) First(); }

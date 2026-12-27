@@ -78,7 +78,7 @@ namespace PerfLimiter.Ui
         internal object Body => page.Content;
         internal void Go(string id)
         {
-            Current = id; if (nav[id].IsChecked != true) { nav[id].IsChecked = true; return; }
+            if (id != Current) note.Left(); Current = id; if (nav[id].IsChecked != true) { nav[id].IsChecked = true; return; }
             refresh = devices = null; UIElement body = id switch { "replay" => Past(), "apps" => Apps(), "goals" => GoalsPage(), "performance" => Performance(), "ai" => Scroll("Local AI", null, new CompareRuns(runs, (text, bad) => Note(text, bad), () => Process.Start(new ProcessStartInfo("https://github.com/" + Updates.Repo + "/blob/main/docs/compare-runs.md") { UseShellExecute = true })), ModelCard()), "cooling" => Cooling(), "battery" => BatteryPage(), "pc" => ThisPc(), "settings" => SettingsPage(), _ => Overview() };
             page.Content = body; refresh?.Invoke(); if (!Theme.Moves) return;
             var move = new TranslateTransform(0, 14); body.RenderTransform = move; var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var d = TimeSpan.FromMilliseconds(160);
@@ -170,7 +170,7 @@ namespace PerfLimiter.Ui
                 quietFor.Text = quiet > 0 ? $"The memory warning is quiet for {Math.Ceiling(quiet):0} more min, or until PerfLimiter quits." : ""; quietFor.Visibility = quiet > 0 ? Visibility.Visible : Visibility.Collapsed;
                 state.Text = r is { Paused: true } ? $"Released. Your saved {r.Percent}% limit applies again when the app is closed and opened, or when you choose Limit CPU." : (left > 0 ? $"{Math.Ceiling(left):0} min left. " : "") + (!on ? (r?.Problem is { } why ? (why + " " + Processes.WayOut(why)).Trim() : $"A share of all {cores} logical processors together. The app gets slower while it needs more.") : r.Covered == r.Total ? $"On. At most {r.Percent}%" + (r.Total == 1 ? "." : $" for all {r.Total} processes.") : $"On for {r.Covered} of {r.Total} processes. {r.Problem} Close and reopen the app with “Every time this app runs” on, and new processes join from the start.");
             }
-            return (U.V(12, U.Card(U.V(10, U.T(a.Name, 16, "Text", true), use, U.Cols("*,Auto", 8, U.T("CPU limit", 14, "Text", true), share), U.WithBox(slide, "CPU limit in percent, typed"), time, U.H(8, apply, free), back, state, keep, forget)), U.Card(U.V(8, alert, U.H(8, gb, U.T("GB, all processes together", 13, "Text2")), lasts, snooze, quietFor))), Live);
+            return (U.V(12, U.Card(U.V(10, U.T(a.Name, 16, "Text", true), use, U.Cols("*,Auto", 8, U.T("CPU limit", 14, "Text", true), share), U.WithBox(slide, "CPU limit in percent, typed"), time, U.H(8, apply, free), back, state, keep, forget)), U.Card(U.V(8, alert, U.Cols("Auto,*", 8, gb, U.T("GB, all processes together", 13, "Text2")), lasts, snooze, quietFor))), Live);
         }
 
         // ---- performance
@@ -183,7 +183,7 @@ namespace PerfLimiter.Ui
                 var pick = p; b.Checked += (_, _) => { if (!quiet) Do(() => e.SetProfile(pick), null); }; radios[p.Id] = b;
             }
             var cards = U.Cols("*,*,*,*,*", 0, radios.Values.ToArray<UIElement>());
-            double max = e.Custom ? e.Profile.CpuMax : 100; var number = U.T($"{max:0}%", 20, "AccentText", true); var slide = U.Slide("Maximum processor state in percent", 20, 100, max, 1, v => { max = v; number.Text = $"{v:0}%"; }); bool off = e.Custom && e.Profile.Boost == 0; var boost = U.Toggle("Processor boost off", "Asks Windows to leave turbo speeds out. A policy, not a measured speed. Usually the biggest step to a cooler, quieter PC.", off, on => off = on);
+            double max = e.Profile.CpuMax; var set = (e.Profile.CpuMax, e.Profile.Boost); var number = U.T($"{max:0}%", 20, "AccentText", true); var slide = U.Slide("Maximum processor state in percent", 20, 100, max, 1, v => { max = v; number.Text = $"{v:0}%"; }); bool off = e.Profile.Boost == 0; var boost = U.Toggle("Processor boost off", "Asks Windows to leave turbo speeds out. A policy, not a measured speed. Usually the biggest step to a cooler, quieter PC.", off, on => off = on);
             var apply = U.Btn("Apply", null, "BtnAccent"); apply.Click += (_, _) => { int m = (int)max; bool o = off; Do(() => e.SetCpu(m, o), null, apply); };
             var result = U.T("Runs all cores for about seven seconds, twice with the setting and twice without it, and compares the work done.", 13, "Text2"); var test = U.Btn("Check the effect", null); test.Click += async (_, _) =>
             {
@@ -197,6 +197,8 @@ namespace PerfLimiter.Ui
             refresh = () =>
             {
                 quiet = true; foreach (var r in radios) { bool on = !e.Custom && e.Profile.Id == r.Key; if (r.Value.IsChecked != on) r.Value.IsChecked = on; } quiet = false; about.Text = e.Custom ? $"Your own setting is on: maximum processor state {e.Profile.CpuMax}%" + (e.Profile.Boost == 0 ? ", processor boost off." : ".") : e.Profile.Detail; test.Visibility = result.Visibility = PowerPlan.Changed ? Visibility.Visible : Visibility.Collapsed;
+                // The slider and the switch show what is on. They follow a new choice, and leave alone what is being set up here.
+                var has = (e.Profile.CpuMax, e.Profile.Boost); if (has != set) { set = has; slide.Value = has.CpuMax; off = has.Boost == 0; boost.IsChecked = off; }
                 awake.Visibility = e.Profile.Awake && e.Running?.Pending == null ? Visibility.Visible : Visibility.Collapsed; remains.Text = Awake.Left(DateTime.UtcNow) is { } left ? "Kept awake, " + left + "." : "The time is over: Windows may let the PC sleep. Choose a time to start again.";
                 var state = Shown(e.PowerState()); string key = string.Join("|", state.Select(x => x.Label + x.Value)); if (key == planBefore) return; planBefore = key;
                 plan.Children.Clear(); plan.Children.Add(U.T("What Windows has now", 15, "Text", true)); foreach (var x in state) { var row = U.Cols("190,*", 12, U.T(x.Label, 13.5, "Text2"), U.T(x.Value, 13.5)); row.Margin = new Thickness(0, 6, 0, 0); plan.Children.Add(row); }

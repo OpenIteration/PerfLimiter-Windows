@@ -5,6 +5,7 @@ This version adds Goals, Replay, Compare runs and a search, and makes Release mo
 - **Replay** looks back through the past hour on one time axis: move the time cursor, step between events, pin two moments, or read a table. “What changed?” compares a span with the time just before it. Replay never changes a setting.
 - **Compare runs**, on the new page Local AI, reads your own measurements and shows which GPU target kept the speed you need with the least chip power. It starts no model and changes nothing. [Guide](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/compare-runs.md).
 - **Ctrl+K** finds pages, controls and running apps. If something can’t be used, it says why.
+- **The small panel** by the clock starts with what is changed, each with its time left and its own button to end it.
 - The Overview shows what goes back and what stays before you stop a goal or release something.
 - Performance shows the power settings Windows has now, and what was asked for but is not in force.
 - With the profile Local AI, keep the PC awake for one or four hours. Snooze a memory alert for an hour. Get a reminder at 80% battery. PerfLimiter can’t stop the charging.
@@ -13,6 +14,10 @@ This version adds Goals, Replay, Compare runs and a search, and makes Release mo
 **Fixed since 0.2.0-preview.3**
 - A saved limit applies when its app is closed and opened again right after “Release everything”. A released app stays free when PerfLimiter starts again.
 - If Windows refuses to take one limit off, everything else goes back all the same.
+- Release no longer waits for “Check the effect” to finish, and power settings that can’t be put back are tried again every half minute.
+- A limit for 15 minutes no longer replaces the percentage you saved.
+- `--report` only reads. Before, it could take back the settings of a running PerfLimiter.
+- A fault is said once and stays in view while it lasts. Changing pages no longer leaves memory behind.
 - Pressing Apply for the NVIDIA power limit during a release could end PerfLimiter.
 - “Check the effect” says why it stopped. “Every time this app runs” says whether the rule is really saved.
 - The hour graphs no longer mix readings from before and after a sleep or a gap.

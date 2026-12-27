@@ -42,13 +42,13 @@
 .pc-foot nav { display:flex; flex-wrap:wrap; gap:.8rem 1.5rem; }
 .pc-foot .motion-row { width:100%; color:var(--soft); font-size:.94rem; }
 #download:target { scroll-margin-top:0; }
-.popover { width:min(336px,100vw - 40px,(100svh - 155px)*.555); }
+.popover { width:min(380px,100vw - 40px,(100svh - 155px)*.819); }
 .popover img { display:block; height:auto; }
 .desktop .menubar { position:absolute; left:0; right:0; bottom:0; height:48px; }
 .desktop .popover { top:auto; bottom:64px; }
 .desktop .desk-copy { min-height:calc(100svh - 110px); padding-bottom:40px; }
 .live .desktop .menubar { bottom:70px; }
-.live .desktop .popover { bottom:130px; width:min(336px,100vw - 40px,(100svh - 210px)*.555); }
+.live .desktop .popover { bottom:130px; width:min(380px,100vw - 40px,(100svh - 210px)*.819); }
 .live .popover { transform-origin:calc(100% - 78px) 100%; }
 @media(max-width:1150px) { .hero .actions { gap:0 16px; } .hero .actions .btn-lg { font-size:1rem; padding-inline:18px; } }
 @media(max-width:940px),(max-aspect-ratio:9/10) {
@@ -69,7 +69,7 @@
   .desktop .desk-copy { min-height:0; order:0; padding:20px 0 0; }
   .desktop .desk-copy h3 { font-size:1.8rem; }
   .desktop .desk-copy p { font-size:1rem; margin-top:.5rem; }
-  .desktop .popover,.live .desktop .popover { position:static; order:1; width:min(72vw,calc(46svh * .555)); margin:14px 20px 12px auto; }
+  .desktop .popover,.live .desktop .popover { position:static; order:1; width:min(72vw,calc(46svh * .819)); margin:14px 20px 12px auto; }
 }
 @media(max-width:940px) and (min-aspect-ratio:9/10) {
   html:not(.live) .hero h1 { font-size:5.5vw; }
@@ -123,7 +123,7 @@
 .find .go a { color:var(--text); text-decoration:underline; text-underline-offset:4px; padding-block:.35rem; }
 .find .go span { padding-block:.35rem; }
 .find-note { margin-top:1.4rem; font-size:1rem; max-width:74ch; }
-.find-note a { color:var(--text); }
+.find-note a, .shots-note a { color:var(--text); }
 @media(max-width:760px) { .find-intro, .find-group ul { grid-template-columns:minmax(0,1fr); } }
 .find { scroll-margin-top:90px; }
 /* Sample readings in the GPU and Restore chapters. On a short narrow window the GPU chapter has no room for them beside the instrument. */
@@ -182,7 +182,7 @@
 .hero .other a { padding:8px 0 20px; }
 .install .which a, .find-note a { padding-block:13px; }
 .guides, .download-links, .pc-foot nav, .guide-next { row-gap:0; }
-.guides a, .download-links a, .pc-foot nav a, .find .go a, .guide-next a { display:inline-flex; align-items:center; min-height:44px; }
+.guides a, .download-links a, .pc-foot nav a, .find .go a, .guide-next a, .shots-note .more { display:inline-flex; align-items:center; min-height:44px; }
 .find .go { align-items:center; }
 .pc-foot .textlink, .index-more a { min-height:44px; min-width:44px; }
 .guides { display:flex; flex-wrap:wrap; column-gap:1.25rem; margin-top:.4rem; }

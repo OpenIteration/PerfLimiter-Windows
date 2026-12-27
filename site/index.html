@@ -16,14 +16,14 @@
 <meta property="og:description" content="See what your PC is doing. Limit an app or the whole processor. Put everything back with one click.">
 <meta property="og:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
 <meta property="og:url" content="https://openiteration.github.io/PerfLimiter-Windows/">
-<meta property="og:image:width" content="994">
-<meta property="og:image:height" content="697">
-<meta property="og:image:alt" content="The overview page of PerfLimiter for Windows.">
+<meta property="og:image:width" content="1006">
+<meta property="og:image:height" content="713">
+<meta property="og:image:alt" content="The Overview of PerfLimiter for Windows: the profile Quiet and a 10% limit for an example task are on, with Release everything beside them.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="PerfLimiter for Windows">
 <meta name="twitter:description" content="See what your PC is doing. Limit an app or the whole processor. Put everything back with one click.">
 <meta name="twitter:image" content="https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png">
-<meta name="twitter:image:alt" content="The overview page of PerfLimiter for Windows.">
+<meta name="twitter:image:alt" content="The Overview of PerfLimiter for Windows: the profile Quiet and a 10% limit for an example task are on, with Release everything beside them.">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -97,7 +97,7 @@
       <source media="(max-aspect-ratio: 9/10)" type="image/avif" srcset="./assets/shots/top-tall.avif" width="780" height="1688">
       <source media="(max-aspect-ratio: 9/10)" type="image/webp" srcset="./assets/shots/top-tall.webp" width="780" height="1688">
       <source type="image/avif" srcset="./assets/shots/top-1400.avif 1400w, ./assets/shots/top.avif 2400w" sizes="200vh">
-      <img src="./assets/shots/top.webp" width="2400" height="1200" alt="The Performance page of PerfLimiter for Windows on a sheet of glass in front of an open metal gauge. Five profiles: Balanced, Gaming, Local AI, Quiet and Power saving. Quiet is chosen. Below, a limit for the whole processor stands at 100%." fetchpriority="high">
+      <img src="./assets/shots/top.webp" width="2400" height="1200" alt="The Performance page of PerfLimiter for Windows on a sheet of glass in front of an open metal gauge. Five profiles: Balanced, Gaming, Local AI, Quiet and Power saving. Quiet is chosen. Below, the maximum processor state stands at 100%." fetchpriority="high">
     </picture></div>
   <canvas id="scene" aria-hidden="true"></canvas>
   <p class="tag tag-power" aria-hidden="true" hidden>GPU activity</p><p class="tag tag-work" aria-hidden="true" hidden>Video memory</p>
@@ -129,7 +129,7 @@
     <p class="note">Unsigned preview, tested on virtual machines only. <a href="#download">Install and verify</a></p>
     <p class="other">Free and open source. <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Looking for Mac?</a></p>
     <figure class="sheet"><figcaption>The app’s own window, on a virtual Windows 11 PC.</figcaption>
-      <picture><source media="(max-width: 560px)" srcset="./assets/img/panel-phone.webp" width="744" height="818"><img src="./assets/img/panel-glass.webp" width="1486" height="974" alt="Part of the PerfLimiter window on Windows 11, on a virtual PC."></picture></figure>
+      <picture><source media="(max-width: 560px)" srcset="./assets/img/panel-phone.webp" width="760" height="928"><img src="./assets/img/panel-glass.webp" width="1486" height="974" alt="PerfLimiter on a virtual Windows 11 PC. The profile Quiet is chosen from Balanced, Gaming, Local AI, Quiet and Power saving."></picture></figure>
   </div>
   <p class="cue" aria-hidden="true"><i></i>Scroll to explore</p>
   <nav class="pick" id="chapters" aria-labelledby="pick-h"><h2 id="pick-h">Explore the instrument</h2><ol><li><a href="#gpu" data-spot="gpu"><b>01</b><span>GPU<em>See your graphics.</em></span></a></li>
@@ -270,10 +270,10 @@
       <div class="menubar" aria-hidden="true"><span class="mb-app">Windows</span><span class="gauge" id="gauge"><svg><use href="#i-gauge"/></svg></span><span class="mb-clock">9:41</span></div>
       <div class="desk-copy">
         <h3>Back in the tray.</h3>
-        <p>Close the window and PerfLimiter stays next to the clock. A click on the icon opens this small panel. An amber dot shows that something is changed.</p>
+        <p>Close the window and PerfLimiter stays next to the clock. A click on the icon opens this small panel: first what is changed now, each with its own Release, then the profiles and the readings. An amber dot shows that something is changed.</p>
         <p class="actions"><a class="btn btn-primary" href="#download">Get the Windows preview</a></p>
       </div>
-      <figure class="popover" id="popover"><img src="./assets/img/panel.png" alt="The PerfLimiter tray panel on Windows 11: live CPU, graphics and memory graphs, five profiles and a button that releases everything." width="336" height="605" loading="lazy"></figure>
+      <figure class="popover" id="popover"><img src="./assets/img/panel.png" alt="The small panel of PerfLimiter on Windows 11. Changed now: the profile Quiet, and an example task at most 10% CPU, each with a Release button. Below them Release everything, five profiles, a line about cooling, and graphs of CPU and memory." width="380" height="464" loading="lazy"></figure>
     </div>
   </div>
 </section>
@@ -327,7 +327,7 @@
       <article aria-labelledby="way-f"><h4 id="way-f">Forget the saved rule</h4>
         <dl><div><dt>The running app</dt><dd>Its limit ends now. The app keeps running.</dd></div><div><dt>Next time it opens</dt><dd>No limit: the saved rule is deleted. A memory alert for this app stays.</dd></div><div><dt>The app says</dt><dd><q>The rule is deleted.</q></dd></div></dl></article>
     </div>
-    <p class="hint">The 15 minutes end by themselves, like Release. Only the percentage is saved, never the minutes, and only if you switch on <strong>Every time this app runs</strong>. An app that already needs less than its limit won’t change.</p>
+    <p class="hint">The 15 minutes end by themselves, like Release. Only the percentage is saved, never the minutes, and only if you switch on <strong>Every time this app runs</strong>. A limit for 15 minutes never replaces a saved percentage. An app that already needs less than its limit won’t change.</p>
   </div>
 </section>
 <!-- /timed limit -->
@@ -348,7 +348,7 @@
     </figure>
     <p class="film-error" role="status" hidden>The video couldn’t play here. <a href="./assets/gaming-windows-16x9.mp4" data-file>Open the video file</a> or read the transcript below.</p>
     <div class="reel-foot">
-      <p class="hint" id="fs-film-note">The page in the film is the app’s own picture from a virtual Windows 11 PC, enlarged. Quiet was chosen in it; the lit frame around Gaming was added. The room and the chip are drawn. How much Gaming helps depends on the PC. <a href="./assets/gaming-windows-16x9.mp4" data-file>Open the video file</a></p>
+      <p class="hint" id="fs-film-note">The page in the film is the app’s own picture from a virtual Windows 11 PC, enlarged. It shows an earlier version, so some words on the page differ now. Quiet was chosen in it; the lit frame around Gaming was added. The room and the chip are drawn. How much Gaming helps depends on the PC. <a href="./assets/gaming-windows-16x9.mp4" data-file>Open the video file</a></p>
       <details class="transcript"><summary>Read the transcript</summary>
         <ol>
           <li>The film has no speech. This is what you see and read.</li>
@@ -424,10 +424,13 @@
 <!-- /cooling -->
 <section class="shots wrap" aria-labelledby="shots-h">
   <h2 id="shots-h">The real thing on Windows 11.</h2>
-  <figure><img src="./assets/img/apps.png" alt="The Apps page. An example task is limited to 10 percent of the processor." width="994" height="697" loading="lazy"><figcaption>One app at 10%. “Example task” is a test program.</figcaption></figure>
-  <figure><img src="./assets/img/performance.png" alt="The Performance page with the profiles Balanced, Gaming, Local AI, Quiet and Power saving, and a limit for the whole processor." width="994" height="697" loading="lazy"><figcaption>Five profiles, or your own limit.</figcaption></figure>
-  <figure><img src="./assets/img/pc.png" alt="The This PC page lists what can be read and controlled on this computer, and why something is not available." width="994" height="697" loading="lazy"><figcaption>What works on your PC, and why something doesn’t.</figcaption></figure>
-  <p class="shots-note">Pictures from the automated tests on a virtual Windows 11 machine. It has no graphics card and no battery, so those readings are empty.</p>
+  <figure><img src="./assets/img/apps.png" alt="The Apps page: a list of running apps by CPU use. An example task is limited to 10% of the processor, with a slider, While it runs or 15 minutes, and Change and Release." width="1006" height="713" loading="lazy"><figcaption>One app at 10%. “Example task” is a test program.</figcaption></figure>
+  <figure><img src="./assets/img/performance.png" alt="The Performance page with the profiles Balanced, Gaming, Local AI, Quiet and Power saving. Quiet is on. Below, Check the effect, the maximum processor state and a switch for processor boost." width="1006" height="713" loading="lazy"><figcaption>Five profiles, or your own limit.</figcaption></figure>
+  <figure><img src="./assets/img/goals.png" alt="The Goals page with Local AI, Build, Gaming, Quiet, Video export and Battery deadline. Local AI is chosen, and a list shows what it would change, what it costs and when it ends. Nothing is started yet." width="994" height="697" loading="lazy"><figcaption>Goals: every change, its cost and its end, before it starts.</figcaption></figure>
+  <figure><img src="./assets/img/replay.png" alt="The Replay page at a moment 9 seconds ago, with short graphs of CPU and memory and a time cursor. A banner says: Recorded readings. Nothing here changes a setting." width="1006" height="713" loading="lazy"><figcaption>Replay: look back through the past hour. PerfLimiter had run for about a minute here.</figcaption></figure>
+  <figure><img src="./assets/img/pc.png" alt="The This PC page: CPU use and speed can be read, CPU limits can be changed, and CPU power, temperature, graphics and fans are not available, each with the reason." width="994" height="697" loading="lazy"><figcaption>What works on your PC, and why something doesn’t.</figcaption></figure>
+  <p class="shots-note">Pictures from the automated tests on a virtual Windows 11 machine. It has no graphics card and no battery, so those readings are missing.</p>
+  <p class="shots-note">The app can also compare your own measurements of a local AI model, and Ctrl+K finds a page, a control or a running app. <a class="more" href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/CHANGELOG.md">What is new</a></p>
 </section>
 <section class="download-pc paper" id="download" aria-labelledby="download-title">
   <div class="wrap download-grid">
