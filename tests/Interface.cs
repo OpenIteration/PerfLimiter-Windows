@@ -141,7 +141,7 @@ namespace PerfLimiter.Tests
             return true;
         }
         // Something of Windows may lie over the app, such as an open Start menu. Such a picture would prove nothing.
-        static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
+        internal static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
         {
             IntPtr h = d.Invoke(() => new WindowInteropHelper(w).Handle); for (int i = 0; i < 10; i++)
             {
@@ -171,6 +171,7 @@ namespace PerfLimiter.Tests
         }
         static void Names(Window w, string page)
         {
+            w.UpdateLayout();      // a reading may just have written a text anew, and until it is laid out it has no width
             var silent = new List<string>(); foreach (var c in Find<Control>(w).Where(c => c.IsVisible && c.Focusable && c.IsTabStop && c is ButtonBase or Slider or TextBox && c is not RepeatButton && c is not Thumb)) if (string.IsNullOrWhiteSpace(UIElementAutomationPeer.CreatePeerForElement(c)?.GetName())) silent.Add(c.GetType().Name);
             Checks.Is(silent.Count == 0, page + ": every control has a name for screen readers", silent.Count == 0 ? null : string.Join(",", silent)); var cut = Find<TextBlock>(w).Where(t => t.IsVisible && (t.ActualWidth < 9 && t.Text.Length > 2 || t.ActualWidth < 24 && t.Text.Length > 5)).Select(t => t.Text).ToList(); Checks.Is(cut.Count == 0, page + ": no text is squeezed", cut.Count == 0 ? null : string.Join(" | ", cut));
         }
