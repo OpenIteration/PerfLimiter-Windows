@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Colors are set in Theme.cs for light, dark and high contrast. TIME is replaced there too, so that "no animations" in Windows is respected. -->
+  <!-- Colors are set in Theme.cs for light, dark and high contrast. TIME is replaced there too, so that "no animations" in Windows is respected.
+       Lift, the shadow under raised parts, comes from Graphics.cs. At the level Light and in high contrast there is none. -->
   <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border Margin="-3" CornerRadius="7" BorderThickness="2" BorderBrush="{DynamicResource Text}"/></ControlTemplate></Setter.Value></Setter></Style>
 
   <Style x:Key="Btn" TargetType="Button">
@@ -49,8 +50,8 @@
   <Style x:Key="Seg" TargetType="RadioButton">
     <Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-      <Border x:Name="B" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="4" Padding="12,5,12,6"><ContentPresenter HorizontalAlignment="Center"/></Border>
-      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Raised}"/><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Line}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+      <Grid><Border x:Name="Under" CornerRadius="4" Background="{DynamicResource Raised}" Effect="{DynamicResource Lift}" Visibility="Collapsed"/><Border x:Name="B" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="4" Padding="12,5,12,6"><ContentPresenter HorizontalAlignment="Center"/></Border></Grid>
+      <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Hover}"/></Trigger><Trigger Property="IsChecked" Value="True"><Setter TargetName="Under" Property="Visibility" Value="Visible"/><Setter TargetName="B" Property="Background" Value="{DynamicResource Raised}"/><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Line}"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
 
   <Style x:Key="Choice" TargetType="RadioButton">
@@ -67,7 +68,7 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Grid Background="Transparent"><Track x:Name="PART_Track">
       <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Bare}" Command="Slider.DecreaseLarge" Background="{DynamicResource Accent}"/></Track.DecreaseRepeatButton>
       <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Bare}" Command="Slider.IncreaseLarge" Background="{DynamicResource Rail}"/></Track.IncreaseRepeatButton>
-      <Track.Thumb><Thumb Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Width="22" Height="22"><Ellipse Fill="{DynamicResource Raised}" Stroke="{DynamicResource Line}"/><Ellipse x:Name="In" Width="12" Height="12" Fill="{DynamicResource Accent}"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="In" Property="Width" Value="14"/><Setter TargetName="In" Property="Height" Value="14"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid>
+      <Track.Thumb><Thumb Focusable="False"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Width="22" Height="22"><Ellipse Fill="{DynamicResource Raised}" Effect="{DynamicResource Lift}"/><Ellipse Fill="{DynamicResource Raised}" Stroke="{DynamicResource Line}"/><Ellipse x:Name="In" Width="12" Height="12" Fill="{DynamicResource Accent}"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="In" Property="Width" Value="14"/><Setter TargetName="In" Property="Height" Value="14"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></Grid>
       <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>
 

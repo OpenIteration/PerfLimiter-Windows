@@ -34,7 +34,7 @@ namespace PerfLimiter
             catch (DirectoryNotFoundException) { return new string[0]; }
         });
         // Scanners and backup programs hold a file for some milliseconds. Try for a second before giving up.
-        static T Patient<T>(Func<T> work)
+        internal static T Patient<T>(Func<T> work)
         {
             for (int i = 0; ; i++)
                 try { return work(); }

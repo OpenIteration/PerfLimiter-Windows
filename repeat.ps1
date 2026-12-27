@@ -4,7 +4,7 @@
 param([ValidateRange(1, 200)][int]$Times = 10)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-& .\build.ps1
+& .\build.ps1 -Only x64
 dotnet build tests\Checks.csproj -c Release -nologo -v q -o out\checks
 if ($LASTEXITCODE) { throw 'The test program does not build' }
 $env:PERFLIMITER_DATA = Join-Path $PSScriptRoot 'out\data'

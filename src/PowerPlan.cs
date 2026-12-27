@@ -160,6 +160,7 @@ namespace PerfLimiter
         });
 #if TESTS
         internal static int Refusals;      // how many of the next changes Windows is said to refuse
+        internal static int Kept;          // how many of the next restores Windows is said to refuse
 #endif
         static int Put(IReadOnlyCollection<Want> wants)
         {
@@ -240,6 +241,9 @@ namespace PerfLimiter
                 return Locked(() =>
                 {
                     if (Elsewhere()) { Remember("put off, because PerfLimiter has changed the power plan for another Windows account"); return false; }
+#if TESTS
+                    if (Kept > 0) { Kept--; return false; }
+#endif
                     var all = Load(); var (back, left) = Undo(all, _ => true); Store(all); if (all.Count == 0) Leave();
                     Remember($"{back} values written back, {left} left as they were, {all.Count} not put back yet");
                     return all.Count == 0;

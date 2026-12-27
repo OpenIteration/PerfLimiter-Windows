@@ -199,7 +199,7 @@ namespace PerfLimiter.Ui
         void Result(RunSet s, RunChoice c)
         {
             var g = c.Goal; bool example = s.Source == RunSource.Example;
-            title.Text = example ? "Example: one M4 Max Mac" : "Your results: " + s.Cohort; context.Text = example ? RunExample.Context : RunWords.Kind(s.Kind) + ". You confirmed that the rows can be compared. Chip power is the power of the graphics card.";
+            title.Text = example ? "Example: one M4 Max Mac" : "Your results: " + s.Cohort; context.Text = example ? RunExample.Context : RunWords.Kind(s.Kind) + ". You confirmed that the rows can be compared." + (s.Kind == RunKind.Windows ? " Chip power is the power of the graphics card." : "");
             generation.Text = $"Keep at least {g.MinGeneration}% of generation speed"; prompt.Text = $"Keep at least {g.MinPrompt}% of long-prompt speed";
             generationSlide.Value = g.MinGeneration; promptSlide.Value = g.MinPrompt; protect.IsChecked = g.ProtectsPrompts; Show(promptRow, g.ProtectsPrompts);
             Say(headline, RunWords.Headline(s, c)); detail.Text = RunWords.Detail(s, c); Show(detail, detail.Text.Length > 0); readOnly.Text = RunWords.ReadOnly(s, c);

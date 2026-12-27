@@ -15,7 +15,14 @@ VERSION = r"\d+\.\d+\.\d+(?:-preview\.\d+)?"
 PHYSICAL = r"^Physical PCs tested:[ \t]*(.*?)[ \t]*$"      # the one line in docs/TESTING.md that says it; a stable release needs a PC there
 TESTED_PC = r"(?!(?:none|no|not|nothing|nobody|never|zero|untested)\b)\w[^,;:]*, Windows 1[01][^,;:]*, 20\d\d-\d\d-\d\d"      # one PC in that line: model, Windows version, date
 PAGES = ("index.html", "gaming.html", "laptop.html")      # they say what kind of release is offered
-def files_of(version): return {"installer": f"PerfLimiter-Windows-{version}-x64-Setup.exe", "portable": f"PerfLimiter-Windows-{version}-x64.zip"}
+def universal(version):
+    """From 0.4.0 on, one installer serves both kinds of processor and there is a ZIP for each. Earlier releases keep the names they were published under."""
+    return tuple(int(n) for n in version.split("-")[0].split(".")) >= (0, 4, 0)
+def files_of(version):
+    zips = f"PerfLimiter-Windows-{version}"
+    if universal(version): return {"installer": "PerfLimiter-Setup.exe", "portable": zips + "-x64.zip", "portable-arm64": zips + "-arm64.zip"}
+    return {"installer": zips + "-x64-Setup.exe", "portable": zips + "-x64.zip"}
+def anchor(version): return "#results-for-" + version.replace(".", "")      # the heading "Results for <version>" in docs/TESTING.md, as GitHub links to it
 def link(tag, name): return f"https://github.com/{REPO}/releases/download/{tag}/{name}"
 
 def api(path):
@@ -32,6 +39,13 @@ def physical(testing):
 def unproven(words):
     """The sentences that say physical PCs are not tested, or that only virtual machines were."""
     return [x.strip() for x in re.split(r"(?<=[.!?])\s|\n", words) if re.search("physical", x, re.I) and re.search(r"\b(untested|not|never|no|none|only|still need)\b", x, re.I) or re.search(r"virtual machines (only|so far)", x, re.I)]
+
+def unwritten(testing, version):
+    """Why the part "Results for <version>" of docs/TESTING.md may not go out with a tag, or None. What is prepared in a comment is seen by nobody."""
+    part = re.search(rf"^## Results for {re.escape(version)}\n(.*?)(?=^## |\Z)", re.sub("<!--.*?-->", "", testing, flags=re.S), re.M | re.S)
+    if not part: return f"docs/TESTING.md has no part “Results for {version}”"
+    if "to be filled in" in part.group(1): return f"the results for {version} in docs/TESTING.md still say “to be filled in”"
+    return None if re.search(rf"query=branch%3Av{re.escape(version)}\)", part.group(1)) else f"the results for {version} in docs/TESTING.md don’t link to the run of the tag"
 
 def route(tag, version, testing, notes):
     """"preview" for vX.Y.Z-preview.N, "stable" for vX.Y.Z, or SystemExit with the reason. Nothing else is a release."""
@@ -65,15 +79,16 @@ def describe(tag, release, commit, run, testing=""):
         files.append({"kind": kind, "name": name, "url": link(tag, name), "size": a.get("size"), "sha256": digest})
     if bad: sys.exit("not fit for the website: " + "; ".join(bad))
     return {"product": "PerfLimiter for Windows", "repository": REPO, "version": version, "tag": tag, "commit": commit, "channel": "preview" if release["prerelease"] else "stable", "published": release["published_at"],
-        "platform": "Windows 11, or Windows 10 1903 and later", "architecture": "x64", "signed": False,
-        "tests": {"run": run["id"], "commit": commit, "on": ["Windows 11 (virtual, Arm, through emulation)", "Windows Server 2025 (virtual)", "Windows Server 2022 (virtual)"], "not_on": (["physical PCs"] if "-preview" in version or not physical(testing) else []) + ["Windows 10"]}, "files": files}
+        "platform": "Windows 11, or on Intel and AMD also Windows 10 1903 and later" if universal(version) else "Windows 11, or Windows 10 1903 and later", "architecture": "x64 and ARM64" if universal(version) else "x64", "signed": False,
+        "tests": {"run": run["id"], "commit": commit, "on": ["Windows 11 (virtual, Arm)" if universal(version) else "Windows 11 (virtual, Arm, through emulation)", "Windows Server 2025 (virtual)", "Windows Server 2022 (virtual)"], "not_on": (["physical PCs"] if "-preview" in version or not physical(testing) else []) + ["Windows 10"]}, "files": files}
 
 def fill(html, d):
     old = re.search(r'id="pc-version">[^<]*<span>([^<]+)</span>', html)
     if not old: sys.exit("the page names no version")
     html = re.sub(r"actions/runs/\w+", f"actions/runs/{d['tests']['run']}", html.replace(old.group(1), d["version"]))
+    html = re.sub(r"#results-for-[\w-]+", anchor(d["version"]), html)
     for f in d["files"]:
-        html, n = re.subn(r'(\.' + re.escape(f["name"].rsplit(".", 1)[1]) + r'\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>)[^<]*', lambda m: m.group(1) + f["sha256"], html)
+        html, n = re.subn("(/" + re.escape(f["name"]) + r'\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>)[^<]*', lambda m: m.group(1) + f["sha256"], html)
         if n != 1: sys.exit("no place for the checksum of " + f["name"])
     return html
 
@@ -90,6 +105,7 @@ def problems(html, d):
     shown = re.findall(r'([^/"]+)\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>([^<]*)', html)
     if sorted(shown) != sorted((f["name"], f["sha256"]) for f in d["files"]): bad.append("the checksums on the page are not those of the release")
     bad += ["other version on the page: " + v for v in sorted(set(re.findall(r"\d+\.\d+\.\d+-preview\.\d+", html)) - {d["version"]})]
+    bad += ["results of another version: " + x for x in sorted(set(re.findall(r"#results-for-[\w-]+", html)) - {anchor(d["version"])})]
     if f"actions/runs/{d['tests']['run']}\"" not in html or len(set(re.findall(r"actions/runs/(\w+)", html))) != 1: bad.append("the page links to another test run")
     if d["tests"]["commit"] != d["commit"]: bad.append("the tests ran on another commit")
     if re.search("HASHSETUP|HASHZIP|RUNID", html): bad.append("a placeholder is left")
@@ -113,7 +129,10 @@ def built():
     return prefix.group(1) + ("-" + suffix.group(1) if suffix and suffix.group(1) else "")
 
 def main(a):
-    if a[:1] == ["route"] and len(a) == 2: print(route(a[1], built(), text("docs", "TESTING.md"), text("RELEASE.md"))); return
+    if a[:1] == ["route"] and len(a) == 2:
+        way = route(a[1], built(), text("docs", "TESTING.md"), text("RELEASE.md"))
+        if why := unwritten(text("docs", "TESTING.md"), built()): sys.exit("not published: " + why)
+        print(way); return
     page, facts = os.path.join(ROOT, "index.html"), os.path.join(ROOT, "release.json")
     if a[:1] == ["make"] and len(a) == 3:
         d = describe(a[1], api("releases/tags/" + a[1]), commit_of(a[1]), api("actions/runs/" + a[2]), text("docs", "TESTING.md")); html = fill(open(page, encoding="utf-8").read(), d)

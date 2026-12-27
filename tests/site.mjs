@@ -26,7 +26,7 @@ const base = live || `http://127.0.0.1:${server.address().port}/`;
 
 // ---- the text
 const html = await readFile(root + 'index.html', 'utf8');
-const version = (await readFile(new URL('../Common.props', import.meta.url), 'utf8')).match(/<VersionPrefix>(.+?)</)[1] + '-' + (await readFile(new URL('../Common.props', import.meta.url), 'utf8')).match(/<VersionSuffix>(.+?)</)[1];
+const version = JSON.parse(await readFile(root + 'release.json', 'utf8')).version;      // the release on offer. Common.props may already build the next one
 ok([...html.matchAll(/(\d+\.\d+\.\d+-preview\.\d+)/g)].every((m) => m[1] === version), 'every version on the page is ' + version);
 ok(!/macOS|Apple|menu bar|MacBook|M4 Max|\.dmg/i.test(html), 'no Mac wording');
 ok(!/cdn-cgi|HASHZIP|HASHSETUP|RUNID|"[PS][WH]"/.test(html), 'no placeholder or foreign script left');
@@ -106,9 +106,10 @@ await Promise.all(people.map(async ([who, width, height, userAgent, platform, co
   { const tiny = await small(page); ok(tiny.length === 0, who + ': targets on the first screen and below are 44 px', tiny.join(' | ')); }
   if (who === 'still') { const hit = await piled(page); ok(hit.length === 0, who + ': no target lies on another', hit.join(' | ')); }
   // Each copy button says which file it is for, copies that file's sum and takes its name back.
-  for (const [i, what] of [['0', 'installer'], ['1', 'ZIP']]) { const b = page.locator('.copy-hash').nth(+i), name = `Copy ${what} hash`; const before = await b.textContent(); await b.click();
-    const after = [await b.textContent(), await page.locator('#copy-said').textContent(), await page.evaluate(() => window.copied), await page.locator('.checksum code').nth(+i).textContent()];
-    const back = await page.waitForFunction(([n, label]) => document.querySelectorAll('.copy-hash')[n].textContent === label, [+i, name], { timeout: 6000 }).then(() => true, () => false);
+  const sums = (await page.locator('.copy-hash').evaluateAll((all) => all.map((b) => b.dataset.what))).map((w) => (w === 'Installer' ? 'installer' : w)); ok(sums.length >= 2 && new Set(sums).size === sums.length, who + ': a copy button for each file', sums.join());
+  for (const [i, what] of sums.entries()) { const b = page.locator('.copy-hash').nth(i), name = `Copy ${what} hash`; const before = await b.textContent(); await b.click();
+    const after = [await b.textContent(), await page.locator('#copy-said').textContent(), await page.evaluate(() => window.copied), await page.locator('.checksum code').nth(i).textContent()];
+    const back = await page.waitForFunction(([n, label]) => document.querySelectorAll('.copy-hash')[n].textContent === label, [i, name], { timeout: 6000 }).then(() => true, () => false);
     ok(before === name && after[0] === 'Copied' && after[1].toLowerCase() === `${what} hash copied.`.toLowerCase() && after[2] === after[3] && back, `${who}: ${name}`, after.join(' / ')); }
   // The first screen: the app itself, whom it helps, the version, what it needs, how far it is tested, and the way to the Mac page. For everybody, and in the window.
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(who === 'still' ? 100 : 900); if (out) await page.screenshot({ path: `${out}/${who}-0.png` });

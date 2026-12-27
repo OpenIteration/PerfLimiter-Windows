@@ -11,12 +11,13 @@ namespace PerfLimiter.Ui
 {
     internal sealed class Graph : FrameworkElement
     {
-        readonly History data; readonly string title, brush, unit; readonly double fixedTop; History.Point[] shown = new History.Point[0]; double end; bool hour; double pointer = -1;
+        readonly History data; readonly string title, brush, unit; readonly double fixedTop; History.Point[] shown = new History.Point[0]; double end; bool hour; double pointer = -1; readonly TranslateTransform slide = new();
         internal bool Hour { get => hour; set { hour = value; Refresh(end); } }
         internal Graph(History history, string name, string color, string unitText, double top = 100)
         { data = history; title = name; brush = color; unit = unitText; fixedTop = top; Height = 76; ClipToBounds = true; SnapsToDevicePixels = true; Refresh(0); }
         internal void Refresh(double now)
         {
+            double step = now - end; if (step > 0 && step < History.Late && !hour && pointer < 0 && IsVisible) Visuals.Glide(slide, step / 120 * ActualWidth);
             end = now; shown = data.Get(hour); string v = shown.Length == 0 || double.IsNaN(shown[shown.Length - 1].Value) ? "no reading" : shown[shown.Length - 1].Value.ToString("0") + unit;
             string from = shown.Length > 0 && !double.IsNaN(shown[shown.Length - 1].Value) ? shown[shown.Length - 1].Label : null;
             var last = data.Marks().LastOrDefault(m => m.To >= now - (hour ? 3600 : 120));
@@ -35,6 +36,7 @@ namespace PerfLimiter.Ui
             // Marked spans lie under the line: filled where the setting was on, only edged where it was off. One label gives both values.
             double X(double moment) => w - (end - moment) / span * w; var marked = data.Marks().Where(m => m.To >= end - span).ToArray();
             var tone = ((SolidColorBrush)FindResource("Text2")).Color; var edge = new Pen((Brush)FindResource("Text2"), 1); var tint = new SolidColorBrush(Color.FromArgb(40, tone.R, tone.G, tone.B));
+            d.PushTransform(slide);      // lines and marks move together, the frame stands still
             foreach (var m in marked)
             {
                 double a = Math.Max(0, X(m.From)), b = Math.Min(w, Math.Max(X(m.To), a + 1)); if (b <= 0) continue;
@@ -45,7 +47,7 @@ namespace PerfLimiter.Ui
             var parts = new List<List<Point>>(); List<Point> run = null;
             foreach (var p in shown) { if (double.IsNaN(p.Value)) { run = null; continue; } if (run == null) parts.Add(run = new List<Point>()); run.Add(At(p)); }
             var line = new Pen(ink, 1.8) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            var c = ((SolidColorBrush)ink).Color; var fill = new LinearGradientBrush(Color.FromArgb(64, c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90);
+            var c = ((SolidColorBrush)ink).Color; Brush fill = Visuals.Now == Visuals.Level.Light ? new SolidColorBrush(Color.FromArgb(30, c.R, c.G, c.B)) : new LinearGradientBrush(Color.FromArgb(64, c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 90);
             foreach (var part in parts)
             {
                 if (part.Count == 1) { d.DrawEllipse(ink, null, part[0], 1.5, 1.5); continue; }
@@ -53,6 +55,7 @@ namespace PerfLimiter.Ui
                 var over = new StreamGeometry(); using (var g = over.Open()) { g.BeginFigure(part[0], false, false); g.PolyLineTo(part.Skip(1).ToList(), true, true); }
                 d.DrawGeometry(fill, null, under); d.DrawGeometry(null, line, over);
             }
+            d.Pop();
             if (marked.Length > 0)
             {
                 var newest = marked[marked.Length - 1]; var words = Words(newest.Label.Substring(newest.Label.IndexOf(':') + 2)); double left = Math.Max(0, Math.Min(w - words.Width - 10, X(newest.To) - words.Width - 10));

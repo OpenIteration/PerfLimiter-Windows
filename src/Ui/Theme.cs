@@ -22,16 +22,23 @@ namespace PerfLimiter.Ui
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
         [StructLayout(LayoutKind.Sequential)] struct Margins { internal int L, R, T, B; }
         internal static bool Dark { get; private set; } = true;
-        internal static bool Moves => SystemParameters.ClientAreaAnimation;
+        internal static bool Moves => Visuals.Moves;
         /// Whether Windows asks for high contrast. A check can say so without changing the Windows of the PC it runs on.
         internal static Func<bool> HighContrast = () => SystemParameters.HighContrast;
         static readonly int Build = int.TryParse(Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0") as string, out int b) ? b : 0;
 
         internal static void Load(ResourceDictionary into, string choice)
         {
-            string xaml; using (var s = new StreamReader(typeof(Theme).Assembly.GetManifestResourceStream("Theme.xaml"), Encoding.UTF8)) xaml = s.ReadToEnd().Replace("TIME", Moves ? "0:0:0.16" : "0:0:0");
             into["Icons"] = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-            Paint(into, choice); into.MergedDictionaries.Add((ResourceDictionary)XamlReader.Parse(xaml));
+            Paint(into, choice); Shape(into);
+        }
+        static ResourceDictionary styles; static bool moving;
+        /// The styles of all controls. A template can't look up how long its movements take, so they are read again when movement is switched on or off.
+        internal static void Shape(ResourceDictionary into)
+        {
+            int at = styles == null ? -1 : into.MergedDictionaries.IndexOf(styles); if (at >= 0 && moving == Moves) return; moving = Moves;
+            string xaml; using (var s = new StreamReader(typeof(Theme).Assembly.GetManifestResourceStream("Theme.xaml"), Encoding.UTF8)) xaml = s.ReadToEnd().Replace("TIME", moving ? "0:0:0.16" : "0:0:0");
+            styles = (ResourceDictionary)XamlReader.Parse(xaml); if (at >= 0) into.MergedDictionaries[at] = styles; else into.MergedDictionaries.Add(styles);
         }
         internal static void Paint(ResourceDictionary r, string choice)
         {
@@ -48,19 +55,29 @@ namespace PerfLimiter.Ui
             Put("Accent", SystemColors.HighlightColor); Put("OnAccent", SystemColors.HighlightTextColor); Put("Off", SystemColors.GrayTextColor);
         }
 
-        /// The Windows 11 material behind the window (Mica, or Acrylic for the small panel); a plain color where Windows has none.
+        /// Whether this Windows has a material for windows and transparency is switched on.
+        internal static bool Clear => Build >= 22621 && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1) is not 0;
+        /// Asks Windows for a material and gives its answer: 0 is yes. A check can refuse here.
+        internal static Func<IntPtr, int, int> Backdrop = (window, kind) => DwmSetWindowAttribute(window, 38, ref kind, 4);
+        /// The Windows 11 material behind the window (Mica, or at Ultra Acrylic for the small panel); a plain color where Windows has none or the graphics level leaves it out.
         internal static void Dress(Window w, bool panel)
         {
             if (PresentationSource.FromVisual(w) is not HwndSource s) return;
+            s.CompositionTarget.RenderMode = Visuals.Software ? RenderMode.SoftwareOnly : RenderMode.Default;      // for a window that is open already
             int dark = Dark ? 1 : 0; DwmSetWindowAttribute(s.Handle, 20, ref dark, 4);
             // Before Windows 11 the title bar takes its new color only when the frame is said to have changed. Size, place, order and focus stay.
             if (Build < 22000) SetWindowPos(s.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
             if (panel) { int round = 2; DwmSetWindowAttribute(s.Handle, 33, ref round, 4); }
-            bool clear = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1) is not 0;
-            int kind = panel ? 3 : 2;
-            if (Build >= 22621 && clear && !HighContrast() && DwmSetWindowAttribute(s.Handle, 38, ref kind, 4) == 0)
-            { var all = new Margins { L = -1, R = -1, T = -1, B = -1 }; DwmExtendFrameIntoClientArea(s.Handle, ref all); s.CompositionTarget.BackgroundColor = Colors.Transparent; if (panel) w.SetResourceReference(Control.BackgroundProperty, "PanelTint"); else w.Background = Brushes.Transparent; }
-            else w.SetResourceReference(Control.BackgroundProperty, panel ? "Panel" : "Base");
+            bool clear = false; if (Visuals.Blur && Clear) Visuals.Try(Visuals.Material, () =>
+            {
+                // Windows refuses with a number, not with an exception. It has to become one, or the settings would name a background that is not there.
+                if (Backdrop(s.Handle, panel && Visuals.Now == Visuals.Level.Ultra ? 3 : 2) != 0) throw new InvalidOperationException("Windows refused the material.");
+                var all = new Margins { L = -1, R = -1, T = -1, B = -1 }; if (DwmExtendFrameIntoClientArea(s.Handle, ref all) != 0) throw new InvalidOperationException("Windows refused the frame."); s.CompositionTarget.BackgroundColor = Colors.Transparent; if (panel) w.SetResourceReference(Control.BackgroundProperty, "PanelTint"); else w.Background = Brushes.Transparent; clear = true;
+            });
+            if (clear) return;
+            // The window may have had a material until now: it is taken away again.
+            if (Build >= 22621) { int none = 1; DwmSetWindowAttribute(s.Handle, 38, ref none, 4); var no = new Margins(); DwmExtendFrameIntoClientArea(s.Handle, ref no); }
+            string plain = panel ? "Panel" : "Base"; s.CompositionTarget.BackgroundColor = ((SolidColorBrush)w.FindResource(plain)).Color; w.SetResourceReference(Control.BackgroundProperty, plain);
         }
     }
 

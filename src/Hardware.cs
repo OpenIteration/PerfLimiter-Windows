@@ -342,7 +342,7 @@ namespace PerfLimiter
 
         static List<string> Programs()
         {
-            var l = new List<string>(); foreach (var (root, path) in new[] { (Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"), (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"), (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") })
+            var l = new List<string>(); using var machine = Arch.LocalMachine(); foreach (var (root, path) in new[] { (machine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"), (machine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"), (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall") })
                 try { using var k = root.OpenSubKey(path); foreach (string n in k?.GetSubKeyNames() ?? new string[0]) try { using var p = k.OpenSubKey(n); if (p?.GetValue("DisplayName") is string d && d.Length > 0) l.Add(d); } catch (System.Security.SecurityException) { } } catch (System.Security.SecurityException) { }
             return l;
         }

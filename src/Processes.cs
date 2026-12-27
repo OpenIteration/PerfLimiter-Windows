@@ -59,15 +59,16 @@ namespace PerfLimiter
                     room = Math.Max(room * 2, needed + (1 << 16));
                 }
                 var list = new List<Proc>(256);
+                bool wide = IntPtr.Size == 8;
                 for (IntPtr p = buffer; ;)
                 {
-                    // SYSTEM_PROCESS_INFORMATION, 64-bit
-                    int length = Marshal.ReadInt16(p, 56) & 0xffff; IntPtr text = Marshal.ReadIntPtr(p, 64);
+                    // SYSTEM_PROCESS_INFORMATION. The first 56 bytes are the same everywhere; after them come pointers.
+                    int length = Marshal.ReadInt16(p, 56) & 0xffff; IntPtr text = Marshal.ReadIntPtr(p, wide ? 64 : 60);
                     list.Add(new Proc
                     {
                         Memory = Marshal.ReadInt64(p, 8), Born = Marshal.ReadInt64(p, 32), Cpu = Marshal.ReadInt64(p, 40) + Marshal.ReadInt64(p, 48),
                         Image = text == IntPtr.Zero ? "" : Marshal.PtrToStringUni(text, length / 2),
-                        Id = (int)Marshal.ReadInt64(p, 80), Parent = (int)Marshal.ReadInt64(p, 88), Session = Marshal.ReadInt32(p, 100)
+                        Id = Marshal.ReadInt32(p, wide ? 80 : 68), Parent = Marshal.ReadInt32(p, wide ? 88 : 72), Session = Marshal.ReadInt32(p, wide ? 100 : 80)
                     });
                     int next = Marshal.ReadInt32(p); if (next == 0) return list;
                     p = IntPtr.Add(p, next);
