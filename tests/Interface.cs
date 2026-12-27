@@ -114,7 +114,7 @@ namespace PerfLimiter.Tests
             (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); return Checks.Held(me); }
             // Windows opens and closes some handles of its own and keeps freed memory for a while, so single rounds go up and down. A leak shows as a trend:
             // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages; now there are ten pages.
-            Tour(4); var spent = Stopwatch.StartNew(); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+            Tour(60); var spent = Stopwatch.StartNew(); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
             // Two more looks at the same thing: which pages are still held, and how much the readings alone add in the same time, while no page is changed.
             double each = spent.Elapsed.TotalSeconds / 8; var held = left.Where(x => x.Body.IsAlive).GroupBy(x => x.Page).Select(g => g.Key + " " + g.Count()).ToList(); int kept = left.Count(x => x.Body.IsAlive); var still = new List<long> { Now().Item4 }; for (int i = 0; i < 4; i++) { Thread.Sleep((int)(each * 1000)); still.Add(Now().Item4); }
             Checks.Info($"each round took {each:0.0} s; own objects while no page changes, once for each such time: " + string.Join(", ", still) + " KB");
