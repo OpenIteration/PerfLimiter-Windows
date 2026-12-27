@@ -86,7 +86,7 @@ ok(r.describe("v" + FINAL, STABLE, SHA, RUN, yes)["tests"]["not_on"] == ["Window
 ok(r.describe("v" + FINAL, STABLE, SHA, RUN, yes)["channel"] == "stable", "a stable release is described as stable")
 # After a stable release no page may go on calling it a preview, or saying that no physical PC was tested.
 stable = r.describe("v" + FINAL, STABLE, SHA, RUN, yes); after = r.fill(html, stable); told = " / ".join(r.problems(after, stable)); ok("speaks of a preview" in told and "physical PCs still need testing" in told and "virtual machines only" in told, "the page of a preview doesn't fit a stable release: " + told)
-def reworded(x): return re.sub(r"(?<!-)\bpreview\b", "release", re.sub("Windows 10 and physical PCs still need testing", "Windows 10 still needs testing", re.sub(r"tested on virtual machines (only|so far)|It was tested on virtual machines only: [^<]*", "tested", x)), flags=re.I)
+def reworded(x): return re.sub(r"(?<!-)\bpreview\b", "release", re.sub("Windows 10 and physical PCs still need testing", "Windows 10 still needs testing", re.sub(r"tested on virtual machines (only|so far)|It was tested on virtual machines only: [^<]*", "tested", x.replace("No physical PC was tested so far.", ""))), flags=re.I)
 ok(r.problems(reworded(after), stable) == [], "and fits once its words are changed: " + str(r.problems(reworded(after), stable)))
 for p in r.PAGES:
     x = words("site", p); ok(r.wording(x, stable) and r.wording(reworded(x), stable) == [], p + ": the words of a preview are found for a stable release"); ok(r.wording(x, d) == [] and r.wording(reworded(x), d), p + ": a preview has to be called one")

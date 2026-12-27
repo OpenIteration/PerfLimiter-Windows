@@ -42,7 +42,17 @@ ok(/<section class="find wrap" id="cooling"[\s\S]{0,200}<p class="kicker">Exampl
 const files = JSON.parse(await text('site/release.json'));
 const hero = pages['index.html'].match(/<div class="hero-copy">[\s\S]*?<\/figure>/)[0];
 const get = (kind) => files.files.find((f) => f.kind === kind).url;
-ok(hero.includes(`href="${get('installer')}" data-pc>Download Windows installer</a>`) && hero.includes(`href="${get('portable')}" data-zip>Portable ZIP</a>`), 'the first screen offers the installer and the portable ZIP');
+ok(hero.includes(`href="${get('installer')}" data-pc>Download Windows installer</a>`) && hero.includes('href="#zips" data-zip>Portable ZIPs</a>'), 'the first screen offers the installer first, then the way to the portable ZIPs');
+const offer = pages['index.html'].match(/<section class="download-pc paper"[\s\S]*?<div class="install">/)[0];
+ok(offer.includes(`btn-primary btn-lg" href="${get('installer')}"`) && (offer.match(/btn-primary/g) || []).length === 1 && offer.includes(`btn-quiet" href="${get('portable')}">ZIP for Intel and AMD<`) && offer.includes(`btn-quiet" href="${get('portable-arm64')}">ZIP for Windows 11 on Arm<`) && offer.indexOf(get('installer')) < offer.indexOf(get('portable')), 'the installer is the primary button, and each ZIP says whom it is for');
+// What was tried on what: three kinds of evidence in columns of their own. No column may borrow from another one.
+const tried = pages['index.html'].match(/<div class="compat"[\s\S]*?<\/div>/)[0], lines = [...tried.matchAll(/<tr role="row"><th scope="row"[^>]*>([^<]*)<\/th>(.*)<\/tr>/g)].map((m) => [m[1], ...[...m[2].matchAll(/data-on="([^"]*)">([^<]*)</g)].map((c) => c.slice(1))]);
+ok(lines.length >= 9 && lines.every((l) => l.slice(1).map((c) => c[0]).join() === 'Physical PC,Virtual machine,Simulated'), 'the table keeps physical PC, virtual machine and simulated apart');
+ok(!files.tests.not_on.includes('physical PCs') || (lines.every((l) => /^Not (tested|supported)$/.test(l[1][1])) && tried.includes('No physical PC was tested so far.')), 'no row claims a physical PC while none was tested');
+ok(!files.tests.not_on.includes('Windows 10') || lines.find((l) => l[0].startsWith('Windows 10'))[2][1] === 'Not tested', 'Windows 10 is not called tested');
+// The warning of Windows: what it says, what a checksum shows, and never the advice to switch a protection off.
+const warn = pages['index.html'].match(/<h3 id="warning">[\s\S]*?<p class="which">/)[0];
+ok(warn.includes('The files are not signed.') && warn.includes('Leave your protections on.') && warn.includes('That doesn’t show who built it.') && warn.includes('Please don’t switch a protection off for it.') && !/(turn|switch) (off|SmartScreen)|disable/i.test(warn), 'the page says the files are unsigned, and asks nobody to switch a protection off');
 ok([...pages['index.html'].matchAll(/ data-pc>([^<]*)</g)].every((m) => m[1] === 'Download Windows installer'), 'the installer buttons have one name');
 ok(/class="other">Free and open source\. <a href="https:\/\/openiteration\.github\.io\/PerfLimiter\/\?platform=mac">Looking for Mac\?<\/a>/.test(hero), 'everybody finds the way to the Mac download, without a script');
 

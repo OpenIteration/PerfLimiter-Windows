@@ -14,32 +14,27 @@ Three kinds of evidence are kept apart, here and in the [compatibility list](COM
 
 There are tags `v0.4.0-preview.1`, `v0.4.0-preview.2` and `v0.4.0-preview.3`, but nothing was published from them. [The run of the first](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52075266687) failed at one check, and the repeat of that job at another one, both with the x64 program on Windows 11 on Arm. The processor use *before* any limit was too low (60.7%, needed: over 70%); the limits themselves held. In the repeat the memory went between 190 and 201 MB during 1,600 page changes, while the program’s own objects did not grow. [The run of the second](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52080464035) was refused because the program still named itself preview.1, and the processor use before any limit was too low again (54.8%, with limits that held). [The run of the third](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52084593144) failed at two checks on Windows 11 on Arm: the processor use after a limit was released (53.6%), and a new start right after a crash. On these new machines Windows installs OneDrive by itself in the first minutes, seen in the same run on another Arm machine. The second failure also fits a fault in the program: a copy that started while Windows was still clearing up the crashed one ended without a word. It now waits up to 3 seconds for that and takes its place. Since then the checks there begin only when Windows has finished with that, the measurements without a limit wait up to two minutes for a quiet moment, and the memory check measures again before it fails. All limits are the same.
 
-**[The run that publishes this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.4)** is the proof. It tests the commit of the tag itself, on all machines named above, and publishes the files only if no check failed. If that page shows no run, the version isn’t published yet. What a machine can’t do is printed there as `SKIPPED`, with the reason.
-
-No figures are copied here yet: they exist only once that run has ended.
-
-<!-- RESULTS 0.4.0-preview.4. When the run of the tag has ended: put its figures into this table, move the table out of this comment, and remove the paragraph above it, "No figures …". Copy from that run only, and write down what was SKIPPED or not reached, too. scripts/release.py refuses a tag while "to be filled in after the run" stands outside a comment.
+**[The run that published this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52094383241)**, 27 December 2026, is the proof. It tested the commit of the tag itself, `2a296d8`, on all machines named above. No check failed. The figures below are from that run only.
 
 | What | Windows 11 on Arm | Windows Server 2025 | Windows Server 2022 |
 | --- | --- | --- | --- |
-| Run and commit | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Checks of the test program: passed, failed | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| The same for the Arm64 program (Windows 11 on Arm), and for the x86 one (Windows Server 2025) | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Making the files, and the shipped file | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| The finished installer: passed, failed, skipped | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| `PerfLimiter-Setup.exe`: first installation, which program it chose | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Update from 0.2.0-preview.3, settings kept | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Update from 0.3.0-preview.1, settings kept | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Update that doesn’t start: the earlier program is back | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| The window at 100, 125, 150, 175 and 200% scaling | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| The way of an update inside the app, with made-up answers in place of GitHub’s | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Graphics levels, and drawing without the graphics card | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Uninstall leaves Windows as it was | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Printed as `SKIPPED`, or not reached | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| Checks of the x64 test program: passed, failed | 1,113, 0 | 1,123, 0 | 1,121, 0 |
+| The same for the Arm64 program (Windows 11 on Arm), and for the x86 one (Windows Server 2025) | Arm64: 1,119, 0 | x86: 1,123, 0 | – |
+| Making the files, and the shipped file | passed | passed; these files are published | passed |
+| The finished installer: passed, failed, skipped | 143, 0, 6 | 143, 0, 7 | 143, 0, 7 |
+| `PerfLimiter-Setup.exe`: first installation, which program it chose | Arm64 | x64 | x64 |
+| Update from 0.2.0-preview.3, settings kept | passed | passed | passed |
+| Update from 0.3.0-preview.1, settings kept | passed | passed | passed |
+| Update that doesn’t start: the earlier program is back | passed | passed | passed |
+| The window at 100, 125, 150 and 175% scaling | passed | passed | passed |
+| The way of an update inside the app, with made-up answers in place of GitHub’s | passed | passed | passed |
+| Graphics levels, and drawing without the graphics card | passed | passed | passed; the see-through background doesn’t exist there |
+| Uninstall leaves nothing behind | passed | passed | passed |
+| Processor use of a test app: free, limit 20%, limit 45%, released | x64: 94.4%, 21.4%, 45.0%, 97.2%. Arm64: 98.2%, 21.6%, 45.7%, 96.8% | 97.4%, 20.0%, 45.5%, 97.5% | 100.0%, 20.6%, 46.5%, 99.8% |
 
--->
+**Not tested there**, and printed as `SKIPPED`: 200% scaling (these screens offer up to 175%), sleep and restart, several screens, real graphics cards, batteries, fans and controllers, Windows 10 and 32-bit Windows, and the SmartScreen warning. On the two servers also a saved profile without administrator rights, because Windows refuses its own tool there; it passed on Windows 11. On Windows 11 on Arm a part of the small tray panel was not looked at, because the panel lost the focus: that is why fewer checks are counted there. All of it passed on the two servers.
 
-These can’t be answered by those machines, whatever the run says: Windows 10, 32-bit Windows and Windows before version 1903 (whether the installer’s message appears there), an ordinary Windows 11 on Intel or AMD, and any physical PC.
+These can’t be answered by those machines at all: Windows 10, 32-bit Windows and Windows before version 1903 (whether the installer’s message appears there), an ordinary Windows 11 on Intel or AMD, and any physical PC.
 
 ## Test it on your PC in 10 minutes
 

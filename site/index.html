@@ -33,10 +33,10 @@
  "url": "https://openiteration.github.io/PerfLimiter-Windows/",
  "image": "https://openiteration.github.io/PerfLimiter-Windows/assets/img/overview.png",
  "applicationCategory": "UtilitiesApplication",
- "operatingSystem": "Windows 11, or Windows 10 1903 and later",
- "processorRequirements": "x64",
- "softwareVersion": "0.3.0-preview.1",
- "downloadUrl": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe",
+ "operatingSystem": "Windows 11, or on Intel and AMD also Windows 10 1903 and later",
+ "processorRequirements": "x64 and ARM64",
+ "softwareVersion": "0.4.0-preview.4",
+ "downloadUrl": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Setup.exe",
  "isAccessibleForFree": true,
  "license": "https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/LICENSE",
  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -120,12 +120,12 @@
     <p class="kicker"><svg class="panes" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M1 1h8v8H1zM11 1h8v8h-8zM1 11h8v8H1zM11 11h8v8h-8z"/></svg>PerfLimiter for Windows</p>
     <h1 id="hero-title" tabindex="-1">Your PC. <br>Your limits.</h1>
     <p class="lead">For gamers, creators and anyone with long jobs. Hold a background app for 15 minutes at half the processor, then put everything back with one click.</p>
-    <div class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe" data-pc>Download Windows installer</a>
-      <a class="tour-link zip-link" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64.zip" data-zip>Portable ZIP</a>
+    <div class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Setup.exe" data-pc>Download Windows installer</a>
+      <a class="tour-link zip-link" href="#zips" data-zip>Portable ZIPs</a>
       <span class="tour-links"><a class="tour-link" href="#budget">Try a timed limit</a>
       <a class="tour-link" href="#full-speed" data-watch>Watch full speed</a>
       <a class="tour-link" href="#chapters" data-index>Explore the tour</a></span></div>
-    <p class="facts">Version 0.3.0-preview.1 · x64 · Windows 11, or Windows 10 1903 and later</p>
+    <p class="facts">Version 0.4.0-preview.4 · x64 and ARM64 · Windows 11, or on Intel and AMD also Windows 10 1903 and later</p>
     <p class="note">Unsigned preview, tested on virtual machines only. <a href="#download">Install and verify</a></p>
     <p class="other">Free and open source. <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Looking for Mac?</a></p>
     <figure class="sheet"><figcaption>The app’s own window, on a virtual Windows 11 PC.</figcaption>
@@ -429,30 +429,37 @@
   <figure><img src="./assets/img/goals.png" alt="The Goals page with Local AI, Build, Gaming, Quiet, Video export and Battery deadline. Local AI is chosen, and a list shows what it would change, what it costs and when it ends. Nothing is started yet." width="994" height="697" loading="lazy"><figcaption>Goals: every change, its cost and its end, before it starts.</figcaption></figure>
   <figure><img src="./assets/img/replay.png" alt="The Replay page at a moment 9 seconds ago, with short graphs of CPU and memory and a time cursor. A banner says: Recorded readings. Nothing here changes a setting." width="1006" height="713" loading="lazy"><figcaption>Replay: look back through the past hour. PerfLimiter had run for about a minute here.</figcaption></figure>
   <figure><img src="./assets/img/pc.png" alt="The This PC page: CPU use and speed can be read, CPU limits can be changed, and CPU power, temperature, graphics and fans are not available, each with the reason." width="994" height="697" loading="lazy"><figcaption>What works on your PC, and why something doesn’t.</figcaption></figure>
-  <p class="shots-note">Pictures from the automated tests on a virtual Windows 11 machine. It has no graphics card and no battery, so those readings are missing.</p>
+  <p class="shots-note">Pictures from the automated tests on a virtual Windows 11 machine. It has no graphics card and no battery, so those readings are missing. They were taken with the version before, so some words may differ now.</p>
   <p class="shots-note">The app can also compare your own measurements of a local AI model, and Ctrl+K finds a page, a control or a running app. <a class="more" href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/CHANGELOG.md">What is new</a></p>
 </section>
 <section class="download-pc paper" id="download" aria-labelledby="download-title">
   <div class="wrap download-grid">
     <div>
-      <p class="kicker" id="pc-version">Windows preview <span>0.3.0-preview.1</span></p>
+      <p class="kicker" id="pc-version">Windows preview <span>0.4.0-preview.4</span></p>
       <h2 id="download-title">Get PerfLimiter<br>for Windows.</h2>
-      <p class="platform">Windows 11, or Windows 10 version 1903 and later<br>Package for 64-bit Intel and AMD (x64). Nothing else to install.</p>
-      <p class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe" data-pc>Download Windows installer</a>
-        <a class="btn btn-quiet btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64.zip">Portable ZIP</a></p>
-      <p class="download-links"><a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/tag/v0.3.0-preview.1">Release notes</a> <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Mac edition</a></p>
+      <p class="platform">Windows 11, or on Intel and AMD also Windows 10 version 1903 and later, 64-bit.<br>Windows 10 on Arm can only work if .NET Framework 4.8.1 has been installed, and is untested.<br>One installer for Intel, AMD and Arm. It picks the right program by itself.</p>
+      <p class="actions"><a class="btn btn-primary btn-lg" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Setup.exe" data-pc>Download Windows installer</a></p>
+      <p class="platform">Installs for you only, without administrator rights and without a network. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/DEPENDENCIES.md">Nothing else to install</a>.</p>
+      <h3 id="zips">Without an installer</h3>
+      <p class="platform">The same program as a ZIP. If you don’t know which one fits, take the installer.</p>
+      <p class="actions zips"><a class="btn btn-quiet" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-x64.zip">ZIP for Intel and AMD</a>
+        <a class="btn btn-quiet" href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-arm64.zip">ZIP for Windows 11 on Arm</a></p>
+      <p class="platform">The one for Arm needs .NET Framework 4.8.1, which is part of Windows 11 since version 22H2.</p>
+      <p class="download-links"><a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/tag/v0.4.0-preview.4">Release notes</a> <a href="https://openiteration.github.io/PerfLimiter/?platform=mac">Mac edition</a></p>
     </div>
     <div class="install">
-      <h3>Before you open the app</h3>
-      <p>This preview isn’t signed with a paid certificate, so Windows may warn you about an unknown publisher. Leave your security protections on and only run software you trust.</p>
-      <p>To check a download, run <code>Get-FileHash</code> on it in PowerShell and compare the result.</p>
-      <p class="which">Installer <a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe.sha256">SHA-256</a></p>
-      <div class="checksum"><code>29958c0f0c4c1bf26f41efb4c94c8aef76ccb1aa5ccea3eb7f02841a3e84945a</code><button type="button" class="copy-hash" data-what="Installer" hidden>Copy installer hash</button></div>
-      <p class="which">Portable ZIP <a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64.zip.sha256">SHA-256</a></p>
-      <div class="checksum"><code>b47539ec1fc679d094b6a09070638d07324517705dc653a55124709932ec21fc</code><button type="button" class="copy-hash" data-what="ZIP" hidden>Copy ZIP hash</button></div>
+      <h3 id="warning">If Windows warns you</h3>
+      <p><strong>The files are not signed.</strong> A certificate costs money, so Windows can’t tell you who made them. SmartScreen may say “Windows protected your PC” and name an unknown publisher. For an unsigned file that is the right reaction. Your browser may hold the download back first and say that the file isn’t commonly downloaded. You can keep it to check it, but don’t open it before that. Leave your protections on.</p>
+      <p>Check the file first. Run <code>Get-FileHash</code> on it in PowerShell and compare the result with the one below. Capital and small letters don’t matter. If they differ, delete the file. If they are the same, you have the file that was published in our GitHub release. That doesn’t show who built it.</p>
+      <p>Whether you trust it is then your decision. <strong>More info</strong> in the warning shows a button to run this one file. Some PCs don’t offer it, for example with Smart App Control or when a company manages them. This preview then doesn’t run there. Please don’t switch a protection off for it.</p>
+      <p class="which">Installer <a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Setup.exe.sha256">SHA-256</a></p>
+      <div class="checksum"><code>1ea34aa1240435978577eee4ee14516e6db7b3c91e03e5e7fe902032ab8ff6ef</code><button type="button" class="copy-hash" data-what="Installer" hidden>Copy installer hash</button></div>
+      <p class="which">ZIP for Intel and AMD <a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-x64.zip.sha256">SHA-256</a></p>
+      <div class="checksum"><code>85575fffc3b1f1ad46bbd897986b5be0d5c6a9194f57462d223f48c3a55d307d</code><button type="button" class="copy-hash" data-what="x64 ZIP" hidden>Copy x64 ZIP hash</button></div>
+      <p class="which">ZIP for Arm <a href="https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-arm64.zip.sha256">SHA-256</a></p>
+      <div class="checksum"><code>7fa0b9bdec7b5ef6e43bb782c027bcef37ed2e558e4bdc88980c194bff229cf8</code><button type="button" class="copy-hash" data-what="Arm ZIP" hidden>Copy Arm ZIP hash</button></div>
       <p class="sr" role="status" id="copy-said"></p>
-      <p>The installer needs no administrator rights. For the ZIP, extract it and open <strong>PerfLimiter.exe</strong>.</p>
-      <p class="tested"><a href="https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52042939158">Automated checks</a> passed on virtual machines with Windows 11, Server 2025 and Server 2022. Windows 10 and physical PCs still need testing. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md">What is tested</a>.</p>
+      <p>For a ZIP, extract it and open <strong>PerfLimiter.exe</strong>.</p>
       <h3 id="uninstall">Uninstalling</h3>
       <h4>If you used the installer</h4>
       <p>In Windows Settings, open <strong>Apps</strong>, then <strong>Installed apps</strong> (on Windows 10: <strong>Apps &amp; features</strong>). Choose <strong>PerfLimiter</strong> and <strong>Uninstall</strong>. A running PerfLimiter is first told to put your Windows settings back and quit. The uninstaller then removes the program, its Start menu shortcut, its start-with-Windows entry and your PerfLimiter settings and saved rules.</p>
@@ -460,10 +467,27 @@
       <ol>
         <li>If <strong>Release everything</strong> on the overview isn’t greyed out, press it and wait for <strong>Everything is back to normal.</strong> If you get a different message, don’t delete anything yet.</li>
         <li>If you switched on <strong>Start with Windows</strong> on the Settings page, switch it off.</li>
-        <li>Right-click the icon next to the clock and choose <strong>Quit</strong>.</li>
+        <li>Right-click the icon next to the clock, or behind the small arrow (^) there, and choose <strong>Quit</strong>.</li>
         <li>Delete the files you extracted: <code>PerfLimiter.exe</code>, <code>LICENSE</code> and <code>README.md</code>.</li>
         <li>To remove your settings and saved rules too, delete the folder <code>%LOCALAPPDATA%\PerfLimiter</code>. The installed version uses the same folder.</li>
       </ol>
+    </div>
+    <div class="compat" id="tested-on">
+      <h3>What was tried, and on what</h3>
+      <p>No physical PC was tested so far. A virtual machine runs real Windows on a computer that is itself simulated: it has no graphics card, battery or fan. “Simulated” means that only the logic ran, with a made-up device.</p>
+      <table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Windows or feature</th><th scope="col" role="columnheader">Physical PC</th><th scope="col" role="columnheader">Virtual machine</th><th scope="col" role="columnheader">Simulated</th></tr></thead><tbody role="rowgroup">
+        <tr role="row"><th scope="row" role="rowheader">Windows 11 on Intel or AMD</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Automated checks on Windows Server 2025, which has the same base</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Windows 11 on Arm</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Automated checks</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Windows 10, version 1903 and later</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Not tested</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Installing, updating, uninstalling</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Automated checks</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Limits for apps, and putting everything back</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Automated checks, also after a crash</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">What a limit does to heat, noise and battery time</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Not possible</td><td role="cell" data-on="Simulated">–</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Graphics cards, and the NVIDIA power limit</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Not possible</td><td role="cell" data-on="Simulated">With a made-up card</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">Batteries, sleep and fan controllers</th><td role="cell" data-on="Physical PC">Not tested</td><td role="cell" data-on="Virtual machine">Not possible</td><td role="cell" data-on="Simulated">With made-up devices</td></tr>
+        <tr role="row"><th scope="row" role="rowheader">32-bit Windows, and Windows before 1903</th><td role="cell" data-on="Physical PC">Not supported</td><td role="cell" data-on="Virtual machine">Not supported</td><td role="cell" data-on="Simulated">–</td></tr>
+      </tbody></table>
+      <p class="tested">A version is published only after its <a href="https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52094383241">automated checks</a> on virtual machines with Windows 11 on Arm, Server 2025 and Server 2022. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#results-for-040-preview4">Results in detail</a>. Windows 10 and physical PCs still need testing. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md">Full list</a>.</p>
+      <p class="tested"><strong>Have a PC and 10 minutes?</strong> <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#test-it-on-your-pc-in-10-minutes">This short test</a> needs no special knowledge and helps most. Sending it needs a free GitHub account.</p>
     </div>
   </div>
 </section>
@@ -474,7 +498,8 @@
   <details><summary>Why is there no CPU temperature on my PC?</summary><p>Windows gives programs no processor temperature without a special driver. PerfLimiter installs none. Some PCs report a thermal zone of the mainboard. It is shown under that name.</p></details>
   <details><summary>Does it make my PC faster?</summary><p>Limits make things slower on purpose, for less heat, less noise or room for other work. Gaming asks the processor to raise its speed sooner. The maker’s limits stay in force, and the gain depends on your PC.</p></details>
   <details><summary>What happens when I quit?</summary><p>Every limit ends and your Windows settings go back. If you changed one of them yourself in the meantime, your choice stays.</p></details>
-  <details><summary>Does it send anything?</summary><p>No accounts, no tracking. The update check is off until you switch it on. It then asks GitHub for the list of versions once a day and downloads nothing. This page checks your platform inside your browser only.</p></details>
+  <details><summary>Does it send anything?</summary><p>No accounts, no tracking. The daily look for updates is off until you switch it on. It then asks GitHub for the list of versions when PerfLimiter starts, at most once a day. Check now asks once, when you press it. If you used the installer, a new version is downloaded only after you press its button, and opens only if its checksums match those on GitHub. A portable copy only opens the link to the new ZIP in your browser: check that file yourself. This page checks your platform inside your browser only.</p></details>
+  <details><summary>Do I have to install anything else?</summary><p>No. Windows 11, and on Intel and AMD also Windows 10 since version 1903, already contain what it uses, .NET Framework 4.8. Only Windows 10 on Arm doesn’t: it would need .NET Framework 4.8.1, and is untested. So the installer adds no runtime and no driver, and downloads nothing. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/DEPENDENCIES.md">The complete list</a></p></details>
   <details><summary>How can I share feedback?</summary><p><a href="https://github.com/OpenIteration/PerfLimiter-Windows/issues/new">Open a GitHub issue</a> and paste the report from the This PC page. It contains no names, serial numbers or file paths.</p></details>
 </section>
 </main>

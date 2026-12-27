@@ -1,19 +1,19 @@
 {
  "product": "PerfLimiter for Windows",
  "repository": "OpenIteration/PerfLimiter-Windows",
- "version": "0.3.0-preview.1",
- "tag": "v0.3.0-preview.1",
- "commit": "2e3f98f3fd7e27957955406b181f808f4f1b493b",
+ "version": "0.4.0-preview.4",
+ "tag": "v0.4.0-preview.4",
+ "commit": "2a296d8217b46d15a5ffecebd762608c33323ef9",
  "channel": "preview",
- "published": "2026-12-27T02:25:44Z",
- "platform": "Windows 11, or Windows 10 1903 and later",
- "architecture": "x64",
+ "published": "2026-12-27T10:37:07Z",
+ "platform": "Windows 11, or on Intel and AMD also Windows 10 1903 and later",
+ "architecture": "x64 and ARM64",
  "signed": false,
  "tests": {
-  "run": 52042939158,
-  "commit": "2e3f98f3fd7e27957955406b181f808f4f1b493b",
+  "run": 52094383241,
+  "commit": "2a296d8217b46d15a5ffecebd762608c33323ef9",
   "on": [
-   "Windows 11 (virtual, Arm, through emulation)",
+   "Windows 11 (virtual, Arm)",
    "Windows Server 2025 (virtual)",
    "Windows Server 2022 (virtual)"
   ],
@@ -25,17 +25,24 @@
  "files": [
   {
    "kind": "installer",
-   "name": "PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe",
-   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe",
-   "size": 2269841,
-   "sha256": "29958c0f0c4c1bf26f41efb4c94c8aef76ccb1aa5ccea3eb7f02841a3e84945a"
+   "name": "PerfLimiter-Setup.exe",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Setup.exe",
+   "size": 2915407,
+   "sha256": "1ea34aa1240435978577eee4ee14516e6db7b3c91e03e5e7fe902032ab8ff6ef"
   },
   {
    "kind": "portable",
-   "name": "PerfLimiter-Windows-0.3.0-preview.1-x64.zip",
-   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64.zip",
-   "size": 242883,
-   "sha256": "b47539ec1fc679d094b6a09070638d07324517705dc653a55124709932ec21fc"
+   "name": "PerfLimiter-Windows-0.4.0-preview.4-x64.zip",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-x64.zip",
+   "size": 263595,
+   "sha256": "85575fffc3b1f1ad46bbd897986b5be0d5c6a9194f57462d223f48c3a55d307d"
+  },
+  {
+   "kind": "portable-arm64",
+   "name": "PerfLimiter-Windows-0.4.0-preview.4-arm64.zip",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.4.0-preview.4/PerfLimiter-Windows-0.4.0-preview.4-arm64.zip",
+   "size": 263589,
+   "sha256": "7fa0b9bdec7b5ef6e43bb782c027bcef37ed2e558e4bdc88980c194bff229cf8"
   }
  ]
 }
