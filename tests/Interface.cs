@@ -141,7 +141,7 @@ namespace PerfLimiter.Tests
             return true;
         }
         // Something of Windows may lie over the app, such as an open Start menu. Such a picture would prove nothing.
-        static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
+        internal static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
         {
             IntPtr h = d.Invoke(() => new WindowInteropHelper(w).Handle); for (int i = 0; i < 10; i++)
             {

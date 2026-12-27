@@ -149,7 +149,9 @@ namespace PerfLimiter.Tests
             d.Invoke(() => s.SetTheme(theme));
 
             // Search. Every result either puts the focus on its real control or says why it can't.
-            d.Invoke(() => { w.Activate(); w.Go("replay"); w.UpdateLayout(); All<Lanes>(w).First().Focus(); }); Thread.Sleep(300); IInputElement had = d.Invoke(() => Keyboard.FocusedElement); Palette p = null; d.Invoke(() => { p = Palette.Ask(w, s.Engine); }); Thread.Sleep(500);
+            d.Invoke(() => { w.Activate(); w.Go("replay"); w.UpdateLayout(); All<Lanes>(w).First().Focus(); }); Thread.Sleep(300); IInputElement had = d.Invoke(() => Keyboard.FocusedElement);
+            if (had == null) { Interface.InFront(w, d, "search"); d.Invoke(() => All<Lanes>(w).First().Focus()); Thread.Sleep(300); had = d.Invoke(() => Keyboard.FocusedElement); }      // no focus to give back while another window has the keyboard
+            Palette p = null; d.Invoke(() => { p = Palette.Ask(w, s.Engine); }); Thread.Sleep(500);
             d.Invoke(() => { names(p, "search"); All<TextBox>(p).First().Text = "limit"; }); Thread.Sleep(300); shoot(p, d, "search"); d.Invoke(() => Press(p, Key.Escape)); Thread.Sleep(300);
             Checks.Is(had != null && d.Invoke(() => !p.IsVisible && ReferenceEquals(Keyboard.FocusedElement, had)), "search: Esc closes it and gives the focus back", d.Invoke(() => Keyboard.FocusedElement?.GetType().Name));
             d.Invoke(() => { p = Palette.Ask(w, s.Engine);  }); Thread.Sleep(300); d.Invoke(() => { All<TextBox>(p).First().Text = "maximum processor"; Press(p, Key.Enter); }); Thread.Sleep(300);
