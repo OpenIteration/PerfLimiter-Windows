@@ -8,17 +8,17 @@ Three kinds of evidence are kept apart, here and in the [compatibility list](COM
 - **Virtual machine**: a check ran on real Windows, on a computer that is itself simulated. It has no real graphics card, battery, fan or sleep.
 - **Simulated**: only the logic ran, with a described or made-up device.
 
-## Results for 0.4.0-preview.3
+## Results for 0.4.0-preview.4
 
 **This is the only place where the results of this version are written.** Every other page points here.
 
-There are tags `v0.4.0-preview.1` and `v0.4.0-preview.2`, but nothing was published from them. [The run of the first](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52075266687) failed at one check, and the repeat of that job at another one, both with the x64 program on Windows 11 on Arm. The processor use *before* any limit was too low (60.7%, needed: over 70%); the limits themselves held. In the repeat the memory went between 190 and 201 MB during 1,600 page changes, while the program’s own objects did not grow. [The run of the second](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52080464035) was refused because the program still named itself preview.1, and the processor use before any limit was too low again (54.8%, with limits that held). Since then the first check waits up to two minutes for a quiet moment, and the second one measures again before it fails, both under the same limits.
+There are tags `v0.4.0-preview.1`, `v0.4.0-preview.2` and `v0.4.0-preview.3`, but nothing was published from them. [The run of the first](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52075266687) failed at one check, and the repeat of that job at another one, both with the x64 program on Windows 11 on Arm. The processor use *before* any limit was too low (60.7%, needed: over 70%); the limits themselves held. In the repeat the memory went between 190 and 201 MB during 1,600 page changes, while the program’s own objects did not grow. [The run of the second](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52080464035) was refused because the program still named itself preview.1, and the processor use before any limit was too low again (54.8%, with limits that held). [The run of the third](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52084593144) failed at two checks on Windows 11 on Arm: the processor use after a limit was released (53.6%), and a new start right after a crash. On these new machines Windows installs OneDrive by itself in the first minutes, seen in the same run on another Arm machine. The second failure also fits a fault in the program: a copy that started while Windows was still clearing up the crashed one ended without a word. It now waits up to 3 seconds for that and takes its place. Since then the checks there begin only when Windows has finished with that, the measurements without a limit wait up to two minutes for a quiet moment, and the memory check measures again before it fails. All limits are the same.
 
-**[The run that publishes this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.3)** is the proof. It tests the commit of the tag itself, on all machines named above, and publishes the files only if no check failed. If that page shows no run, the version isn’t published yet. What a machine can’t do is printed there as `SKIPPED`, with the reason.
+**[The run that publishes this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.4)** is the proof. It tests the commit of the tag itself, on all machines named above, and publishes the files only if no check failed. If that page shows no run, the version isn’t published yet. What a machine can’t do is printed there as `SKIPPED`, with the reason.
 
 No figures are copied here yet: they exist only once that run has ended.
 
-<!-- RESULTS 0.4.0-preview.3. When the run of the tag has ended: put its figures into this table, move the table out of this comment, and remove the paragraph above it, "No figures …". Copy from that run only, and write down what was SKIPPED or not reached, too. scripts/release.py refuses a tag while "to be filled in after the run" stands outside a comment.
+<!-- RESULTS 0.4.0-preview.4. When the run of the tag has ended: put its figures into this table, move the table out of this comment, and remove the paragraph above it, "No figures …". Copy from that run only, and write down what was SKIPPED or not reached, too. scripts/release.py refuses a tag while "to be filled in after the run" stands outside a comment.
 
 | What | Windows 11 on Arm | Windows Server 2025 | Windows Server 2022 |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ One such form counts as a tested physical PC for the steps it answers, and for n
 
 ## Results of 0.3.0-preview.1, the version before
 
-Everything from here to “What is not tested” is about 0.3.0-preview.1. It says nothing about files that are new in 0.4.0-preview.3.
+Everything from here to “What is not tested” is about 0.3.0-preview.1. It says nothing about files that are new in 0.4.0-preview.4.
 
 **[The last run that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093)**, 26 December 2026: 933 checks by the test program on Windows 11, 935 on Windows Server 2025 and 935 on Windows Server 2022, then 19 checks of the shipped file, the upgrade and the installer on each. All passed, and nothing was printed as `SKIPPED`. On Windows 11 two checks of the small panel were not reached, because the panel lost the focus: that a refusal stays through the next readings, and that it goes with the next choice. Both passed on the two servers, and on Windows 11 in the run before. The figures below are from this run.
 
@@ -201,9 +201,9 @@ In the same run one picture on Windows Server 2022 did not count, because the ap
 - The question of the uninstaller when settings can’t be put back, and cancelling an uninstall or an update while a setting can’t be put back.
 - **Without administrator rights.** The two parts that need them are to be printed as `SKIPPED`. The test machines always have these rights.
 
-## What is new in 0.4.0-preview.3, and how it is checked
+## What is new in 0.4.0-preview.4, and how it is checked
 
-Whether these passed stands in [the results](#results-for-040-preview3) only.
+Whether these passed stands in [the results](#results-for-040-preview4) only.
 
 - **Three programs from one source.** x64, Arm64 and x86 are built, and each has its own test program. The x86 one is tested on 64-bit Windows only and is not published.
 - **The installer.** Which program it chooses, first installation, update over 0.2.0-preview.3 and 0.3.0-preview.1, an update whose program doesn’t start, one that is killed half way, too little space on the disk, and uninstalling. Cancelling has no check yet.

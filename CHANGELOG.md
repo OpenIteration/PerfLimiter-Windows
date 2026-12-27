@@ -2,9 +2,9 @@
 
 Notes of earlier versions are on the [releases page](https://github.com/OpenIteration/PerfLimiter-Windows/releases).
 
-## 0.4.0-preview.3
+## 0.4.0-preview.4
 
-**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview3).
+**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview4).
 
 ### What you can do now
 
@@ -19,6 +19,8 @@ Notes of earlier versions are on the [releases page](https://github.com/OpenIter
 - **An update that doesn’t start is taken back.** The installer tries the new program before it finishes, and otherwise puts the earlier one back.
 - **The graphics step down by themselves** when drawing takes too long, over remote desktop, while saving battery, and when Windows’ animations are off.
 - **32-bit Windows and Windows before version 1903** get a clear message from the installer, and nothing is changed.
+
+- **Starting PerfLimiter right after a crash works.** Before, the new copy could end without a word while Windows was still clearing up the old one.
 
 ### For people who look closer
 

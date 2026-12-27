@@ -46,7 +46,7 @@ jobs:
           - { os: windows-11-arm, arch: arm64 }      # the ARM64 program, without emulation
           - { os: windows-2025, arch: x86 }          # the 32-bit program on 64-bit Windows. It is tested, but not shipped
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -57,6 +57,18 @@ jobs:
         run: |
           Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Wait until Windows has finished setting up this new machine
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          # In its first minutes Windows installs OneDrive and more, which took half of the processor away from the checks.
+          $clock = [Diagnostics.Stopwatch]::StartNew(); $quiet = 0
+          while ($quiet -lt 5 -and $clock.Elapsed.TotalSeconds -lt 240) {
+            $busy = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
+            if ($busy -lt 25 -and !(Get-Process OneDriveSetup -ErrorAction SilentlyContinue)) { $quiet++ } else { $quiet = 0 }
+            Start-Sleep 3
+          }
+          'quiet: {0}, after {1:0} s' -f ($quiet -ge 5), $clock.Elapsed.TotalSeconds
       - name: Build and test
         shell: pwsh
         env:
@@ -80,7 +92,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -91,6 +103,18 @@ jobs:
         run: |
           Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Wait until Windows has finished setting up this new machine
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          # In its first minutes Windows installs OneDrive and more, which took half of the processor away from the checks.
+          $clock = [Diagnostics.Stopwatch]::StartNew(); $quiet = 0
+          while ($quiet -lt 5 -and $clock.Elapsed.TotalSeconds -lt 240) {
+            $busy = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
+            if ($busy -lt 25 -and !(Get-Process OneDriveSetup -ErrorAction SilentlyContinue)) { $quiet++ } else { $quiet = 0 }
+            Start-Sleep 3
+          }
+          'quiet: {0}, after {1:0} s' -f ($quiet -ge 5), $clock.Elapsed.TotalSeconds
       - name: Fetch the earlier versions that the upgrade check starts from
         run: git fetch --depth 1 origin tag v0.2.0-preview.3 tag v0.3.0-preview.1
       - name: Build and package
@@ -114,7 +138,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -131,6 +155,18 @@ jobs:
         run: |
           Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Wait until Windows has finished setting up this new machine
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          # In its first minutes Windows installs OneDrive and more, which took half of the processor away from the checks.
+          $clock = [Diagnostics.Stopwatch]::StartNew(); $quiet = 0
+          while ($quiet -lt 5 -and $clock.Elapsed.TotalSeconds -lt 240) {
+            $busy = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
+            if ($busy -lt 25 -and !(Get-Process OneDriveSetup -ErrorAction SilentlyContinue)) { $quiet++ } else { $quiet = 0 }
+            Start-Sleep 3
+          }
+          'quiet: {0}, after {1:0} s' -f ($quiet -ge 5), $clock.Elapsed.TotalSeconds
       - name: Install, update, break, repair and remove it
         shell: powershell
         run: ./tests/installer.ps1 -Package dist -Evidence evidence -DisposableMachine

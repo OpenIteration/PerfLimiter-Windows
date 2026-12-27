@@ -5,7 +5,7 @@ One row for each thing a person can do or see. It is here so that no change drop
 **Evidence**
 
 - **VM**: its check passed on 26 December 2026 in [the last run of 0.3.0-preview.1 that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093), on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual.
-- **0.4.0**: new or changed in 0.4.0-preview.3. [Its results](TESTING.md#results-for-040-preview3) stand in one place, not here.
+- **0.4.0**: new or changed in 0.4.0-preview.4. [Its results](TESTING.md#results-for-040-preview4) stand in one place, not here.
 - **Simulated**: only the logic ran, with described or made-up devices.
 - **Untested**: nobody has seen it work.
 
@@ -16,7 +16,7 @@ No row has evidence from a physical PC. [How it is tested](TESTING.md) and the [
 - *Works*: every check named in the row passed there. A part that no check covers is named under Evidence.
 - *Simulation only*: every check named in the row passed there, but with described or made-up devices. Nobody has seen it with a real one.
 - *No check*: it is in the app, and nobody has written a check for it.
-- *Check waits*: a check named in the row failed there, or the feature is new or was changed since. After the run of 0.4.0-preview.3 these rows get their new state.
+- *Check waits*: a check named in the row failed there, or the feature is new or was changed since. After the run of 0.4.0-preview.4 these rows get their new state.
 - *Locked*: it can't be used in this version.
 
 Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAPPDATA%\PerfLimiter`. “Any PC” means Windows 11 on Intel, AMD or Arm, or Windows 10 1903 and later on Intel or AMD, 64-bit.

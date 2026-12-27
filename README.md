@@ -2,7 +2,7 @@
 
 See what your PC is doing, limit one app or the whole processor, and put everything back with one click. Free, open source, nothing else to install. It lives next to the clock, where a small panel shows what is changed and lets you end each thing by itself.
 
-**Version 0.4.0-preview.3 is an unsigned preview.** Its automated tests run on virtual machines only, and its files are published only after a run of exactly the published commit in which no test failed: [that run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.3), and [what it covers](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#results-for-040-preview3). It has not been tried on Windows 10 or on any physical PC yet, so no real NVIDIA card, battery, sleep or fan controller was tested. [What is tested and what isn’t](docs/COMPATIBILITY.md) · [What is new](CHANGELOG.md)
+**Version 0.4.0-preview.4 is an unsigned preview.** Its automated tests run on virtual machines only, and its files are published only after a run of exactly the published commit in which no test failed: [that run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.4), and [what it covers](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#results-for-040-preview4). It has not been tried on Windows 10 or on any physical PC yet, so no real NVIDIA card, battery, sleep or fan controller was tested. [What is tested and what isn’t](docs/COMPATIBILITY.md) · [What is new](CHANGELOG.md)
 
 [Download](https://github.com/OpenIteration/PerfLimiter-Windows/releases) · [Website](https://openiteration.github.io/PerfLimiter-Windows/) · [Test it on your PC in 10 minutes](docs/TESTING.md#test-it-on-your-pc-in-10-minutes) · [Report a problem](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new)
 
@@ -34,8 +34,8 @@ Windows 11, or on Intel and AMD also Windows 10 version 1903 and later, 64-bit. 
 | File | For |
 | --- | --- |
 | **`PerfLimiter-Setup.exe`** | Everybody. One installer for Intel, AMD and Arm PCs; it picks the right program by itself |
-| `PerfLimiter-Windows-0.4.0-preview.3-x64.zip` | The program without an installer, for Intel and AMD |
-| `PerfLimiter-Windows-0.4.0-preview.3-arm64.zip` | The program without an installer, for Windows 11 on Arm with .NET Framework 4.8.1 |
+| `PerfLimiter-Windows-0.4.0-preview.4-x64.zip` | The program without an installer, for Intel and AMD |
+| `PerfLimiter-Windows-0.4.0-preview.4-arm64.zip` | The program without an installer, for Windows 11 on Arm with .NET Framework 4.8.1 |
 
 - **Installer:** open it and follow it. It installs for you only, needs no administrator rights and works without a network. It also updates 0.2.0-preview.3 and 0.3.0-preview.1 and keeps your settings. Uninstall it in Windows Settings. That also deletes your settings and saved rules in `%LOCALAPPDATA%\PerfLimiter`, which a portable copy uses too. Copy that folder first if you want to keep them.
 - **Portable:** extract the ZIP inside your own user folder, for example in Downloads, and open `PerfLimiter.exe`. In a folder directly on a drive, other accounts of the PC can usually change the files. To update it, choose **Quit** first, then put the new `PerfLimiter.exe` where the old one is. Your settings stay.

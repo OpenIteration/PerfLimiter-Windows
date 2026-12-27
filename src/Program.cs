@@ -32,7 +32,7 @@ namespace PerfLimiter
         static int Start(bool hidden)
         {
             EventWaitHandle wake; bool first;
-            try { wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName, out first); }
+            try { wake = Claim(WakeName, !hidden, 3000, out first); }
             catch (UnauthorizedAccessException)
             {
                 // A copy that was started as administrator can't be called from here.
@@ -40,9 +40,22 @@ namespace PerfLimiter
                 return 0;
             }
             using var held = wake;
-            if (!first) { if (!hidden) wake.Set(); return 0; }
+            if (!first) return 0;
             using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
             return new Ui.Shell(wake, quit, hidden).Go();
+        }
+        /// The mark that says "a copy runs". Somebody else has it: call that copy, then see for a moment whether the mark goes away.
+        /// It does when the other copy was ending just now, or has crashed and Windows is still clearing it up. Then this one takes its place, instead of leaving nobody.
+        internal static EventWaitHandle Claim(string name, bool call, int patience, out bool first)
+        {
+            for (var clock = Stopwatch.StartNew(); ; Thread.Sleep(50))
+            {
+                var mark = new EventWaitHandle(false, EventResetMode.AutoReset, name, out first);
+                if (first) return mark;
+                if (call) { mark.Set(); call = false; }
+                if (clock.ElapsedMilliseconds >= patience) return mark;
+                mark.Dispose();
+            }
         }
         // For the installer: ask a running copy to put everything back and leave.
         static int Quit()
