@@ -150,7 +150,8 @@ namespace PerfLimiter.Tests
         }
         static IEnumerable<T> Find<T>(DependencyObject o) where T : DependencyObject { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); if (c is T t) yield return t; foreach (var x in Find<T>(c)) yield return x; } }
         // Puts the click in the queue of the window, as a screen reader would. It has not happened yet when this returns.
-        static void Click(Window w, string text) { var b = Find<Button>(w).FirstOrDefault(x => x.Content as string == text) ?? throw new InvalidOperationException("There is no button “" + text + "”."); if (!b.IsEnabled) throw new InvalidOperationException(text + " is off"); ((System.Windows.Automation.Provider.IInvokeProvider)new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke)).Invoke(); }
+        /// Windows only queues a press that comes from automation. The empty call after it comes back when the press has been handled.
+        static void Click(Window w, string text) { var b = Find<Button>(w).FirstOrDefault(x => x.Content as string == text) ?? throw new InvalidOperationException("There is no button “" + text + "”."); if (!b.IsEnabled) throw new InvalidOperationException(text + " is off"); ((System.Windows.Automation.Provider.IInvokeProvider)new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke)).Invoke(); w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Input); }
         // Buttons, switches and fields must not be cut off at the right edge.
         static void Inside(Window w, string page)
         {
