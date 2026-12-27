@@ -1,4 +1,4 @@
-# Compatibility of PerfLimiter for Windows 0.4.0-preview.2
+# Compatibility of PerfLimiter for Windows 0.4.0-preview.3
 
 Three kinds of evidence, never mixed:
 
@@ -6,14 +6,14 @@ Three kinds of evidence, never mixed:
 - **Virtual machine**: the automated tests ran on real Windows, on a computer that is itself simulated. The effect was measured or read back there.
 - **Simulated**: only the logic ran, with a described or made-up device.
 
-**Untested** means that the code exists and nobody has tried it in that way yet. The virtual machine results named below are from 0.3.0-preview.1. Those of 0.4.0-preview.2 stand in [one place](TESTING.md#results-for-040-preview2). If you have a PC and 10 minutes, [this test](TESTING.md#test-it-on-your-pc-in-10-minutes) helps most.
+**Untested** means that the code exists and nobody has tried it in that way yet. The virtual machine results named below are from 0.3.0-preview.1. Those of 0.4.0-preview.3 stand in [one place](TESTING.md#results-for-040-preview3). If you have a PC and 10 minutes, [this test](TESTING.md#test-it-on-your-pc-in-10-minutes) helps most.
 
 ## Windows
 
 | System | Program | Physical PC | Virtual machine | Simulated |
 | --- | --- | --- | --- | --- |
 | Windows 11 on Intel or AMD | x64 | **Untested** | No machine with exactly this. Windows Server 2025 (build 26100) has the same base as Windows 11 24H2: passed with 0.3.0-preview.1 | – |
-| Windows 11 on Arm, with .NET Framework 4.8.1 | Arm64, new in 0.4.0-preview.2 | **Untested** | [Results](TESTING.md#results-for-040-preview2) | – |
+| Windows 11 on Arm, with .NET Framework 4.8.1 | Arm64, new in 0.4.0-preview.3 | **Untested** | [Results](TESTING.md#results-for-040-preview3) | – |
 | Windows 11 on Arm, without it | x64, through Windows’ emulation | **Untested** | Enterprise 25H2, build 26200: the x64 program passed with 0.3.0-preview.1. Its very first start took 9 to 31 seconds there, later ones 1 to 2: Windows translates it first | – |
 | Windows 10, version 1903 to 22H2 | x64 | **Untested** | **Untested.** Built for it; no test machine was available | – |
 | Windows Server 2025, build 26100 | x64 | **Untested** | Passed with 0.3.0-preview.1 | – |
@@ -40,9 +40,9 @@ This is about how PerfLimiter draws its own window, not about your games.
 
 | Situation | What it does | Physical PC | Virtual machine | Simulated |
 | --- | --- | --- | --- | --- |
-| A usual graphics card | Shadows and transitions, as much as the PC can draw quickly | **Untested** | Not possible: these machines have none | [Results](TESTING.md#results-for-040-preview2) |
-| No graphics acceleration, remote desktop, battery saver, animations off | Draws less by itself | **Untested** | [Results](TESTING.md#results-for-040-preview2) | [Results](TESTING.md#results-for-040-preview2) |
-| The display driver makes trouble | **Draw without the graphics card**, in Settings and in the menu of the tray icon (right-click), draws without it. The menu can still be read if the window stays black | **Untested** | [Results](TESTING.md#results-for-040-preview2) | – |
+| A usual graphics card | Shadows and transitions, as much as the PC can draw quickly | **Untested** | Not possible: these machines have none | [Results](TESTING.md#results-for-040-preview3) |
+| No graphics acceleration, remote desktop, battery saver, animations off | Draws less by itself | **Untested** | [Results](TESTING.md#results-for-040-preview3) | [Results](TESTING.md#results-for-040-preview3) |
+| The display driver makes trouble | **Draw without the graphics card**, in Settings and in the menu of the tray icon (right-click), draws without it. The menu can still be read if the window stays black | **Untested** | [Results](TESTING.md#results-for-040-preview3) | – |
 
 ## Hardware
 
@@ -226,7 +226,7 @@ The states here are from the virtual machines, with 0.3.0-preview.1.
 | Sign-out, restart, shut down | Tested with the messages Windows sends to every window. No real restart |
 | Another program changes the power plan in the meantime | Tested: that choice stays |
 | Sleep and wake | **Untested** |
-| 125% to 175% scaling | Not tested with 0.3.0-preview.1. From 0.4.0-preview.2 on, the installer’s check opens the window at each size that the virtual machine offers and compares its dpi: [results](TESTING.md#results-for-040-preview2). Whether all text fits there is not checked |
+| 125% to 175% scaling | Not tested with 0.3.0-preview.1. From 0.4.0-preview.3 on, the installer’s check opens the window at each size that the virtual machine offers and compares its dpi: [results](TESTING.md#results-for-040-preview3). Whether all text fits there is not checked |
 | Several screens, 200% scaling and more | **Untested.** Built for it; the test machines have one screen |
 | High contrast themes | **Untested** |
 | Games with anti-cheat software | **Untested.** Don’t limit such a game: its anti-cheat may object |
