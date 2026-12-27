@@ -1,17 +1,17 @@
 {
  "product": "PerfLimiter for Windows",
  "repository": "OpenIteration/PerfLimiter-Windows",
- "version": "0.2.0-preview.3",
- "tag": "v0.2.0-preview.3",
- "commit": "189be96d699483e05e42150b4531bb587227edc2",
+ "version": "0.3.0-preview.1",
+ "tag": "v0.3.0-preview.1",
+ "commit": "2e3f98f3fd7e27957955406b181f808f4f1b493b",
  "channel": "preview",
- "published": "2026-12-23T04:14:22Z",
+ "published": "2026-12-27T02:25:44Z",
  "platform": "Windows 11, or Windows 10 1903 and later",
  "architecture": "x64",
  "signed": false,
  "tests": {
-  "run": 51244062035,
-  "commit": "189be96d699483e05e42150b4531bb587227edc2",
+  "run": 52042939158,
+  "commit": "2e3f98f3fd7e27957955406b181f808f4f1b493b",
   "on": [
    "Windows 11 (virtual, Arm, through emulation)",
    "Windows Server 2025 (virtual)",
@@ -25,17 +25,17 @@
  "files": [
   {
    "kind": "installer",
-   "name": "PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe",
-   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64-Setup.exe",
-   "size": 2169512,
-   "sha256": "154ebd6ccedcb8e30f5122b2af4a858e392dd5e710d73d7c42e807812275353d"
+   "name": "PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe",
+   "size": 2269841,
+   "sha256": "29958c0f0c4c1bf26f41efb4c94c8aef76ccb1aa5ccea3eb7f02841a3e84945a"
   },
   {
    "kind": "portable",
-   "name": "PerfLimiter-Windows-0.2.0-preview.3-x64.zip",
-   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.2.0-preview.3/PerfLimiter-Windows-0.2.0-preview.3-x64.zip",
-   "size": 117037,
-   "sha256": "830ab0c3375892d0dd0739b104221fbcd0faadd4b2e6c0eae1e6d5126f20cc22"
+   "name": "PerfLimiter-Windows-0.3.0-preview.1-x64.zip",
+   "url": "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v0.3.0-preview.1/PerfLimiter-Windows-0.3.0-preview.1-x64.zip",
+   "size": 242883,
+   "sha256": "b47539ec1fc679d094b6a09070638d07324517705dc653a55124709932ec21fc"
   }
  ]
 }
