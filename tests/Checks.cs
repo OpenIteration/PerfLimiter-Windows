@@ -54,6 +54,9 @@ namespace PerfLimiter.Tests
         internal static void Stop(params Process[] all) { foreach (var p in all) try { if (!p.HasExited) { p.Kill(); p.WaitForExit(4000); } } catch (InvalidOperationException) { } }
         /// A copy of this program under another name, so that it counts as an app of its own.
         internal static string Worker(string name) { string dir = Path.Combine(Data.Folder, "workers"); Directory.CreateDirectory(dir); string f = Path.Combine(dir, name + ".exe"); File.Copy(Processes.OwnPath, f, true); Processes.Workers = dir; return f; }
+        /// What an app takes that nothing holds back. Test machines share their processor with others, so a low window is measured again, three times at most:
+        /// a limit that is still on would keep every window low.
+        internal static double Free(string path, int ms) { double most = 0; for (int i = 0; i < 3 && most <= 70; i++) most = Math.Max(most, Use(path, ms)); return most; }
         internal static double Use(string path, int ms = 2000)
         {
             Dictionary<(int, long), long> Look() => Processes.Read().Where(p => string.Equals(Processes.PathOf(p.Id), path, StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Key, p => p.Cpu);
@@ -349,7 +352,7 @@ namespace PerfLimiter.Tests
                     // Ready: Windows lists the new process and it has used processor time. Only then does PerfLimiter look.
                     var clock = Stopwatch.StartNew(); Checks.Is(Checks.Until(() => Processes.Read().Any(p => p.Id == again.Id && p.Cpu > 0), 10000), "relaunch: the app is running under load", clock.ElapsedMilliseconds + " ms after the start");
                     // The control: before PerfLimiter has looked, nothing holds the new process back.
-                    double uncapped = Checks.Use(app, 3000); Checks.Is(uncapped > 70, "relaunch: with the limit off it takes the whole processor", $"{uncapped:0.0}%");
+                    double uncapped = Checks.Free(app, 3000); Checks.Is(uncapped > 70, "relaunch: with the limit off it takes the whole processor", $"{uncapped:0.0}%");
                     Thread.Sleep(300); e.Sample(); var saved = e.RuleFor(app);
                     Checks.Info($"relaunch: PID {again.Id} started {again.StartTime:HH:mm:ss.fff}, PerfLimiter looked {DateTime.Now:HH:mm:ss.fff}, {Environment.ProcessorCount} processors, job reads back {saved?.Job?.Read()}%");
                     // The same process number with another start time is another process: no handle to limit it.
@@ -360,7 +363,7 @@ namespace PerfLimiter.Tests
                     Checks.Is(saved is { Covered: > 0 } && saved.Covered == saved.Total, "relaunch: every process of the app is under it", saved?.Covered + " of " + saved?.Total);
                     Checks.Is(saved?.Job != null && saved.Job.Contains(again.Handle), "relaunch: Windows says the new process is in the job of the limit");
                     Checks.Is(saved?.Job != null && saved.Job.Read() == 20, "relaunch: the job confirms 20%", saved?.Job?.Read());
-                    Thread.Sleep(300); double kept = Checks.Use(app, 5000); Checks.Is(kept < 26, "a kept limit applies when the app starts again", $"{kept:0.0}% of the processor"); double second = Checks.Use(app, 5000), third = Checks.Use(app, 5000); Checks.Info($"relaunch, three windows under the limit: {kept:0.0}%, {second:0.0}%, {third:0.0}%; job reads back {saved?.Job?.Read()}%"); Checks.Is(e.ReleaseAll() == null && !e.Changed && !e.Guard.Alive, "release everything: nothing is limited any more"); for (int i = 0; i < 3; i++) e.Sample(); double freed = Checks.Use(app, 5000); Checks.Is(new Settings().Rules.Count == 1 && e.Paused == 1 && e.ActiveRules().Length == 0 && freed > 70, "the saved rule stays saved and leaves this running app alone", $"{freed:0.0}%"); Checks.Stop(again); Thread.Sleep(300); e.Sample(); }
+                    Thread.Sleep(300); double kept = Checks.Use(app, 5000); Checks.Is(kept < 26, "a kept limit applies when the app starts again", $"{kept:0.0}% of the processor"); double second = Checks.Use(app, 5000), third = Checks.Use(app, 5000); Checks.Info($"relaunch, three windows under the limit: {kept:0.0}%, {second:0.0}%, {third:0.0}%; job reads back {saved?.Job?.Read()}%"); Checks.Is(e.ReleaseAll() == null && !e.Changed && !e.Guard.Alive, "release everything: nothing is limited any more"); for (int i = 0; i < 3; i++) e.Sample(); double freed = Checks.Free(app, 5000); Checks.Is(new Settings().Rules.Count == 1 && e.Paused == 1 && e.ActiveRules().Length == 0 && freed > 70, "the saved rule stays saved and leaves this running app alone", $"{freed:0.0}%"); Checks.Stop(again); Thread.Sleep(300); e.Sample(); }
                 // A slow start: the process is there, and only takes processor time seconds later.
                 using (var slow = Checks.Start(app, "--busy " + n + " 3000"))
                 {

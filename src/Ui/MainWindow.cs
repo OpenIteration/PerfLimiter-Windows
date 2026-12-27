@@ -72,6 +72,7 @@ namespace PerfLimiter.Ui
         /// A device came or went while the window exists. The open page looks again; otherwise the next one does.
         internal async void DevicesChanged() { if (devices != null) { devices(); return; } e.Forget(); if (await Task.Run(() => e.Rescan()) && Current == "performance") Go("performance"); }
 
+        internal object Body => page.Content;
         internal void Go(string id)
         {
             Current = id; if (nav[id].IsChecked != true) { nav[id].IsChecked = true; return; }

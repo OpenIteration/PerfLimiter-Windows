@@ -110,11 +110,15 @@ namespace PerfLimiter.Tests
             d.Invoke(() => { w.WindowState = WindowState.Normal; w.Go("overview"); }); Thread.Sleep(1300); d.Invoke(() => Click(w, "Release everything")); Checks.Is(Checks.Until(() => !s.Engine.Changed && !PowerPlan.Changed), "Release everything");
             GoalsPage(s, d, w);
 
-            using var me = Process.GetCurrentProcess(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
+            using var me = Process.GetCurrentProcess(); var left = new System.Collections.Generic.List<(string Page, WeakReference Body)>(); void Tour(int times) { for (int i = 0; i < times; i++) foreach (var p in MainWindow.Pages) d.Invoke(() => { w.Go(p.Id); w.UpdateLayout(); left.Add((p.Id, new WeakReference(w.Body))); }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); }
             (long, int, int, long) Now() { d.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle); return Checks.Held(me); }
             // Windows opens and closes some handles of its own and keeps freed memory for a while, so single rounds go up and down. A leak shows as a trend:
             // the slope of the line through rounds two to eight. Over 32 measured series it was 3 KB (at most 49), 0.2 MB (0.8) and 0.1 handles (0.5) for each round of 120 pages; now there are ten pages.
-            Tour(4); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+            Tour(4); var spent = Stopwatch.StartNew(); var at = new List<(long Kb, int Handles, int Threads, long Own)> { Now() }; for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+            // Two more looks at the same thing: which pages are still held, and how much the readings alone add in the same time, while no page is changed.
+            double each = spent.Elapsed.TotalSeconds / 8; var held = left.Where(x => x.Body.IsAlive).GroupBy(x => x.Page).Select(g => g.Key + " " + g.Count()).ToList(); int kept = left.Count(x => x.Body.IsAlive); var still = new List<long> { Now().Item4 }; for (int i = 0; i < 4; i++) { Thread.Sleep((int)(each * 1000)); still.Add(Now().Item4); }
+            Checks.Info($"each round took {each:0.0} s; own objects while no page changes, once for each such time: " + string.Join(", ", still) + " KB");
+            Checks.Is(kept <= MainWindow.Pages.Length, $"of {left.Count} pages shown, none is held that is gone", string.Join(", ", held));
             var (own, whole, handles) = Checks.Slopes(at);
             Checks.Is(Checks.Flat(own, whole, handles), at.Count - 1 + $" rounds of {MainWindow.Pages.Length * 20} page changes leave nothing behind",
                 $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
