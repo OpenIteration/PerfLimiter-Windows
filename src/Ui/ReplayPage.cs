@@ -110,7 +110,7 @@ namespace PerfLimiter.Ui
                 if (happened.Text != said) { happened.Text = said; if (!s.Live || answer != null) U.Speak(happened); }
                 if (table) { head.Content = Heads(p, s); Fill(list, p, s); } else lanes.Update();
                 string note = "Kept for one hour, in memory only: the last two minutes in detail, before that averages of about 10 seconds. Fan speeds and battery power are not part of it." + (p.Missing.Count > 0 ? " Not reported on this PC: " + string.Join(", ", p.Missing) + "." : ""); if (foot.Text != note) foot.Text = note;
-                var c = s.A is { } a && s.B is { } b ? Replay.Compare(p, a, b) : null; string key = Key(p, s, c); if (key == built) return; built = key;
+                var c = s.A is { } a && s.B is { } b ? Replay.Compare(p, a, b) : null; string key = Built(p, s, c); if (key == built) return; built = key;
                 moments.Child = s.A == null && s.B == null ? null : Pins(p, s); moments.Visibility = moments.Child == null ? Visibility.Collapsed : Visibility.Visible; changed.Content = Changed(p, c);
             };
             list.SelectionChanged += (_, _) => { if (!filling && list.SelectedItem is ListBoxItem { Tag: Replay.Line l }) { answer = null; s.Move(l.At); show(); } };
@@ -169,7 +169,7 @@ namespace PerfLimiter.Ui
         static string Spoken(Replay.Line l, Replay.Past p) => l.Clock + ", " + string.Join(", ", p.Lanes.Select((x, i) => x.Name + " " + l.Cells[i])) + ", " + l.Kind + (l.Event == null ? "" : ". " + l.Event);
 
         // ---- two moments, and what changed
-        static string Key(Replay.Past p, Replay.Session s, Replay.Comparison c)
+        static string Built(Replay.Past p, Replay.Session s, Replay.Comparison c)
         {
             string At(double? t) => t is { } x ? p.Clock(x) + string.Join(",", p.Lanes.Select(l => l.Name + l.Say(l.At(x) is { Any: true } f ? f.Value : double.NaN))) : "-"; string key = At(s.A) + "|" + At(s.B); if (c == null) return key;
             return key + c.Problem + string.Join("|", c.Rows.Select(r => Value(r.Lane, r.Before) + Value(r.Lane, r.During) + r.Text)) + string.Join("|", c.Earlier.Concat(c.During).Select(h => h.At.ToString(CultureInfo.InvariantCulture) + h.Text));
