@@ -89,6 +89,15 @@ namespace PerfLimiter.Tests
             var rules = GpuLimit.Who().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<PipeAccessRule>().ToList();
             bool May(SecurityIdentifier who, PipeAccessRights what) => rules.Any(r => r.AccessControlType == AccessControlType.Allow && r.IdentityReference.Equals(who) && (r.PipeAccessRights & what) == what);
             Checks.Is(rules.Count == 2 && May(me.User, PipeAccessRights.FullControl) && May(admins, PipeAccessRights.ReadWrite) && !May(admins, PipeAccessRights.CreateNewInstance), "administrator part: this account and an administrator can talk to the app, nobody else", rules.Count);
+            // The mark of a copy that is ending or has crashed is still there for a moment. The next copy has to wait for it, not leave.
+            string name = @"Local\PerfLimiter.Check." + Guid.NewGuid().ToString("N"); bool taken, stays;
+            var ending = new EventWaitHandle(false, EventResetMode.AutoReset, name); var clears = System.Threading.Tasks.Task.Run(() => { Thread.Sleep(600); ending.Dispose(); }); var took = Stopwatch.StartNew();
+            using (Program.Claim(name, false, 20000, out taken)) { } clears.Wait(); Checks.Is(taken && took.ElapsedMilliseconds >= 500, "a start while the copy before is still ending: waits, then takes its place", $"{taken}, {took.ElapsedMilliseconds} ms");
+            using (var runs = new EventWaitHandle(false, EventResetMode.AutoReset, name))
+            {
+                using (Program.Claim(name, false, 300, out stays)) { } Checks.Is(!stays && !runs.WaitOne(0), "a start at sign-in while a copy runs: leaves it alone");
+                using (Program.Claim(name, true, 300, out stays)) { } Checks.Is(!stays && runs.WaitOne(0) && !runs.WaitOne(0), "a start by hand while a copy runs: calls it once");
+            }
             // Stands in for a copy that was started as administrator: it is there, and this one may not call it.
             var closed = new EventWaitHandleSecurity(); closed.AddAccessRule(new EventWaitHandleAccessRule(me.User, EventWaitHandleRights.ReadPermissions, AccessControlType.Allow));
             using var other = new EventWaitHandle(false, EventResetMode.AutoReset, Program.WakeName, out bool made, closed); bool refused = false;
