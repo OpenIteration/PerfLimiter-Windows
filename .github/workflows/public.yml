@@ -1,0 +1,42 @@
+name: Published files
+on:
+  push:
+    branches: ['proof/public-**']
+permissions:
+  contents: read
+jobs:
+  public:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    name: Published installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/installer.ps1
+          sparse-checkout-cone-mode: false
+      - name: Download from the public links, without signing in, and count the checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'; $v = '0.4.0-preview.4'; $u = "https://github.com/OpenIteration/PerfLimiter-Windows/releases/download/v$v"
+          New-Item dist -ItemType Directory | Out-Null
+          foreach ($f in 'PerfLimiter-Setup.exe', "PerfLimiter-Windows-$v-x64.zip", "PerfLimiter-Windows-$v-arm64.zip") {
+            foreach ($n in $f, "$f.sha256") { Invoke-WebRequest "$u/$n" -OutFile "dist/$n" }
+            $said = ((Get-Content "dist/$f.sha256" -Raw) -split '\s+')[0]; $is = (Get-FileHash "dist/$f").Hash.ToLower()
+            "$f $((Get-Item "dist/$f").Length) bytes $is same: $($said -eq $is)"; if ($said -ne $is) { throw 'checksum' }
+            if ($f -like '*.exe') { "signature: $((Get-AuthenticodeSignature "dist/$f").Status)" }
+          }
+      - name: Close the first-sign-in page, and wait until Windows is ready
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+          for ($i = 0; $i -lt 60 -and (Get-Process OneDriveSetup -ErrorAction SilentlyContinue); $i++) { Start-Sleep 3 }
+      - name: Install, update, break, repair and remove it
+        shell: powershell
+        run: ./tests/installer.ps1 -Package dist -Evidence evidence -DisposableMachine
