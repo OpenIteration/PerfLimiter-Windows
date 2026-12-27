@@ -129,6 +129,7 @@ namespace PerfLimiter.Tests
             bool Told() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => Find<TextBlock>(x).Any(t => t.IsVisible && t.Text.StartsWith("A reading failed") && t.Text.EndsWith("Made up for this check."))));
             Checks.Is(Checks.Until(Told), "the window opened later shows the fault"); d.Invoke(() => { w = s.App.Windows.OfType<MainWindow>().First(); }); Thread.Sleep(500); Shoot(w, d, "dark-fault");
             d.Invoke(() => w.Note("Something else.", false)); Thread.Sleep(2500); Checks.Is(Told(), "another message does not replace it"); s.Engine.Failing = null; Checks.Is(Checks.Until(() => !Told(), 20000), "and it goes when readings work again");
+            UpdateEnds(s, d);
         }
         static Box Bounds(Window w) { DwmGetWindowAttribute(new WindowInteropHelper(w).Handle, 9, out var b, 16); return b; }
         [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p);

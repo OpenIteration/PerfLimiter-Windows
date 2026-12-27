@@ -35,9 +35,9 @@ The fonts Segoe UI, Segoe Fluent Icons or Segoe MDL2 Assets, and Consolas are us
 | What | What for | Without it |
 | --- | --- | --- |
 | `nvml.dll`, which NVIDIA’s display driver installs | Power, target of each fan, and the power limit of an NVIDIA card | Those rows are missing. Everything else works |
-| A network | The update check, off until you switch it on. It asks `api.github.com`. A download that you start comes from `github.com`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` | Everything else works |
+| A network | Looking for updates: the daily look, off until you switch it on, and **Check now**, when you press it. Both ask `api.github.com`. A download that you start comes from `github.com`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` | Everything else works |
 
-`nvml.dll` is loaded from Windows’ System32 folder only, never from the folder of the program or of a document.
+PerfLimiter’s own calls load these libraries and `nvml.dll` from Windows’ System32 folder only, never from the folder of the program or of a document.
 
 ## Not needed
 

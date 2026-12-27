@@ -10,31 +10,38 @@ Three kinds of evidence are kept apart, here and in the [compatibility list](COM
 
 ## Results for 0.4.0-preview.1
 
-**This is the only place where the results of this version are written.** Every other page points here. An empty line is not a pass.
+**This is the only place where the results of this version are written.** Every other page points here.
 
-<!-- RESULTS 0.4.0-preview.1: fill in from the finished run, then remove the words "to be filled in after the run". Copy the figures from the log. Write down what was SKIPPED or not reached, too. -->
+**[The run that publishes this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.1)** is the proof. It tests the commit of the tag itself, on all machines named above, and publishes the files only if no check failed. If that page shows no run, the version isn’t published yet. What a machine can’t do is printed there as `SKIPPED`, with the reason.
+
+No figures are copied here yet: they exist only once that run has ended.
+
+<!-- RESULTS 0.4.0-preview.1. When the run of the tag has ended: put its figures into this table, move the table out of this comment, and remove the paragraph above it, "No figures …". Copy from that run only, and write down what was SKIPPED or not reached, too. scripts/release.py refuses a tag while "to be filled in after the run" stands outside a comment.
 
 | What | Windows 11 on Arm | Windows Server 2025 | Windows Server 2022 |
 | --- | --- | --- | --- |
-| Link to the run, commit, date | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Checks of the test program: passed, failed, skipped | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Which programs ran: x64, x64 through emulation, Arm64, x86 | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| The shipped files, `--quit` and `--check-start` | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| Run and commit | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| Checks of the test program: passed, failed | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| The same for the Arm64 program (Windows 11 on Arm), and for the x86 one (Windows Server 2025) | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| Making the files, and the shipped file | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| The finished installer: passed, failed, skipped | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | `PerfLimiter-Setup.exe`: first installation, which program it chose | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | Update from 0.2.0-preview.3, settings kept | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | Update from 0.3.0-preview.1, settings kept | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | Update that doesn’t start: the earlier program is back | to be filled in after the run | to be filled in after the run | to be filled in after the run |
-| Update from inside the app | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| The window at 100, 125, 150, 175 and 200% scaling | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| The way of an update inside the app, with made-up answers in place of GitHub’s | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | Graphics levels, and drawing without the graphics card | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 | Uninstall leaves Windows as it was | to be filled in after the run | to be filled in after the run | to be filled in after the run |
+| Printed as `SKIPPED`, or not reached | to be filled in after the run | to be filled in after the run | to be filled in after the run |
 
-<!-- /RESULTS 0.4.0-preview.1 -->
+-->
 
-These can’t be answered by those machines, whatever the table says: Windows 10, 32-bit Windows and Windows before version 1903 (whether the installer’s message appears there), an ordinary Windows 11 on Intel or AMD, and any physical PC.
+These can’t be answered by those machines, whatever the run says: Windows 10, 32-bit Windows and Windows before version 1903 (whether the installer’s message appears there), an ordinary Windows 11 on Intel or AMD, and any physical PC.
 
 ## Test it on your PC in 10 minutes
 
-You need no special knowledge, no tools and no administrator rights. To send the form you need a free GitHub account. Without one, you can still do the test and give the filled-in text to somebody who has one. Save your work first. The test makes one app slower for a moment and, in step 5, loads the processor for about half a minute. Everything goes back at the end. On a laptop, plug in the charger.
+You need no special knowledge, no tools and no administrator rights. To send the form you need a free GitHub account. Without one, you can still do the test and give the filled-in text to somebody who has one. Save your work first. The test makes one app slower for a moment and, in step 5, loads the processor for about seven seconds. Everything goes back at the end. On a laptop, plug in the charger.
 
 Copy this form into Notepad and fill it in as you go, so that nothing is lost. At the end, copy it into [a new issue](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new). Everything you post there is public. “I don’t know” and “did not try” are good answers.
 
@@ -197,16 +204,19 @@ In the same run one picture on Windows Server 2022 did not count, because the ap
 Whether these passed stands in [the results](#results-for-040-preview1) only.
 
 - **Three programs from one source.** x64, Arm64 and x86 are built, and each has its own test program. The x86 one is tested on 64-bit Windows only and is not published.
-- **The installer.** Which program it chooses, first installation, update over 0.2.0-preview.3 and 0.3.0-preview.1, an update whose program doesn’t start, a cancelled one, and uninstalling.
+- **The installer.** Which program it chooses, first installation, update over 0.2.0-preview.3 and 0.3.0-preview.1, an update whose program doesn’t start, one that is killed half way, too little space on the disk, and uninstalling. Cancelling has no check yet.
+- **Scaling.** The installed window opens at 100 to 200%, as far as the machine offers it, and has the right dpi.
 - **`--check-start`.** It has to end within 20 seconds, and leave Windows’ settings alone.
 - **Updates.** Choosing the version, stable or preview, never an older one. Wrong checksums, a file that is too large, a foreign host, a redirect to one, a download that was cut off and goes on. All with made-up answers in place of GitHub’s.
-- **Graphics.** Which level is chosen for described PCs, and that it only ever steps down by itself.
+- **Graphics.** Which level is chosen for described PCs, that it follows battery saver on and off, and that after slow drawing automatic goes down one level at a time and stays there until the next start.
 
 ## What is not tested
 
 Physical PCs tested: none.
 
-Physical PCs, Windows 10, an ordinary Windows 11 on Intel or AMD, a real Arm laptop, 32-bit Windows, real graphics cards (NVIDIA too), batteries, sleep, fan controllers, several screens, scaling above 100%, and a screen reader or a real high contrast theme used by a person. What SmartScreen and Smart App Control really say about these files was not recorded either. Processor boost and the maximum processor state are read back, but virtual machines hide their effect on speed and heat. The [compatibility list](COMPATIBILITY.md) has the details.
+Physical PCs, Windows 10, an ordinary Windows 11 on Intel or AMD, a real Arm laptop, 32-bit Windows, real graphics cards (NVIDIA too), batteries, sleep, fan controllers, several screens, scaling on a physical screen, scaling of 200% and more, whether all text fits at 125 to 175%, cancelling an installation or an update, a file that can’t be copied in the middle of one, and a screen reader or a real high contrast theme used by a person. What SmartScreen and Smart App Control really say about these files was not recorded either. Processor boost and the maximum processor state are read back, but virtual machines hide their effect on speed and heat. The [compatibility list](COMPATIBILITY.md) has the details.
+
+Updating from inside the app is checked with stand-ins for GitHub and for the installer. Opening the real installer from the app was not tested.
 
 ## The website
 
@@ -216,4 +226,4 @@ Before the site goes online, `scripts/release.py check --online` compares the pa
 
 ## Preview or stable
 
-A tag `vX.Y.Z-preview.N` is published as a prerelease and `vX.Y.Z` as a stable release. Any other tag is refused, and so is one that differs from the version in `Common.props`. `scripts/release.py route` also refuses a stable tag as long as this page lists physical PCs as not tested, `RELEASE.md` calls the release a preview or physical PCs untested, or the line “Physical PCs tested” above names none. That line counts in one form only: `Physical PCs tested: 2: model, Windows 11 24H2, 2027-01-31; model, Windows 10 22H2, 2027-02-01.` For a stable release, `scripts/release.py check` also refuses website pages that still speak of a preview or of untested physical PCs. `tests/release.py` checks these rules and runs the publishing step with a stand-in for GitHub’s program.
+A tag `vX.Y.Z-preview.N` is published as a prerelease and `vX.Y.Z` as a stable release. Any other tag is refused, and so is one that differs from the version in `Common.props`, or whose results above are missing or still hold empty places. `scripts/release.py route` also refuses a stable tag as long as this page lists physical PCs as not tested, `RELEASE.md` calls the release a preview or physical PCs untested, or the line “Physical PCs tested” above names none. That line counts in one form only: `Physical PCs tested: 2: model, Windows 11 24H2, 2027-01-31; model, Windows 10 22H2, 2027-02-01.` For a stable release, `scripts/release.py check` also refuses website pages that still speak of a preview or of untested physical PCs. `tests/release.py` checks these rules and runs the publishing step with a stand-in for GitHub’s program.

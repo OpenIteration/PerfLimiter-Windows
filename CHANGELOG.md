@@ -4,13 +4,13 @@ Notes of earlier versions are on the [releases page](https://github.com/OpenIter
 
 ## 0.4.0-preview.1
 
-**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [The results of its tests](docs/TESTING.md#results-for-040-preview1).
+**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview1).
 
 ### What you can do now
 
 - **Use one installer on every supported PC.** `PerfLimiter-Setup.exe` contains the program for Intel and AMD and the one for Arm, and picks the right one. It installs for you only, asks for no administrator rights and needs no network.
 - **Run PerfLimiter on Windows 11 on Arm without emulation**, if .NET Framework 4.8.1 is there. Otherwise the installer takes the x64 program, which Windows 11 runs through its emulation.
-- **Update from inside the app.** In Settings, after you switched the update check on. You press the button, see the progress, and can cancel and go on later. The file has to match the checksum that GitHub gives and the published `.sha256` before it can be opened. PerfLimiter puts everything back first, then the installer opens where you can see it. A portable copy gets a link to the ZIP instead.
+- **Update from inside the app.** In Settings, press **Check now**, or switch on the daily look. Then press **Download**, see the progress, and cancel or go on later if you want. The file has to match the checksum that GitHub gives and the published `.sha256` before it can be opened. PerfLimiter puts everything back first, then the installer opens where you can see it. A portable copy gets a link to the ZIP instead.
 - **Choose which versions you hear about:** stable ones only, or previews too.
 - **Choose how much is drawn:** by itself, or ultra, balanced or light. A switch draws without the graphics card, for PCs whose display driver makes trouble.
 

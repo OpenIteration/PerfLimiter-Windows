@@ -5,6 +5,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 [assembly: ComVisible(false)]
+// Every library called from here is one of Windows' own or lies beside them.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace PerfLimiter
 {
@@ -29,7 +31,15 @@ namespace PerfLimiter
         }
         static int Start(bool hidden)
         {
-            using var wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName, out bool first);
+            EventWaitHandle wake; bool first;
+            try { wake = new EventWaitHandle(false, EventResetMode.AutoReset, WakeName, out first); }
+            catch (UnauthorizedAccessException)
+            {
+                // A copy that was started as administrator can't be called from here.
+                if (!hidden) System.Windows.MessageBox.Show("PerfLimiter is already running as administrator. Open or quit it from its icon next to the clock.", "PerfLimiter", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                return 0;
+            }
+            using var held = wake;
             if (!first) { if (!hidden) wake.Set(); return 0; }
             using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitName);
             return new Ui.Shell(wake, quit, hidden).Go();
@@ -39,9 +49,14 @@ namespace PerfLimiter
         {
             for (int i = 0; i < 80; i++)
             {
-                if (!EventWaitHandle.TryOpenExisting(WakeName, out var wake)) return PowerPlan.RestoreForSure() ? 0 : 3;
-                wake.Dispose();
-                if (i % 10 == 0 && EventWaitHandle.TryOpenExisting(QuitName, out var quit)) using (quit) quit.Set();
+                bool runs;
+                try
+                {
+                    runs = EventWaitHandle.TryOpenExisting(WakeName, out var wake); wake?.Dispose();
+                    if (runs && i % 10 == 0 && EventWaitHandle.TryOpenExisting(QuitName, out var quit)) using (quit) quit.Set();
+                }
+                catch (UnauthorizedAccessException) { return 1; }      // it runs as administrator and can't be asked from here
+                if (!runs) return PowerPlan.RestoreForSure() ? 0 : 3;
                 Thread.Sleep(150);
             }
             return 1;

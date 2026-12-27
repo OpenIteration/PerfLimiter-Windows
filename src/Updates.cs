@@ -1,5 +1,5 @@
 // A newer version: finding it, loading its installer, checking it and handing over to it. No interface here, see Ui/UpdateCard.cs.
-// Looking is off until the person switches it on, loading starts with a button, and nothing is started that was not checked right before.
+// The daily look is off until the person switches it on, “Check now” asks once, loading starts with a button, and nothing is started that was not checked right before.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -64,7 +64,7 @@ namespace PerfLimiter
             var files = (At(release, "assets") as IEnumerable ?? new object[0]).OfType<IDictionary<string, object>>().ToList();
             // Exactly one with this name, and under the address that belongs to this release.
             IDictionary<string, object> Asset(string name) { var same = files.Where(f => (At(f, "name") as string) == name).ToList(); return same.Count == 1 && (At(same[0], "browser_download_url") as string) == Address(name) ? same[0] : null; }
-            string zip = "PerfLimiter-Windows-" + version + "-" + (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64") + ".zip";
+            string zip = ZipName(version);
             var found = new NewVersion { Version = version, Zip = Asset(zip) == null ? null : Address(zip) };
             if (Asset(Installer) is not { } setup || Asset(Installer + ".sha256") == null) { found.Missing = "This version has no installer that PerfLimiter can check."; return found; }
             long size = At(setup, "size") is int n ? n : -1; var digest = Regex.Match(At(setup, "digest") as string ?? "", @"\Asha256:([0-9a-f]{64})\z");
@@ -77,7 +77,12 @@ namespace PerfLimiter
         /// The kind of a version, which is also the channel it follows until the person chooses another.
         internal static string Channel(string version) => version.Contains("-preview.") ? "preview" : "stable";
         internal static string Chosen(string setting, string version) => setting is "stable" or "preview" ? setting : Channel(version);
-        internal static string HowToCheck(string version) => "Every download on the release page has a .sha256 file next to it. In PowerShell, run Get-FileHash .\\" + Installer + " (or .\\PerfLimiter-Windows-" + version + "-x64.zip) and compare the result with that file. A matching checksum shows that the file is unchanged, not who made it.";
+        /// The portable copy for the kind of processor that this copy was built for.
+        internal static string ZipName(string version) => "PerfLimiter-Windows-" + version + "-" + (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64") + ".zip";
+        /// Whether to look without being asked: once a day. After a restart on the same day once more if a newer version was found, because the page and a kept download know it only from a look. shown: it is on the page already.
+        internal static bool Due(bool on, string day, string today, string found, bool shown, string mine) =>
+            on && (day != today || !shown && Regex.IsMatch(found, @"\A\d{1,4}\.\d{1,4}\.\d{1,4}(-preview\.\d{1,4})?\z") && Compare(found, mine) > 0);
+        internal static string HowToCheck(string version) => "Every download on the release page has a .sha256 file next to it. In PowerShell, run Get-FileHash .\\" + Installer + " (or .\\" + ZipName(version) + ") and compare the result with that file. A matching checksum shows that the file is unchanged, not who made it.";
         internal static int Compare(string a, string b)
         {
             (Version V, int P) Parse(string s) { var m = Regex.Match(s, @"^(\d+\.\d+\.\d+)(?:-preview\.(\d+))?"); return m.Success ? (new Version(m.Groups[1].Value), m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : int.MaxValue) : (new Version(0, 0, 0), 0); }
@@ -143,7 +148,8 @@ namespace PerfLimiter
         static HttpWebResponse Answer(HttpWebRequest q) { try { return (HttpWebResponse)q.GetResponse(); } catch (WebException e) when (e.Response is HttpWebResponse a) { return a; } }
         static Exception Refused(HttpWebResponse a) => (int)a.StatusCode switch
         {
-            403 or 429 => new UpdateException("GitHub takes no more requests from this network for now. Try again later."),
+            403 or 429 => new UpdateException("GitHub takes no more requests from this network for now, or this network blocks GitHub. Try again later."),
+            407 => new UpdateException("The proxy of this network wants a sign-in, so GitHub was not reached."),
             404 => new UpdateException("The file is no longer on GitHub. Check for updates again."),
             int code when code >= 500 => new IOException("GitHub has a problem of its own (" + code + ")."),
             int code => new UpdateException("GitHub’s answer can’t be used (" + code + ").")

@@ -4,11 +4,11 @@ One installer now fits every supported PC: `PerfLimiter-Setup.exe` works on Inte
 - **One installer, `PerfLimiter-Setup.exe`.** It picks the right program for your processor, installs for you only and needs neither administrator rights nor a network.
 - **A program for Windows 11 on Arm**, in the installer and as a ZIP of its own.
 - **A failed update goes back.** The installer tries out the new program before it finishes. If it doesn’t start, the program you had is put back.
-- **Updates from inside the app**, if you want them. The check stays off until you switch it on, and a download starts only when you press its button. You can cancel and resume it. Before the installer can open, the file has to match the checksums published on GitHub.
+- **Updates from inside the app**, if you want them. Press Check now, or switch on the daily look, which is off at first. A download starts only when you press its button, and you can cancel and resume it. Before the installer can open, the file has to match the checksums published on GitHub. A portable copy gets a link to the new ZIP instead.
 - **Choose stable versions only, or previews too.**
 - **Graphics that fit the PC.** Shadows and transitions step down by themselves on a slow PC, over remote desktop or while saving battery. You can also choose a level, or drawing without the graphics card.
 
-**This is an unsigned preview.** The automated tests ran on virtual machines only; [the results are here](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#results-for-040-preview1). Windows 10 and physical PCs are untested, and with them real NVIDIA cards, batteries, sleep and fan controllers. If you have 10 minutes, [this short test on your PC](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#test-it-on-your-pc-in-10-minutes) helps most.
+**This is an unsigned preview.** The automated tests ran on virtual machines only. These files were published after a run of exactly this commit in which no test failed: [the run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/workflows/windows.yml?query=branch%3Av0.4.0-preview.1), and [what it covers](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#results-for-040-preview1). Windows 10 and physical PCs are untested, and with them real NVIDIA cards, batteries, sleep and fan controllers. If you have 10 minutes, [this short test on your PC](https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/TESTING.md#test-it-on-your-pc-in-10-minutes) helps most.
 
 **Download**
 - `PerfLimiter-Setup.exe`: the installer, for everybody.

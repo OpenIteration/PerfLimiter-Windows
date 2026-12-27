@@ -1,4 +1,4 @@
-// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | together | lost | leftover | power | leaks | ui | arch | graphics | updates     one part
+// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | together | lost | leftover | wake | nested | power | leaks | ui | arch | graphics | updates     one part
 // Loads run only in worker processes started here. The power plan of this PC is changed for some seconds and put back.
 using System;
 using System.Collections.Generic;
@@ -25,15 +25,19 @@ namespace PerfLimiter.Tests
         [STAThread]
         static int Main(string[] a)
         {
+            // Started by hand, not by check.ps1: a folder beside this program, never the settings of the person. Before anything looks at Data, with the same rule as there.
+            if (Environment.GetEnvironmentVariable("PERFLIMITER_DATA") is not { Length: > 3 }) Environment.SetEnvironmentVariable("PERFLIMITER_DATA", Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"));
             string how = a.Length > 0 ? a[0] : "";
             if (how is "--guard" or "--restore" or "--gpu-agent" or "--report" or "--check-start") return Program.Main(a);
             if (how == "--busy") return Busy(a.Length > 1 ? int.Parse(a[1]) : Environment.ProcessorCount, a.Length > 2 ? int.Parse(a[2]) : 0);
             if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(300000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Console.WriteLine(e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
-            if (how == "--check-start-late") return ArchChecks.Late();
+            if (how == "--check-start-late") return ArchChecks.Late(a.Length > 1);
             if (how == "--own-goal") return GoalRuns.Own();
+            if (how == "--folder") return ArchChecks.Folder();
             var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("together", Together.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run), ("arch", ArchChecks.Run), ("graphics", GraphicsChecks.Run), ("updates", UpdateChecks.Run) };
+            var odd = a.Where(x => parts.All(y => y.Item1 != x)).ToArray(); if (odd.Length > 0) { Console.WriteLine("Unknown: " + string.Join(", ", odd) + ". Parts: " + string.Join(", ", parts.Select(y => y.Item1))); return 2; }
             foreach (var (name, run) in parts)
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
@@ -182,7 +186,7 @@ namespace PerfLimiter.Tests
             KeepingAwake(); Batteries();
 
             Sizes(); Places();
-            Checks.Is(Updates.Channel("0.2.0-preview.3") == "preview" && Updates.Channel("1.0.0") == "stable" && Updates.HowToCheck("1.0.0").Contains(@"Get-FileHash .\PerfLimiter-Setup.exe (or .\PerfLimiter-Windows-1.0.0-x64.zip)") && Updates.HowToCheck("1.0.0").Contains(".sha256") && Updates.HowToCheck("1.0.0").Contains("not who made it"), "settings: the release channel and how to check a download");
+            Checks.Is(Updates.Channel("0.2.0-preview.3") == "preview" && Updates.Channel("1.0.0") == "stable" && Updates.HowToCheck("1.0.0").Contains(@"Get-FileHash .\PerfLimiter-Setup.exe (or .\" + Updates.ZipName("1.0.0") + ")") && Updates.HowToCheck("1.0.0").Contains(".sha256") && Updates.HowToCheck("1.0.0").Contains("not who made it"), "settings: the release channel and how to check a download");
 
             // A refused limit comes with what can be done about it
             Checks.Is(Processes.WayOut("This app runs as administrator.").Contains("without administrator") && Processes.WayOut("This app belongs to another account.").StartsWith("Sign in") && Processes.WayOut("Windows protects this app.").Contains("doesn’t work around") && Processes.WayOut("Part of Windows. Slowing it can slow everything.").StartsWith("Leave it") && Processes.WayOut("This is PerfLimiter itself.") == "" && Processes.WayOut(null) == "", "a refused limit: advice for each reason");
@@ -229,7 +233,22 @@ namespace PerfLimiter.Tests
     {
         static readonly (Guid, bool)[] Watched = (from g in new[] { PowerPlan.MaxState, PowerPlan.MaxState1, PowerPlan.MinState, PowerPlan.MinState1, PowerPlan.Boost, PowerPlan.Preference, PowerPlan.Preference1 } from ac in new[] { true, false } select (g, ac)).ToArray();
         static string All() { var s = PowerPlan.Active(); return s + " " + string.Join(",", Watched.Select(w => PowerPlan.Read(s, w.Item1, w.Item2)?.ToString() ?? "-")); }
-        static bool Once() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"); return k?.GetValue("PerfLimiter.Restore") != null; }
+        const string SignIn = @"Software\Microsoft\Windows\CurrentVersion\RunOnce", Probe = "PerfLimiter.Check";
+        static bool Listed(string name) { using var k = Registry.CurrentUser.OpenSubKey(SignIn); return k?.GetValue(name) != null; }
+        static bool Once() => Listed("PerfLimiter.Restore");
+        /// Windows runs and removes what stands under RunOnce when its desktop starts, and on a machine that was just made that can be during these checks.
+        /// This harmless second entry, made before the change, shows it: if it is gone too, it was Windows.
+        sealed class Marker : IDisposable
+        {
+            internal Marker() { using var k = Registry.CurrentUser.CreateSubKey(SignIn); k.SetValue(Probe, "cmd.exe /c exit"); }
+            public void Dispose() { using var k = Registry.CurrentUser.CreateSubKey(SignIn); k.DeleteValue(Probe, false); }
+        }
+        /// Whether a restore waits for the next sign-in, or did until Windows emptied the list. Only while there is a Marker. If only our entry is missing, the answer is no.
+        static bool Waits()
+        {
+            if (Once()) return true; if (!Checks.Until(() => !Listed(Probe), 10000)) return false;      // Windows takes the entries one after the other
+            Checks.Info("Windows ran and removed the entries for the sign-in during this check"); return true;
+        }
         // A 32-bit program asks for System32 and gets the 32-bit tools. Sysnative leads to Windows' own ones.
         static string Tool(string f) => Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Sysnative", f) : f;
         static string Cmd(string f, string a) { using var p = Checks.Start(Tool(f), a, true); string s = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return s; }
@@ -238,11 +257,12 @@ namespace PerfLimiter.Tests
         {
             string before = All(); Checks.Info("plan " + before); var scheme = PowerPlan.Active();
             if (PowerPlan.Read(scheme, PowerPlan.MaxState, true) == null) { Checks.Info("SKIPPED: this machine's plan has no processor settings"); return; }
+            using (new Marker())
             using (var e = new Engine())
             {
                 Checks.Is(e.SetCpu(55, true) == null && PowerPlan.Read(scheme, PowerPlan.MaxState, true) == 55 && PowerPlan.Read(scheme, PowerPlan.MaxState, false) == 55 && PowerPlan.Read(scheme, PowerPlan.Boost, true) is 0 or null, "limit for the whole processor is in the Windows plan");
                 Checks.Is(PowerPlan.Read(scheme, PowerPlan.MinState, true) <= 55, "the minimum never stands above the maximum", PowerPlan.Read(scheme, PowerPlan.MinState, true));
-                string cfg = Cmd("powercfg.exe", "/query SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX"); Checks.Is(cfg.Contains("0x00000037"), "Windows' own powercfg shows the same value"); Checks.Is(e.Guard.Alive && Once(), "recovery process runs, and a restore waits for the next sign-in");
+                string cfg = Cmd("powercfg.exe", "/query SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX"); Checks.Is(cfg.Contains("0x00000037"), "Windows' own powercfg shows the same value"); Checks.Is(e.Guard.Alive && Waits(), "recovery process runs, and a restore waits for the next sign-in");
                 foreach (var p in Profile.All) { Checks.Is(e.SetProfile(p) == null, "profile " + p.Name); if (p.Id == "ai" && Checks.Elevated) { string q = Cmd("powercfg.exe", "/requests"); Checks.Is(q.IndexOf("Checks.exe", StringComparison.OrdinalIgnoreCase) >= 0, "Local AI keeps the PC awake, as Windows itself lists", q); } }
                 Checks.Is(e.SetProfile(Profile.All[0]) == null && All() == before && !Once() && !PowerPlan.Changed && !e.Guard.Alive, "Balanced: every value is back, nothing is left running", All() == before ? null : All());
                 if (Checks.Elevated) Checks.Is(Cmd("powercfg.exe", "/requests").IndexOf("Checks.exe", StringComparison.OrdinalIgnoreCase) < 0, "the PC may sleep again");
@@ -273,9 +293,8 @@ namespace PerfLimiter.Tests
             // Somebody else holds the record open, as a virus scanner does: it must neither be lost nor read as "nothing to do".
             using (var e = new Engine())
             {
-                // Windows runs and removes what stands under RunOnce when its desktop starts, and on a machine that was just made that can be now. A second,
-                // harmless entry shows it: if that one is gone too, it was Windows, and the record is written once more. If only ours is gone, the check fails.
-                using var signIn = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"); const string Probe = "PerfLimiter.Check"; signIn.SetValue(Probe, "cmd.exe /c exit");
+                // The same second entry as in Marker. If it is gone too, it was Windows, and the record is written once more. If only ours is gone, the check fails.
+                using var signIn = Registry.CurrentUser.CreateSubKey(SignIn); signIn.SetValue(Probe, "cmd.exe /c exit");
                 e.SetCpu(60, false); string path = Data.File("restore.txt"), old = File.ReadAllText(path); bool threw = false;
                 for (int i = 0; i < 3 && signIn.GetValue(Probe) == null; i++) { Checks.Info("Windows ran and removed the entries for the sign-in just now"); signIn.SetValue(Probe, "cmd.exe /c exit"); e.SetCpu(i % 2 == 0 ? 65 : 60, false); old = File.ReadAllText(path); Thread.Sleep(300); }
                 using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) try { PowerPlan.Restore(); } catch (IOException) { threw = true; }
@@ -307,10 +326,11 @@ namespace PerfLimiter.Tests
                 Checks.Is(PowerPlan.Restore() && !PowerPlan.Changed && All() == before, "two accounts: and used once that is over", All());
             }
 
+            using (new Marker())
             using (var owner = Checks.Start(Processes.OwnPath, "--own-power", true))
             {
                 // The line comes after SetProfile has returned: the record is on the disk and the recovery process has answered.
-                string said = owner.StandardOutput.ReadLine(); Checks.Is(said.StartsWith("on ") && PowerPlan.Changed && Once(), "power cut: the second copy is ready, its change on record", said);
+                string said = owner.StandardOutput.ReadLine(); Checks.Is(said.StartsWith("on ") && PowerPlan.Changed && Waits(), "power cut: the second copy is ready, its change on record", said);
                 using (var g = Process.GetProcessById(int.Parse(said.Split(' ')[1])))
                 {
                     Checks.Info($"power cut, before: recovery process {g.Id} running {!g.HasExited}, app {owner.Id} running {!owner.HasExited}, record on disk {PowerPlan.Changed}, sign-in entry {Once()}");
@@ -321,7 +341,7 @@ namespace PerfLimiter.Tests
                 string Who() => string.Join(", ", Process.GetProcesses().Where(p => p.ProcessName.ToLowerInvariant() is "explorer" or "runonce" or "userinit" or "checks").Select(p => { try { return p.ProcessName + " started " + (DateTime.Now - p.StartTime).TotalSeconds.ToString("0") + " s ago"; } catch (Exception) { return p.ProcessName; } }));
                 Checks.Is(All() != before, "power cut: the changed values are still in the power plan", All() + "; " + Who());
                 Checks.Is(PowerPlan.Changed, "power cut: the record of the old values is still on the disk", Data.Exists("restore.txt"));
-                Checks.Is(Once(), "power cut: a restore still waits for the next sign-in", Once() + "; " + Who());
+                Checks.Is(Waits(), "power cut: a restore still waits for the next sign-in", Once() + "; " + Who());
                 using var r = Checks.Start(Processes.OwnPath, "--restore"); r.WaitForExit();
                 Checks.Is(r.ExitCode == 0, "the restore at the next sign-in ends without an error", r.ExitCode);
                 Checks.Is(All() == before, "the restore at the next sign-in puts every value back", All());
@@ -486,7 +506,9 @@ namespace PerfLimiter.Tests
                 }
                 else Checks.Is(bad.Length > 10 && e.ActiveRules().Length == 0, "nested job: Windows refuses, the reason is said and no limit is claimed", bad);
                 Checks.Is(e.Limit(app, 0) == null && e.ActiveRules().Length == 0, "nested job: release"); Thread.Sleep(300);
-                double after = Checks.Use(app, 5000); Checks.Is(after > 70 && !a.HasExited && own.Contains(a.Handle), "nested job: the app runs freely again, still in its own job", $"{after:0.0}%");
+                // Other work on this PC can take the processor for a moment. A limit that was left behind would show every time.
+                double after = 0; for (int i = 0; i < 3 && after <= 70; i++) after = Checks.Use(app, 5000);
+                Checks.Is(after > 70 && !a.HasExited && own.Contains(a.Handle), "nested job: the app runs freely again, still in its own job", $"{after:0.0}%");
             }
             finally { Checks.Stop(a); foreach (var p in Process.GetProcessesByName("LoadFive")) Checks.Stop(p); }
         }

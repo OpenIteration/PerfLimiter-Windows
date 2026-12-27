@@ -551,12 +551,14 @@ namespace PerfLimiter
                 r.Above = !quiet && (above || r.Above && app.Memory >> 20 >= r.AlertMb * 9 / 10);       // a little lower before it can warn again
             }
             if (Profile == Profile.All[0] && !Custom) { Over("Power plan"); return; } if (ticks % 5 != 0) return;
+            // A goal that is over, but waits for its next try: its values may be back in part. That was no other program, and the try brings the profile under it back.
+            bool waits = Running?.Pending != null;
             try
             {
                 if (PowerPlan.ChangedScheme() is { } s && s != PowerPlan.Active()) { Back(); Tell("Power plan", "You switched the Windows power plan, so PerfLimiter went back to Balanced.", false); }
-                else if (PowerPlan.Changed && !PowerPlan.Holds()) { Back(); Tell("Power plan", "Another program changed the processor settings. That choice stays, and PerfLimiter went back to Balanced.", false); }
+                else if (!waits && PowerPlan.Changed && !PowerPlan.Holds()) { Back(); Tell("Power plan", "Another program changed the processor settings. That choice stays, and PerfLimiter went back to Balanced.", false); }
                 else if (PowerPlan.Changed && !Guard.Alive) Guard.Protect();
-                else if (!PowerPlan.Changed && Profile.Wants().Count > 0) { Back(); Tell("Power plan", "The original Windows power settings were restored, so PerfLimiter went back to Balanced.", false); }
+                else if (!waits && !PowerPlan.Changed && Profile.Wants().Count > 0) { Back(); Tell("Power plan", "The original Windows power settings were restored, so PerfLimiter went back to Balanced.", false); }
                 Over("Power plan");
             }
             catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { TellOnce("Power plan", e.Message, "The power plan could not be checked. " + e.Message); }
@@ -581,7 +583,13 @@ namespace PerfLimiter
                 {
                     var wants = p.Wants();
                     if (wants.Count > 0) { Guard.Protect(); PowerPlan.Set(wants); }
-                    else if (!PowerPlan.Restore()) { powerAgain = DateTime.UtcNow.AddSeconds(30); if (Running is { } over) { over.Under = p; over.UnderCustom = custom; over.UnderAwake = false; Hold(over, Refused); } return PowerPlan.Waits ? "PerfLimiter has changed the power plan for another Windows account on this PC. Your earlier values stay on record until it is released there: then choose Release everything, or start PerfLimiter again." : "Windows refused to take some values back. PerfLimiter tries again every half minute."; }
+                    else if (!PowerPlan.Restore())
+                    {
+                        // The choice counts all the same. Only the values Windows kept still have to go back, and that is tried again.
+                        powerAgain = DateTime.UtcNow.AddSeconds(30); Awake.Set(p.Awake, AwakeMinutes); Settings["profile"] = custom ? "" : p.Id;
+                        if (Running is { } over) { over.Under = p; over.UnderCustom = custom; over.UnderAwake = false; over.AwakeBack = true; Hold(over, Refused); } else { Profile = p; Custom = custom; }
+                        return PowerPlan.Waits ? "PerfLimiter has changed the power plan for another Windows account on this PC. Your earlier values stay on record until it is released there: then choose Release everything, or start PerfLimiter again." : "Windows refused to take some values back. PerfLimiter tries again every half minute.";
+                    }
                     Awake.Set(p.Awake, AwakeMinutes); Profile = p; Custom = custom; Running = null; Settings["profile"] = custom ? "" : p.Id;
                     if (!NeedsGuard) Guard.End();
                     return null;

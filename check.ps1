@@ -1,11 +1,17 @@
 # Builds the app and its test program, runs all checks, and with -Package makes the ZIPs, the installer and their checksums.
-# The checks load the processor for about a minute and change the power plan for some seconds. They put everything back.
+# The checks load the processor for about a minute and change the power plan for some seconds. They put these back.
+# -Package also installs and uninstalls PerfLimiter: one that is installed on this PC is removed for good, with its settings.
 #   -Arch arm64 or x86   the same checks with the build for that processor, on a PC that can run it. Not together with -Package
+#   -DisposableMachine   -Package goes on even if PerfLimiter or its settings are on this PC. They are gone afterwards
 #   -NoChecks            leaves out the long test program, not the checks of the shipped file and the installer
-param([switch]$Package, [ValidateSet('x64', 'arm64', 'x86')][string]$Arch = 'x64', [switch]$NoChecks)
+param([switch]$Package, [ValidateSet('x64', 'arm64', 'x86')][string]$Arch = 'x64', [switch]$NoChecks, [switch]$DisposableMachine)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if ($Package -and $Arch -ne 'x64') { throw '-Package always makes the files for every processor. Leave out -Arch.' }
+$entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8C0F0B5B-6B1C-4E0B-9C1E-3B7E2F1D5A64}_is1'
+if ($Package -and !$DisposableMachine -and ((Test-Path $entry) -or (Test-Path "$env:LOCALAPPDATA\Programs\PerfLimiter") -or (Test-Path "$env:LOCALAPPDATA\PerfLimiter"))) {
+  throw '-Package removes the PerfLimiter on this PC with its settings (%LOCALAPPDATA%\PerfLimiter). Uninstall it first, or add -DisposableMachine.'
+}
 if ($NoChecks) { & .\build.ps1 -Only $Arch } else { & .\build.ps1 -Only $Arch -Checks }
 if ($Package) { & .\build.ps1 -Only arm64, x86 }
 $env:PERFLIMITER_DATA = Join-Path $PSScriptRoot 'out\data'
@@ -126,7 +132,11 @@ if ($Package) {
   # Install, start from the installed place, update over a running copy, uninstall
   Write-Host 'the installer'
   Save-Profile
-  $code = Install $setup; Is ($code -eq 0 -and (Same $target $file) -and (Test-Path $menu) -and !(Test-Path $desktop) -and !(Start-With)) 'installs for this person, with the same file as in the ZIP, and nothing that was not asked for' $code
+  $app = Start-Process $file '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'a portable copy runs'
+  $code = Install $setup; $ended = $app.WaitForExit(5000)
+  Is ($ended -and (Plan) -eq $before) 'a first installation ends it in order'
+  if (!$ended) { $app.Kill() }
+  Is ($code -eq 0 -and (Same $target $file) -and (Test-Path $menu) -and !(Test-Path $desktop) -and !(Start-With)) 'installs for this person, with the same file as in the ZIP, and nothing that was not asked for' $code
   Select-String -Path $log -SimpleMatch 'This PC: ' | ForEach-Object { Write-Host "  info  $($_.Line.Substring($_.Line.IndexOf('This PC: ')))" }
   $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'the installed copy works'
   $code = Install $setup; Is ($code -eq 0 -and $app.HasExited -and (Plan) -eq $before) 'an update ends the running copy in order first' $code
@@ -136,7 +146,6 @@ if ($Package) {
   $code = Install $setup '/TASKS=""'; Is ($code -eq 0 -and !(Start-With) -and !(Test-Path $desktop)) 'and takes both away when they are switched off' $code
   $code = Install $setup "/DIR=`"$home_ 2`""; Is ($code -eq 7 -and (Same $target $file) -and !(Test-Path "$home_ 2")) 'refuses a second copy in another folder' $code
   # Only the number on Windows' list of installed apps is changed here, not the program.
-  $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8C0F0B5B-6B1C-4E0B-9C1E-3B7E2F1D5A64}_is1'
   $newer = @('99.0.0'); if ($version -match '^(.+)-preview\.(\d+)$') { $newer += $Matches[1], "$($Matches[1])-preview.$([int]$Matches[2] + 9)" }
   foreach ($v in $newer) {
     Set-ItemProperty $entry DisplayVersion $v
@@ -151,6 +160,13 @@ if ($Package) {
   $odd = Join-Path $env:LOCALAPPDATA ('Perf Limiter ' + [char]0xE9 + [char]0x6E2C + [char]0x8A66)
   $code = Install $setup "/DIR=`"$odd`""; Is ($code -eq 0 -and (Same "$odd\PerfLimiter.exe" $file)) 'installs into a folder with spaces and letters of other languages' $code
   $null = Uninstall $odd; Is (!(Test-Path $odd)) 'and uninstalls from there'
+  # An entry made up by hand: the drive it names is not there.
+  $gone = 'Z', 'Y', 'X', 'W', 'V' | Where-Object { !(Test-Path "${_}:\") } | Select-Object -First 1
+  New-Item $entry -Force | Out-Null
+  foreach ($v in @{ 'Inno Setup: App Path' = "${gone}:\PerfLimiter"; InstallLocation = "${gone}:\PerfLimiter\"; DisplayVersion = $version }.GetEnumerator()) { New-ItemProperty $entry $v.Key -Value $v.Value -Force | Out-Null }
+  $code = Install $setup; Is ($code -eq 7 -and !(Test-Path $home_) -and (Select-String -Path $log -SimpleMatch 'on a drive that is not there' -Quiet)) 'says that the drive of the earlier installation is not there' $code
+  $code = Install $setup "/DIR=`"$home_`""; Is ($code -eq 0 -and (Same $target $file) -and (Get-ItemProperty $entry).InstallLocation -eq "$home_\") 'and installs into another folder that is named' $code
+  $code = Uninstall; Is (!(Test-Path $home_) -and !(Test-Path $entry)) 'and uninstalls from there' $code
 
   # What a person has must survive a bad update. These installers are made faulty on purpose and never leave this PC.
   Write-Host 'when something goes wrong'
@@ -158,6 +174,10 @@ if ($Package) {
   & $iscc /Q "/DVersion=$version" "/DSha256X64=$none" "/DSha256Arm64=$none" /DOutput=Changed "/O$PSScriptRoot\out\faulty" installer\PerfLimiter.iss; if ($LASTEXITCODE) { throw 'The faulty installer does not build' }
   $changed = (Resolve-Path out\faulty\Changed.exe).Path
   $code = Install $changed; Is ($code -eq 5 -and !(Test-Path $home_) -and !(Test-Path $menu)) 'a file that is not the built-in one is not installed, and nothing stays behind' $code
+  # A first installation that was cut off: the program was never checked, and there is none to go back to.
+  New-Item $home_ -ItemType Directory -Force | Out-Null; Copy-Item $file $target; Set-Content "$home_\setup-unfinished.txt" 'x'
+  $code = Install $changed; Is ($code -eq 5 -and !(Test-Path $target) -and !(Test-Path $menu) -and (Nothing-Left)) 'nor after a first installation that was cut off' $code
+  Remove-Item $home_ -Recurse -Force -ErrorAction SilentlyContinue
   if (!$earlier) { Write-Host '  SKIPPED: putting the earlier version back, repairs, as no tag of an earlier version is in this copy' }
   else {
     # An earlier program does not know --check-start and ends with 2, as a new one would that can't start.
@@ -175,7 +195,9 @@ if ($Package) {
     # Cut off while the copy to keep was made: no mark, a good program, half a copy beside it.
     Set-Content "$target.previous" 'half a file'
     $code = Install $unable; Is ($code -eq 5 -and (Same $target $file) -and (Nothing-Left)) 'half a copy beside a good program never takes its place' $code
-    Set-Content $target 'damaged'
+    Set-Content $target 'damaged'; $held = [IO.File]::Open($target, 'Open', 'Read', 'Read')
+    try { $code = Install $setup } finally { $held.Dispose() }
+    Is ($code -eq 7 -and (Get-Content $target) -eq 'damaged' -and (Nothing-Left)) 'a program file that is in use stops the update before anything is changed' $code
     $code = Install $setup; Is ($code -eq 0 -and (Same $target $file) -and (Nothing-Left)) 'a damaged program is repaired' $code
     Remove-Item $target
     $code = Install $setup; Is ($code -eq 0 -and (Same $target $file)) 'a missing one too' $code

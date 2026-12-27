@@ -3,8 +3,9 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tests\installer.ps1 -Package <folder with the finished files> -DisposableMachine
 #
-# ONLY FOR A MACHINE THAT IS THROWN AWAY. It removes an installed PerfLimiter with its settings, creates a Windows account,
-# adds firewall rules, attaches a small virtual disk and changes the scaling. It puts all of that back and checks that it did.
+# ONLY FOR A MACHINE THAT IS THROWN AWAY. It removes an installed PerfLimiter with its settings for good.
+# It also creates a Windows account, adds firewall rules, attaches a small virtual disk and changes the scaling, and for one part
+# the way Windows shows crashes. It puts those back; except for that last one it checks that it did.
 # What a machine can't do is printed as SKIPPED, with the reason.
 # Plain ASCII, as Windows PowerShell reads a file without a mark in the old character set.
 param(
@@ -111,6 +112,7 @@ function Uninstall {
   $null = Wait-For { !(Test-Path -LiteralPath (Split-Path $file)) -and !(Test-Path $Entry) } 15      # the uninstaller deletes itself a moment later
   return $code
 }
+function Left-There { if (Test-Path $App) { return (@('the folder') + @(Get-ChildItem $App | ForEach-Object { "$($_.Name) $($_.Length)" })) -join ', ' } else { return 'nothing' } }
 # Nothing of PerfLimiter is left, whatever state a test ended in.
 function Clean {
   if (Test-Path $Ifeo) { if (!$Person) { Remove-Item $Ifeo -Recurse -Force } }
@@ -246,11 +248,11 @@ New-Item "$Work\logs" -ItemType Directory -Force | Out-Null
 cmd.exe /c "icacls $Work /grant *S-1-5-32-545:(OI)(CI)M >nul" | Out-Null      # Users, in every language
 Copy-Item $PSCommandPath "$Work\installer.ps1"
 
-$os = Get-CimInstance Win32_OperatingSystem; $native = [Pc]::Native()
+$os = Get-CimInstance Win32_OperatingSystem; $pc = Get-CimInstance Win32_ComputerSystem; $native = [Pc]::Native()
 $net = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
 $Want = if ($native -eq 'arm64' -and $net -ge 533320) { 'arm64' } else { 'x64' }      # an ARM64 program needs .NET Framework 4.8.1
-Say "$($os.Caption) $($os.Version), $native processor, .NET Framework release $net. A virtual machine."
-Info 'This machine has developer tools installed. The tests below use none of them, and one part runs without them in its PATH.'
+Say "$($os.Caption) $($os.Version), $native processor, .NET Framework release $net. Machine: $($pc.Manufacturer) $($pc.Model)."
+Info 'This machine may have developer tools installed. The tests below use none of them, and one part runs without them in its PATH.'
 
 function Machine {
   $scale = try { [Pc]::Scale() } catch { 'unknown' }; $mode = [Pc]::Mode(-1)
@@ -262,7 +264,7 @@ function Machine {
     'firewall' = ((Get-NetFirewallProfile | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Enabled)" }) + (Get-NetFirewallRule -Name $Rules -ErrorAction SilentlyContinue | ForEach-Object Name)) -join ', '
     'disks' = ([IO.DriveInfo]::GetDrives() | ForEach-Object Name) -join ', '
     'screen' = "$scale%, " + $(if ($mode) { "$([Pc]::Wide($mode)) x $([Pc]::High($mode))" } else { 'no mode' })
-    'program, data and entries' = ($App, $Data, $Link, $Entry, $Ifeo | ForEach-Object { Test-Path -LiteralPath $_ }) -join ', '
+    'nothing of PerfLimiter is left (program, data, entries)' = ($App, $Data, $Link, $Entry, $Ifeo | ForEach-Object { Test-Path -LiteralPath $_ }) -join ', '
     'start entries' = "$($run.PerfLimiter)|$($once.'PerfLimiter.Restore')"
     'unpacked installers' = (Get-ChildItem $env:TEMP -Directory -Filter 'is-*.tmp' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object Name) -join ', '
   }
@@ -347,7 +349,7 @@ Part 'without developer tools in the PATH' {
   if ($files.Count) { Is (!$strange.Count) "all $($files.Count) files it has loaded belong to Windows, its virus scanner or the program itself" ($strange -join ', ') }
   else { Skip 'the files it has loaded' 'Windows does not list them here' }
   Is (Quit-App) '--quit ends it in order'
-  Info 'Shown is that installing, --check-start and opening the window work without these tools in the PATH. What the installer itself loads was not looked at. The machine still has the tools installed.'
+  Info 'Shown is that installing, --check-start and opening the window work without these tools in the PATH. What the installer itself loads was not looked at. The machine may still have the tools installed.'
 }
 
 Part 'a folder with spaces and letters from other alphabets' {
@@ -374,6 +376,51 @@ Part 'a damaged program' {
   $code = Check-Start; Is ($code -eq 0) 'and it starts' $code
   Remove-Item -LiteralPath $Exe; $code = Install $Setup; Is ($code -eq 0 -and (Is-New)) 'a program file that is gone comes back' $code
   Is ([IO.File]::ReadAllText("$Data\settings.txt") -match 'theme=light') 'the settings are still there'
+  # Uninstalling a program that does not start: nothing is in the way, unless a power setting still has to go back. Record and entry are made up.
+  [IO.File]::WriteAllBytes($Exe, [byte[]]($b[0..511] + (New-Object byte[] 2000)))
+  $record = "$Data\restore.txt"; [IO.File]::WriteAllText($record, 'a check')
+  $code = Uninstall; Is ([IO.File]::Exists($Exe) -and [IO.File]::Exists($record) -and (Test-Path $Entry)) 'a damaged program is not uninstalled while a power setting has to go back' $code
+  [IO.File]::Delete($record)
+  if (!(Test-Path "$Current\RunOnce")) { New-Item "$Current\RunOnce" | Out-Null }
+  New-ItemProperty "$Current\RunOnce" PerfLimiter.Restore -Value "`"$Exe`" --restore" -Force | Out-Null
+  $code = Uninstall; $once = Get-ItemProperty "$Current\RunOnce" -ErrorAction SilentlyContinue
+  Is ($code -eq 0 -and !(Test-Path $App) -and !(Test-Path $Entry) -and !$once.'PerfLimiter.Restore') 'otherwise it is, with its entry for the next sign-in' "$code, left: $(Left-There)"
+}
+
+Part 'a running copy that cannot be asked to quit' {
+  # As if it ran as administrator and the installer did not: everybody may see that it runs, nobody may signal it.
+  function Set-Wake([string]$rights) {
+    $wake = [Threading.EventWaitHandle]::OpenExisting('Local\PerfLimiter.Wake.v1', [Security.AccessControl.EventWaitHandleRights]::ChangePermissions)
+    try {
+      $everybody = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'; $list = New-Object Security.AccessControl.EventWaitHandleSecurity
+      $list.AddAccessRule((New-Object Security.AccessControl.EventWaitHandleAccessRule $everybody, $rights, 'Allow')); $wake.SetAccessControl($list)
+    } finally { $wake.Dispose() }
+  }
+  # An earlier version crashes then. Windows must not show a window about it that waits for a person.
+  $script:wer = 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting'; $script:shown = (Get-ItemProperty $script:wer -ErrorAction SilentlyContinue).DontShowUI
+  if (!(Test-Path $script:wer)) { New-Item $script:wer -Force | Out-Null }
+  Later { if ($null -eq $script:shown) { Remove-ItemProperty $script:wer DontShowUI -ErrorAction SilentlyContinue } else { Set-ItemProperty $script:wer DontShowUI $script:shown } }
+  New-ItemProperty $script:wer DontShowUI -Value 1 -PropertyType DWord -Force | Out-Null
+  # Nor may a debugger, which developer tools register for every crash.
+  $script:skipped = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug\AutoExclusionList'
+  if (!(Test-Path $script:skipped)) { New-Item $script:skipped -Force | Out-Null }
+  Later { Remove-ItemProperty $script:skipped PerfLimiter.exe -ErrorAction SilentlyContinue }
+  New-ItemProperty $script:skipped PerfLimiter.exe -Value 1 -PropertyType DWord -Force | Out-Null
+  $all = @(@{ Name = 'this version'; File = $Setup })
+  if ($last) { $all += @{ Name = '0.3.0-preview.1'; File = $last } } else { Skip 'the same with the published version' 'its installer could not be downloaded' }
+  foreach ($one in $all) {
+    Clean; $code = Install $one.File; $was = Hash-Of $Exe; Is ($code -eq 0) "$($one.Name) installs" $code
+    Open-App '--tray'; $there = Wait-For { $w = $null; if ([Threading.EventWaitHandle]::TryOpenExisting('Local\PerfLimiter.Wake.v1', [ref]$w)) { $w.Dispose(); $true } else { $false } } 20
+    if (!$there) { Is $false "$($one.Name) runs"; continue }
+    Start-Sleep 2; Set-Wake 'Synchronize'
+    try {
+      if ($one.File -eq $Setup) { $code = Wait-End (Start-It $Exe '--quit') 30; Is ($code -eq 1) '--quit says that it is still running' $code }
+      $code = Install $Setup '' -Refused
+      Is ($code -eq 7 -and !$script:running.HasExited -and (Hash-Of $Exe) -eq $was) "$($one.Name) runs on, and the installer changes nothing" $code
+      Is (![IO.File]::Exists("$Exe.previous") -and ![IO.File]::Exists("$App\setup-unfinished.txt")) 'and leaves nothing beside it'
+    } finally { Set-Wake 'FullControl' }
+    Is (Quit-App) 'it ends in order when it can be asked'
+  }
 }
 
 Part 'an installer that is killed half way' {
@@ -392,6 +439,7 @@ Part 'an installer that is killed half way' {
     Info "killed $moment ($($clock.ElapsedMilliseconds) ms, exit code $($p.ExitCode)). Left behind: $left"
     $code = Install $Setup; $start = if (Test-Path $Exe) { Check-Start } else { 'no program' }
     Is ($code -eq 0 -and (Is-New) -and $start -eq 0 -and (Entry-Version) -eq $version) "killed ${moment}: running it again completes the installation" "$code/$start"
+    $code = Uninstall; Is ($code -eq 0 -and !(Test-Path $App) -and !(Test-Path $Entry)) "killed ${moment}: uninstalling then leaves nothing behind" "$code, left: $(Left-There)"
   }
   Is ($cut -gt 0) 'it was really ended before it was done' "$cut of 3 times"
 
@@ -406,6 +454,7 @@ Part 'an installer that is killed half way' {
   if ($waits) { Is ((Hash-Of $Exe) -eq $was -or (Is-New)) 'killed while it waited for a file that is in use: a whole program is still there, the earlier or the new one' } else { Info "the installer did not wait for the file in use, it ended with $($p.ExitCode)" }
   $code = Install $Setup; $start = Check-Start; Is ($code -eq 0 -and (Is-New) -and $start -eq 0) 'running it again completes the update' "$code/$start"
   Is ([IO.File]::ReadAllText("$Data\settings.txt") -match 'theme=light') 'the settings are still there'
+  $code = Uninstall; Is ($code -eq 0 -and !(Test-Path $App) -and !(Test-Path $Entry)) 'uninstalling then leaves nothing behind' "$code, left: $(Left-There)"
 }
 
 Part 'a new program that fails its start check' {
@@ -574,11 +623,11 @@ Part 'uninstalling' {
   Is (!$left.Count -and !$run.PerfLimiter -and !$once.'PerfLimiter.Restore') 'leaves no program, data, shortcut or start entry' ($left -join ', ')
 }
 
-Say 'not possible on these machines'
-Skip 'sleep and restart' 'a machine at GitHub that sleeps or restarts ends the test'
-Skip 'several screens' 'the machine has one virtual screen'
-Skip 'real graphics cards, batteries, fans and controllers' 'the machine is virtual and has none'
-Skip 'Windows 10 and 32-bit Windows' 'GitHub offers neither'
+Say 'not tested by this script'
+Skip 'sleep and restart' 'either would end the test'
+Skip 'several screens' 'only the first screen is used'
+Skip 'real graphics cards, batteries, fans and controllers' 'this script does not look at them'
+if ($env:GITHUB_ACTIONS) { Skip 'Windows 10 and 32-bit Windows' 'GitHub offers neither' }
 Skip 'the SmartScreen warning about an unknown publisher' 'it appears only when a person opens a downloaded file'
 
 Say 'the machine afterwards'

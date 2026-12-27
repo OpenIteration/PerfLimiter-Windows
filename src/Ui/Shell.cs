@@ -25,7 +25,7 @@ namespace PerfLimiter.Ui
             protected override void WndProc(ref F.Message m) { if (m.Msg == 0x219 && m.WParam.ToInt64() == 7) changed(); base.WndProc(ref m); }
         }
         readonly DeviceWatch watch; readonly DispatcherTimer plugged; internal IntPtr DeviceWindow => watch.Handle;
-        readonly WaitHandle wake, quit; readonly bool hidden; bool leaving; DateTime panelGone; string lastTip = ""; bool? marked; int exit;
+        readonly WaitHandle wake, quit; readonly bool hidden; bool leaving; DateTime panelGone; string lastTip = ""; bool? marked; int exit; DateTime nextLook = DateTime.MaxValue;      // for an update, in UTC
 
         internal Shell(WaitHandle wake, WaitHandle quit, bool hidden, Engine engine = null)
         {
@@ -104,15 +104,17 @@ namespace PerfLimiter.Ui
         }
         internal Panel ShowPanel(D.Point at)
         {
-            var p = panel = new Panel(this); p.Closed += (_, _) => { panel = null; panelGone = DateTime.UtcNow; Watch(); }; p.ShowAt(at); Watch(); return p;
+            Visuals.Check(); var p = panel = new Panel(this); p.Closed += (_, _) => { panel = null; panelGone = DateTime.UtcNow; Watch(); }; p.ShowAt(at); Watch(); return p;
         }
         void Watch() => Engine.Visible = panel != null || main is { IsVisible: true } && main.WindowState != WindowState.Minimized;
 
         internal void Refresh()
         {
-            if (leaving) return; main?.Refresh(); panel?.Refresh();
+            if (leaving) return; if (Engine.Visible) Visuals.Check();      // Windows doesn't announce battery saver to everybody
+            main?.Refresh(); panel?.Refresh();
             bool changed = Engine.Changed; release.Enabled = changed; fans.Enabled = Engine.CoolingPending; var r = Engine.Now; if (marked != changed) Mark();
             string tip = $"PerfLimiter  CPU {U.N(r.Cpu, "%")}  memory {U.N(r.Memory, "%")}" + (changed ? "\nSettings are changed" : ""); if (tip != lastTip) tray.Text = lastTip = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+            if (DateTime.UtcNow >= nextLook) LookForUpdate();      // this runs after each reading anyway, also in the tray
         }
         // An amber dot on the icon while something is changed.
         void Mark()
@@ -137,13 +139,16 @@ namespace PerfLimiter.Ui
         internal Func<bool> Installed = Updates.Installed;
         /// The one request to GitHub. Tests put their own here, so that a start without a network can be tried.
         internal Func<NewVersion> Fetch;
+        /// Not asked: at the start, when it is switched on, and then every hour, but only if Updates.Due says so. A look that failed is so tried again an hour later. It also waits while a download runs or the installer starts, because another answer would end that download.
         internal async void LookForUpdate(bool asked = false)
         {
-            string today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), channel = UpdateChannel; if (!asked && (!Engine.Settings.Is("updates") || Engine.Settings["updates.day"] == today)) return;
+            nextLook = DateTime.UtcNow.AddHours(1); var s = Engine.Settings; string today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), channel = UpdateChannel; bool Waits() => !asked && (Updater.At is Updater.Step.Loading or Updater.Step.Starting);
+            if (Waits() || !asked && !Updates.Due(s.Is("updates"), s["updates.day"], today, s["updates.found"], Updater.Found != null, Program.Version)) return;
             try
             {
-                var v = await Task.Run(Fetch); if (leaving || channel != UpdateChannel) return;      // chosen anew in the meantime: this answer is about the other channel
-                Engine.Settings["updates.day"] = today; Updater.Offer(v);
+                var v = await Task.Run(Fetch); if (leaving || channel != UpdateChannel || Waits()) return;      // chosen anew in the meantime: this answer is about the other channel. Or a download was started in the meantime
+                bool known = v != null && (Updater.Found?.Version == v.Version || s["updates.day"] == today && s["updates.found"] == v.Version);      // said before
+                s["updates.day"] = today; s["updates.found"] = v?.Version ?? ""; Updater.Offer(v); if (known && !asked) return;
                 if (v != null) Say("PerfLimiter " + v.Version + " is available", "Open Settings to see it. Nothing is downloaded until you choose it.", false); else if (asked) Say("PerfLimiter", "There is no newer version in this channel.", false);
             }
             catch (UpdateException e) { if (asked) Say("PerfLimiter", e.Message, true); }

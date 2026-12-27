@@ -95,7 +95,7 @@ jobs:
         run: git fetch --depth 1 origin tag v0.2.0-preview.3 tag v0.3.0-preview.1
       - name: Build and package
         shell: pwsh
-        run: ./check.ps1 -Package -NoChecks
+        run: ./check.ps1 -Package -NoChecks -DisposableMachine
       - name: Keep the packages
         if: matrix.os == 'windows-2025'
         uses: actions/upload-artifact@v6

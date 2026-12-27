@@ -42,8 +42,8 @@ VersionInfoDescription=PerfLimiter Setup
 DefaultDirName={localappdata}\Programs\PerfLimiter
 DisableWelcomePage=no
 DisableProgramGroupPage=yes
-; Asked for once. Later the program stays where it is.
-DisableDirPage=auto
+; Always in the person's own programs folder, or where it already is. /DIR= names another one.
+DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible or arm64
 ArchitecturesInstallIn64BitMode=x64compatible or arm64
@@ -80,7 +80,7 @@ WizardSmallImageBackColorDynamicDark=none
 [Messages]
 WindowsVersionNotSupported=PerfLimiter needs 64-bit Windows 11, or 64-bit Windows 10 version 1903 or later. Nothing was changed on this PC.
 WelcomeLabel1=PerfLimiter
-WelcomeLabel2=See what your PC is doing, limit one app or the whole processor, and put everything back with one click.%n%nThis installs [name/ver] for you only. It needs no administrator rights and no internet connection.%n%nIf PerfLimiter is open, it puts every Windows setting back and closes before the update.
+WelcomeLabel2=See what your PC is doing, limit one app or the whole processor, and put everything back with one click.%n%nThis installs [name/ver] for you only. It needs no administrator rights and no internet connection.%n%nIf PerfLimiter is open, it puts every Windows setting back and closes.
 SelectTasksLabel2=Both can be changed later. Neither is needed.
 FinishedHeadingLabel=PerfLimiter is ready
 FinishedLabel=PerfLimiter lives next to the clock. You also find it in the Start menu.%n%nYou can remove it in the Windows settings, under Apps. It puts every setting back first.
@@ -119,6 +119,10 @@ Filename: "{app}\PerfLimiter.exe"; Parameters: "--quit"; RunOnceId: "PutEverythi
 Type: files; Name: "{app}\PerfLimiter.exe.previous"
 Type: files; Name: "{app}\setup-unfinished.txt"
 Type: filesandordirs; Name: "{localappdata}\PerfLimiter"
+; What an installation that was cut off left behind
+Type: files; Name: "{app}\is-*.tmp"
+; The folder may be there from an installation that was cut off. Then it is not on the list of things to remove.
+Type: dirifempty; Name: "{app}"
 
 [Code]
 const
@@ -135,6 +139,7 @@ var
   StartCommand: String;
   Folder: String;                    // where this installation works, without a backslash at the end
   Kept, Checked: Boolean;            // the earlier program is kept beside the new one; the new one has passed
+  LeftInOrder: Boolean;              // the earlier program was asked to end every running copy, and none is left
   CheckPage: TWizardPage;
   Summary: TNewStaticText;
   Names, Values: array[0..7] of TNewStaticText;
@@ -326,6 +331,7 @@ begin
   if IsNewer(Number, '{#Version}') then Result := Number + '. It is newer than this installer. Going on puts the older {#Version} in its place'
   else if WasCutOff(Dir) then Result := 'An installation that did not finish. It is repaired'
   else if Number = '' then Result := 'None'
+  else if NearestFolder(Dir) = '' then Result := Number + ', on a drive that is not there'
   else if not FileExists(Dir + '\PerfLimiter.exe') then Result := Number + ', but its program file is gone. It is repaired'
   else if Number = '{#Version}' then Result := Number + '. It is installed again over it'
   else if IsNewer('{#Version}', Number) then Result := Number + '. It is updated, your settings stay'
@@ -380,6 +386,10 @@ begin
   AddRow(5, 'Free space');
   AddRow(6, 'Restart');
   AddRow(7, 'Already installed');
+  // There is no page for the folder, so this is the only way out when that drive never comes back.
+  if not WizardSilent and (ListedFolder <> '') and (NearestFolder(ListedFolder) = '') and (CompareText(RemoveBackslashUnlessRoot(WizardDirValue), ListedFolder) = 0) then
+    if MsgBox('PerfLimiter was installed in ' + ListedFolder + ', but that drive is not there. Install it in your own programs folder instead? Choose No if you can connect the drive again.', mbConfirmation, MB_YESNO) = IDYES then
+      WizardForm.DirEdit.Text := ExpandConstant('{localappdata}\Programs\PerfLimiter');
 end;
 
 procedure Fill(const Row: Integer; const What, Value: String);
@@ -402,11 +412,13 @@ begin
   Fill(5, 'free space', SpaceText);
   Fill(6, 'pending restart', RestartText);
   Fill(7, 'earlier version', EarlierText);
-  if not FreeMegabytes(WizardDirValue, Free) or (Free >= NeededMegabytes) then
+  if NearestFolder(WizardDirValue) = '' then
+    Summary.Caption := 'The drive of the folder ' + WizardDirValue + ' is not there. Connect it, then start this installer again.'
+  else if not FreeMegabytes(WizardDirValue, Free) or (Free >= NeededMegabytes) then
     Summary.Caption := 'PerfLimiter can be installed. Everything it needs is already part of this Windows.'
   else if ListedFolder = '' then
-    Summary.Caption := 'There is not enough free space on this drive. Free some, or choose a folder on another drive.'
-  else      // the page for the folder is not shown on an update
+    Summary.Caption := 'There is not enough free space on this drive. Free some, then start this installer again.'
+  else
     Summary.Caption := 'There is not enough free space on this drive. Free some, then start this installer again. The installed version stays as it is.';
   Arrange;
 end;
@@ -421,25 +433,14 @@ begin
   // Two copies with one entry in the list of installed apps: one of them could never be removed.
   if (Listed <> '') and (CompareText(Listed, Dir) <> 0) and FileExists(Listed + '\PerfLimiter.exe') then
     Result := 'PerfLimiter is already installed in ' + Listed + '. Install it there, or uninstall it first.'
+  else if NearestFolder(Dir) = '' then
+    Result := 'The drive of the folder ' + Dir + ' is not there. Connect it and start this installer again, or start it with /DIR="another folder". Nothing was changed.'
   else if not CanWrite(Dir) and (CompareText(Listed, Dir) = 0) then
     Result := 'You can''t write to the folder ' + Dir + ', where PerfLimiter is installed. Nothing was changed.'
   else if not CanWrite(Dir) then
-    Result := 'You can''t write to the folder ' + Dir + '. Choose one of your own. PerfLimiter never asks for administrator rights.'
+    Result := 'You can''t write to the folder ' + Dir + '. PerfLimiter never asks for administrator rights.'
   else if FreeMegabytes(Dir, Free) and (Free < NeededMegabytes) then
     Result := 'There is not enough free space in ' + Dir + ': ' + IntToStr(Free) + ' MB. PerfLimiter needs ' + IntToStr(NeededMegabytes) + ' MB.';
-end;
-
-function NextButtonClick(CurPageID: Integer): Boolean;
-var
-  Problem: String;
-begin
-  Result := True;
-  if (CurPageID <> wpSelectDir) or WizardSilent then exit;      // PrepareToInstall looks again, for a silent installation too
-  Problem := FolderProblem(RemoveBackslashUnlessRoot(WizardDirValue));
-  if Problem <> '' then begin
-    MsgBox(Problem, mbError, MB_OK);
-    Result := False;
-  end;
 end;
 
 // ---- Keep the earlier program, and put it back
@@ -461,6 +462,20 @@ begin
       Result := RenameFile(Dir + '\PerfLimiter.exe.previous', Dir + '\PerfLimiter.exe');
     if Result then break;
     Sleep(500);      // a program that has just ended, or a scanner, may still hold the file
+  end;
+end;
+
+// The same patience for a program that is only to go away.
+function RemoveProgram(const Dir: String): Boolean;
+var
+  Attempt: Integer;
+begin
+  Result := False;
+  for Attempt := 1 to 10 do begin
+    DeleteFile(Dir + '\PerfLimiter.exe');
+    Result := not FileExists(Dir + '\PerfLimiter.exe');
+    if Result then break;
+    Sleep(500);
   end;
 end;
 
@@ -490,23 +505,92 @@ begin
   if HadStart and not RegValueExists(HKCU, RunKey, 'PerfLimiter') then RegWriteStringValue(HKCU, RunKey, 'PerfLimiter', StartCommand);
 end;
 
+procedure SayNotPutBack;
+begin
+  SuppressibleMsgBox('A Windows power setting could not be put back yet. The earlier value stays on record, and PerfLimiter tries again when it starts and at your next sign-in. The installation continues.', mbInformation, MB_OK, IDOK);
+end;
+
+// Windows lets nobody write to the file of a running program. (It lets everybody rename it, so that would show nothing.)
+function InUse(const FileName: String): Boolean;
+var
+  Found: TFindRec;
+  Stream: TFileStream;
+  Attempt: Integer;
+begin
+  Result := False;
+  if not FindFirst(FileName, Found) then exit;
+  FindClose(Found);
+  if (Found.Attributes and 1) <> 0 then exit;      // read-only: it can't be opened for writing either way, so this shows nothing
+  for Attempt := 1 to 10 do begin
+    try
+      Stream := TFileStream.Create(FileName, $42);      // read and write, others may do both; nothing is written
+      Stream.Free;
+      Result := False;
+    except
+      Result := True;
+    end;
+    if not Result then break;
+    Sleep(300);      // a scanner may hold it for a moment
+  end;
+end;
+
 // A running copy first puts the Windows settings back, then ends. 1: it goes on running. 3: no copy is running, but a power
 // setting could not be put back. Its record and the entry for the next sign-in stay, so the new version can go on with it.
-// Anything else, or no start at all, is a damaged program: that is what a repair is for.
+// Anything else, or no start at all: a program up to 0.3.0 that may not talk to the running copy, as when that one runs as
+// administrator. Its file is in use then. If it is not, the program is damaged: that is what a repair is for.
 function EndRunning: String;
 var
   Code: Integer;
+  Started: Boolean;
 begin
   Result := '';
   if not FileExists(Folder + '\PerfLimiter.exe') then exit;
-  if not Exec(Folder + '\PerfLimiter.exe', '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Log('The installed program does not start: ' + SysErrorMessage(Code) + ' It is replaced.')
-  else if Code = 1 then
+  Started := Exec(Folder + '\PerfLimiter.exe', '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  LeftInOrder := Started and ((Code = 0) or (Code = 3));
+  if LeftInOrder then begin
+    if Code = 3 then SayNotPutBack;
+  end
+  else if (Started and (Code = 1)) or InUse(Folder + '\PerfLimiter.exe') then
     Result := 'PerfLimiter is still running. Quit it from the icon next to the clock and try again.'
-  else if Code = 3 then
-    SuppressibleMsgBox('A Windows power setting could not be put back yet. The earlier value stays on record, and PerfLimiter tries again when it starts and at your next sign-in. The update continues.', mbInformation, MB_OK, IDOK)
-  else if Code <> 0 then
+  else if not Started then
+    Log('The installed program does not start: ' + SysErrorMessage(Code) + ' It is replaced.')
+  else
     Log('The installed program ended with ' + IntToStr(Code) + ' instead of leaving in order. It is replaced.');
+end;
+
+// A portable copy may be running where nothing was installed yet. It would answer when the new program is opened.
+procedure EndPortable;
+var
+  Code: Integer;
+begin
+  if LeftInOrder then exit;
+  if not Exec(Folder + '\PerfLimiter.exe', '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('Other copies could not be asked to end: ' + SysErrorMessage(Code))
+  else if Code = 1 then
+    SuppressibleMsgBox('Another copy of PerfLimiter is still running. Quit it from the icon next to the clock, then open PerfLimiter.', mbInformation, MB_OK, IDOK)
+  else if Code = 3 then
+    SayNotPutBack
+  else
+    Log('Other copies were asked to end: ' + IntToStr(Code));
+end;
+
+// A log of 0 bytes and the uninstaller beside it are from an installation that was cut off. Inno Setup starts new ones and
+// would never remove these. The log of a finished installation is never empty.
+procedure RemoveEmptyLogs;
+var
+  Found: TFindRec;
+  Name: String;
+begin
+  if not FindFirst(Folder + '\unins???.dat', Found) then exit;
+  try
+    repeat
+      Name := Folder + '\' + Copy(Found.Name, 1, Length(Found.Name) - 4);
+      if (Found.SizeHigh = 0) and (Found.SizeLow = 0) then
+        if DeleteFile(Name + '.dat') then DeleteFile(Name + '.exe');
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
 end;
 
 // An old download is easy to start by mistake. A silent installation answers No.
@@ -530,8 +614,14 @@ begin
     // Cut off in the middle: the program that lies there was never checked. The one beside it is the last that worked.
     if WasCutOff(Folder) then begin
       Log('An earlier installation did not finish. This one repairs it.');
-      if FileExists(Folder + '\PerfLimiter.exe.previous') then
+      if FileExists(Folder + '\PerfLimiter.exe.previous') then begin
         if not MoveBack(Folder) then Result := 'An earlier installation did not finish, and its files are in use. Close PerfLimiter or restart Windows, then try again.';
+      end
+      else if ListedVersion = '' then begin
+        // It was the first installation, so there is no version that worked: nothing to keep and to come back to.
+        if RemoveProgram(Folder) then DeleteFile(Folder + '\LICENSE.txt')
+        else Result := 'An earlier installation did not finish, and its files are in use. Close PerfLimiter or restart Windows, then try again.';
+      end;
       // From here on the program in its place is the one to keep, until the new one is copied and the mark comes back with it.
       if Result = '' then DeleteFile(Folder + '\setup-unfinished.txt');
     end;
@@ -543,7 +633,8 @@ begin
       Result := 'The installed version could not be kept in case something goes wrong, so nothing was replaced. Try again in a moment.';
     end;
   end;
-  if Result <> '' then Result := Result + LogHint;
+  if Result = '' then RemoveEmptyLogs
+  else Result := Result + LogHint;
 end;
 
 // ---- The new version has to prove itself
@@ -621,6 +712,7 @@ begin
   end
   else if HadStart then RegDeleteValue(HKCU, RunKey, 'PerfLimiter');
   if HadDesktop and not WizardIsTaskSelected('desktopicon') then DeleteFile(ExpandConstant('{userdesktop}\PerfLimiter.lnk'));
+  EndPortable;
 end;
 
 // Cancelled, or a file could not be copied: Inno Setup has removed what is new, and the earlier program comes back here.
@@ -631,14 +723,17 @@ end;
 
 // ---- Uninstall
 
-// A running copy first puts the Windows settings back, then ends. If that fails, or the program is gone while a power
-// setting still has to go back, the record of the earlier values is still needed, so nothing is removed unless the person
+// A running copy first puts the Windows settings back, then ends. If that fails, or the program is gone or damaged while a
+// power setting still has to go back, the record of the earlier values is still needed, so nothing is removed unless the person
 // says so. This step comes after the person has confirmed the uninstall and before anything is removed; Abort ends it there.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Code: Integer;
+  Started: Boolean;
   Exe, Problem: String;
 begin
+  // The program and its record are gone now, so its entry for the next sign-in can do nothing.
+  if CurUninstallStep = usPostUninstall then RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\RunOnce', 'PerfLimiter.Restore');
   if CurUninstallStep <> usUninstall then exit;
   Exe := ExpandConstant('{app}\PerfLimiter.exe');
   Problem := '';
@@ -646,8 +741,13 @@ begin
     if FileExists(ExpandConstant('{localappdata}\PerfLimiter\restore.txt')) then
       Problem := 'The program file is missing, so a changed Windows power setting can''t be put back.' + #13#10#13#10 + 'Remove PerfLimiter anyway? The record of the earlier settings is deleted with it. Choose No to keep it, start PerfLimiter-Setup.exe to repair PerfLimiter, then uninstall.';
   end
-  else if not Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    Problem := 'PerfLimiter could not put every Windows setting back, or is still running.' + #13#10#13#10 + 'Remove it anyway? The record of the earlier settings is deleted with it. Choose No to keep it, then open PerfLimiter and choose Release everything.';
+  else begin
+    Started := Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    if Started and ((Code = 1) or (Code = 3)) then
+      Problem := 'PerfLimiter could not put every Windows setting back, or is still running.' + #13#10#13#10 + 'Remove it anyway? The record of the earlier settings is deleted with it. Choose No to keep it, then open PerfLimiter and choose Release everything.'
+    else if (not Started or (Code <> 0)) and FileExists(ExpandConstant('{localappdata}\PerfLimiter\restore.txt')) then
+      Problem := 'The program does not start, so a changed Windows power setting can''t be put back.' + #13#10#13#10 + 'Remove PerfLimiter anyway? The record of the earlier settings is deleted with it. Choose No to keep it, start PerfLimiter-Setup.exe to repair PerfLimiter, then uninstall.';
+  end;
   if Problem <> '' then
     if SuppressibleMsgBox(Problem, mbError, MB_YESNO or MB_DEFBUTTON2, IDNO) <> IDYES then Abort;
 end;

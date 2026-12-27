@@ -38,6 +38,12 @@ namespace PerfLimiter.Tests
             Checks.Is(Until(60) == 2 * Pace.Batch && Until(16.7) == -1 && Until(33.4) == -1 && Until(41.7) == -1, "graphics: slow pictures twice in a row step down, 60, 30 and 24 a second don't", Until(60));
             Checks.Is(Until(16, 16, 16, 300) == -1 && Until(0, -5, 2000, double.NaN) == -1, "graphics: single slow pictures and pauses don't count");
             var once = new Pace(); bool early = false; for (int round = 0; round < 20; round++) for (int i = 0; i < Pace.Batch; i++) early |= once.Add(round % 2 == 0 ? 70 : 16); Checks.Is(!early && once.Good == 1, "graphics: slow, fast, slow, fast is not twice in a row", once.Good);
+
+            // Whole movements of a graph, 400 ms each, on PCs that need this long for every picture. The time is described too.
+            bool Down(double each) { var m = new Movement(); var p = new Pace(); bool stepped = false; for (int i = 1; i <= 60 && !stepped; i++) { double now = i * 5000; m.Begin(now, 400, true); do now += each; while (m.Picture(now, TimeSpan.FromTicks((long)(now * 10000)), ms => stepped |= p.Add(ms))); } return stepped; }
+            var slow = new double[] { 60, 150, 199, 250, 500, 900 }; var missed = slow.Where(x => !Down(x)).ToList(); Checks.Is(missed.Count == 0, "graphics: slow pictures step down however few of them fit into a movement", missed.Count == 0 ? null : string.Join(", ", missed) + " ms are not noticed");
+            Checks.Is(!Down(8.3) && !Down(16.7) && !Down(33.4), "graphics: and movements with enough pictures don't");
+            var stuck = new Movement(); stuck.Begin(0, 400, true); double end = 0; int judged = 0; while (end < 60000 && stuck.Picture(end, TimeSpan.Zero, _ => judged++)) end += 100; Checks.Is(end < 5000 && judged == 0, "graphics: without new pictures the timing ends by itself", end + " ms");
         }
     }
 
@@ -94,6 +100,10 @@ namespace PerfLimiter.Tests
                 d.Invoke(() => { pc.Animations = false; w.Go("overview"); Visuals.Set("ultra"); w.Go("pc"); });
                 Checks.Is(d.Invoke(() => !Visuals.Moves && Lifted() && !(((UIElement)w.Body).RenderTransform is TranslateTransform) && ((UIElement)w.Body).Opacity == 1 && Said().Contains("Nothing moves, as set in Windows.")), "graphics: with animations off in Windows nothing moves, also at Ultra", d.Invoke(() => Said()));
                 d.Invoke(() => { pc.Animations = true; Visuals.Set("auto"); pc.Saver = true; w.Go("overview"); }); Checks.Is(d.Invoke(() => Visuals.Now == Level.Light && Said().Contains("battery saver")), "graphics: battery saver is noticed when a page is opened"); d.Invoke(() => { pc.Saver = false; w.Go("settings"); }); Checks.Is(d.Invoke(() => Visuals.Now == Level.Ultra), "graphics: and that it is over");
+                // Also without a new page: at the next reading, and when the small panel opens.
+                bool reading = d.Invoke(() => { pc.Saver = true; s.Refresh(); return Visuals.Now == Level.Light; }), over = d.Invoke(() => { pc.Saver = false; s.Refresh(); return Visuals.Now == Level.Ultra; });
+                bool opened = d.Invoke(() => { pc.Saver = true; var p = s.ShowPanel(new System.Drawing.Point(300, 300)); bool now = Visuals.Now == Level.Light; p.Close(); pc.Saver = false; s.Refresh(); w.Activate(); return now && Visuals.Now == Level.Ultra; }); Settle();
+                Checks.Is(reading && over && opened, "graphics: battery saver is noticed at the next reading and by the small panel", $"{reading} {over} {opened}");
 
                 // Slow pictures, made up: one level at a time, never up again in this run, and never for a level somebody chose.
                 void Slow() { d.Invoke(() => { for (int i = 0; i < 2 * Pace.Batch; i++) Visuals.Count(70); }); Settle(); }

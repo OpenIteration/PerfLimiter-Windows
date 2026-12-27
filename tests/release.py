@@ -24,6 +24,7 @@ old, new = r.describe("v0.3.0-preview.1", made("v0.3.0-preview.1"), SHA, RUN), r
 ok([(f["kind"], f["name"]) for f in old["files"]] == [("installer", "PerfLimiter-Windows-0.3.0-preview.1-x64-Setup.exe"), ("portable", "PerfLimiter-Windows-0.3.0-preview.1-x64.zip")] and old["architecture"] == "x64", "0.3.0-preview.1 is described with its own names")
 ok([(f["kind"], f["name"]) for f in new["files"]] == [("installer", "PerfLimiter-Setup.exe"), ("portable", "PerfLimiter-Windows-0.4.0-preview.1-x64.zip"), ("portable-arm64", "PerfLimiter-Windows-0.4.0-preview.1-arm64.zip")] and new["architecture"] == "x64 and ARM64", "0.4.0-preview.1 has one installer and two ZIPs")
 ok([r.universal(v) for v in ("0.2.0-preview.3", "0.3.0-preview.1", "0.3.12", "0.4.0-preview.1", "0.4.0", "0.10.0", "1.0.0")] == [False] * 3 + [True] * 4, "the names change with 0.4.0")
+ok(old["platform"] == "Windows 11, or Windows 10 1903 and later" and new["platform"] == "Windows 11, or on Intel and AMD also Windows 10 1903 and later", "from 0.4.0 on, Windows 10 is named for Intel and AMD only; earlier records stay as they are")
 for t, gone in [("v0.4.0-preview.1", n) for n in r.files_of("0.4.0-preview.1").values()] + [("v0.3.0-preview.1", n) for n in r.files_of("0.3.0-preview.1").values()]:
     for n in (gone, gone + ".sha256"):
         x = made(t); x["assets"] = [a for a in x["assets"] if a["name"] != n]; got = refused(t, x, SHA, RUN); ok(got and "missing: " + n in got, f"{t} is refused without {n} ({got})")
@@ -60,6 +61,20 @@ ok("RELEASE.md" in way("v1.2.0", "1.2.0", yes, "**This is an unsigned preview.**
 ok(way("v1.2.0", "1.2.0", tested(f"Physical PCs tested: 2: {PC}; Example Laptop, Windows 10 22H2, 2027-02-01.")) == "stable", "two PCs are named the same way")
 for old in ["Preview 3 makes putting your settings back more reliable.", "Windows 10 and physical PCs are untested.", "It was not tried on a physical PC.", "Tested on virtual machines only."]: ok("RELEASE.md" in way("v1.2.0", "1.2.0", yes, "This release is unsigned.\n" + old), "no stable release with these notes: " + old)
 ok(way("v1.2.0", "1.2.0", yes, "**New since 0.2.0-preview.4**\nThis release is unsigned. It was tested on one physical PC.") == "stable", "notes may name an earlier preview and a tested PC")
+# What a tag points to has to be written: no empty places, and a link to the run of that tag.
+def part(body, version="1.2.0-preview.4"): return f"# Tests\n\n## Results for {version}\n\n{body}\n\n## What is not tested\n\nto be filled in\n"
+LINK = "[The run](https://github.com/someone/something/actions/workflows/windows.yml?query=branch%3Av1.2.0-preview.4)"; EMPTY = "| Checks | to be filled in after the run |"
+ok(r.unwritten(part(LINK + "\n\n<!-- later:\n" + EMPTY + "\n-->"), "1.2.0-preview.4") is None, "results that link to the run of the tag may go out, with a table prepared in a comment")
+for body, version, word in [(LINK + "\n\n" + EMPTY, "1.2.0-preview.4", "still say"), ("| Checks | 900 |", "1.2.0-preview.4", "don’t link"), (LINK, "1.2.0-preview.40", "don’t link"), (LINK, "1.2.0-preview.5", "has no part")]:
+    ok(word in (r.unwritten(part(body, version if word != "has no part" else "1.2.0-preview.4"), version) or ""), f"no tag while the results {word} ({version})")
+def asked(tag, papers):
+    """What the command "route" says to a tag, with made-up documents in place of the real ones."""
+    real, r.text = r.text, lambda *path: papers[path[-1]]
+    try: r.main(["route", tag]); return "let through"
+    except SystemExit as e: return str(e)
+    finally: r.text = real
+got = asked("v1.2.0-preview.4", {"Common.props": "<VersionPrefix>1.2.0</VersionPrefix><VersionSuffix>preview.4</VersionSuffix>", "TESTING.md": part(LINK + "\n\n" + EMPTY), "RELEASE.md": "Notes."})
+ok("still say" in got, f"the command that the workflow runs refuses such a tag, too ({got})")
 def words(*path): return open(os.path.join(here, "..", *path), encoding="utf-8").read()
 now, notes, version = words("docs", "TESTING.md"), words("RELEASE.md"), r.built()
 ok(len(re.findall(r.PHYSICAL, now, re.M)) == 1, "docs/TESTING.md has the line about physical PCs once")

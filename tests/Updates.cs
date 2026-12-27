@@ -6,11 +6,13 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Controls;
+using Microsoft.Win32.SafeHandles;
 using PerfLimiter.Ui;
 
 namespace PerfLimiter.Tests
@@ -103,6 +105,10 @@ namespace PerfLimiter.Tests
             var wrong = bad.Where(x => x.Value is not { Version: "0.4.0", Setup: null, Missing: { Length: > 0 } }).Select(x => x.Key).ToList(); Checks.Is(wrong.Count == 0, "update: a release whose installer can't be checked or is too large offers no download and says why", string.Join(", ", wrong));
             using var hub = Hub(); var seen = Updates.Look(hub.Web(), "0.0.1", "stable"); Checks.Is(seen?.Version == Version && seen.Setup != null && hub.Asked.Length == 1, "update: one request reads the list of versions", string.Join(", ", hub.Asked));
             using var busy = Hub((_, _) => new FakeHub.Reply { Status = 403 }); string said = null; try { Updates.Look(busy.Web(), "0.0.1", "stable"); } catch (UpdateException e) { said = e.Message; } Checks.Is(said?.Contains("no more requests") == true, "update: GitHub's limit for requests is named", said);
+            using var gate = Hub((_, _) => new FakeHub.Reply { Status = 407 }); said = null; try { Updates.Look(gate.Web(), "0.0.1", "stable"); } catch (UpdateException e) { said = e.Message; } Checks.Is(said?.Contains("proxy") == true && !said.Contains("(407)"), "update: a proxy that wants a sign-in is named", said);
+            bool Due(string day, string found, bool shown = false, bool on = true) => Updates.Due(on, day, "2026-12-26", found, shown, "0.4.0-preview.1");
+            Checks.Is(Due("", "") && Due("2026-12-25", "") && Due("2026-12-25", "0.5.0", true) && !Due("2026-12-26", "") && !Due("2026-12-25", "0.5.0", false, false), "update: it looks once a day, and only while that is switched on");
+            Checks.Is(Due("2026-12-26", "0.5.0") && !Due("2026-12-26", "0.5.0", true) && !Due("2026-12-26", "0.4.0-preview.1") && !Due("2026-12-26", "0.3.0") && !Due("2026-12-26", "99999999999.0.0"), "update: a version found earlier on the day is looked up once more after a restart, and not again while it is shown");
             string h64 = new string('A', 64); Checks.Is(Updates.Published(h64 + "  PerfLimiter-Setup.exe\n") == h64.ToLowerInvariant() && Updates.Published(h64) != null && Updates.Published(h64 + " *PerfLimiter-Setup.exe\r\n") != null && Updates.Published(h64 + "  Other.exe\n") == null && Updates.Published("<html>") == null && Updates.Published("") == null, "update: the checksum file is read, and one about another file is not");
             Checks.Is(Updates.Within(@"C:\A\PerfLimiter\", @"c:\a\perflimiter\PerfLimiter.exe") && !Updates.Within(@"C:\A\PerfLimiter\", @"C:\B\PerfLimiter.exe") && !Updates.Within(null, @"C:\B\PerfLimiter.exe") && !Updates.Within("", @"C:\B\PerfLimiter.exe") && !Updates.Installed(), "update: an installed copy is told from a portable one");
         }
@@ -189,9 +195,18 @@ namespace PerfLimiter.Tests
             Checks.Is(!loaded && threw && alone.At == Updater.Step.Failed && alone.Problem.StartsWith("GitHub didn’t answer") && Nothing(alone), "update: without a network it says that GitHub didn't answer", alone.Problem);
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template);
+        /// Windows' mark at a file from the internet, or null. File.ReadAllText refuses such a name.
+        static string Zone(string file)
+        {
+            using var h = CreateFile(file + ":Zone.Identifier", 0x80000000, 1, IntPtr.Zero, 3, 0, IntPtr.Zero); if (h.IsInvalid) return null;
+            using var s = new StreamReader(new FileStream(h, FileAccess.Read)); return s.ReadToEnd();
+        }
         static void Starting()
         {
-            using var hub = Hub(); var u = Ready(hub); Load(u); string file = File_(u); var order = new List<string>(); bool Locked(Action a) { try { a(); return false; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; } }
+            using var hub = Hub(); var u = Ready(hub); Load(u); string file = File_(u); string disk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(file))).DriveFormat;
+            if (disk == "NTFS") { string mark = Zone(file); Checks.Is(mark?.Contains("ZoneId=3") == true, "update: the finished file has Windows' mark for a file from the internet", mark ?? "no mark"); } else Checks.Info("SKIPPED: the mark for a file from the internet, this disk has " + disk);
+            var order = new List<string>(); bool Locked(Action a) { try { a(); return false; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; } }
             bool held = false; u.Run = path => { order.Add("start " + path); held = Locked(() => { using var w = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite); }) && Locked(() => File.Delete(path)) && Locked(() => File.Move(path, path + ".x")); };
             string bad = u.Start(() => { order.Add("back"); return null; }); Checks.Is(bad == null && order.SequenceEqual(new[] { "back", "start " + file }), "update: everything goes back first, then exactly the checked file is started", bad ?? string.Join(", ", order));
             Checks.Is(held && File.Exists(file), "update: nobody can change, delete or replace the file at that moment");
@@ -239,6 +254,10 @@ namespace PerfLimiter.Tests
             int runs = 0; d.Invoke(() => { s.Use(new Updater(root, web) { Pauses = new[] { 10 }, Run = _ => { runs++; throw new Win32Exception(1223); } }); s.Installed = () => true; s.Fetch = () => Updates.Look(web, "1.0.0", s.UpdateChannel); s.SetTheme("dark"); w.Width = 1020; w.Height = 720; w.Go("overview"); w.Go("settings"); });
             Thread.Sleep(500); Checks.Is(hub.Asked.Length == 0 && Has("Check now") && !Has("Download"), "updates: opening the page asks GitHub nothing"); Press("Check now"); Checks.Is(Checks.Until(() => Has("Download")) && Reads("Version 9.8.7 is available") && Reads("doesn’t prove who built it") && hub.Asked.Length == 1, "updates: a version is found, and nothing is downloaded yet"); Look("dark-update-found");
             Press("Download"); Checks.Is(Checks.Until(() => Has("Cancel download") && d.Invoke(() => s.Updater.Done > 0)) && Reads(" MB of "), "updates: the download shows how far it is"); Look("dark-update-loading");
+            bool daily = s.Engine.Settings.Is("updates"); string day = s.Engine.Settings["updates.day"]; int sent = hub.Asked.Length; d.Invoke(() => { s.Engine.Settings.Set("updates", true); s.Engine.Settings["updates.day"] = ""; s.LookForUpdate(); }); Thread.Sleep(500);
+            Checks.Is(hub.Asked.Length == sent && s.Updater.At == Updater.Step.Loading && s.Engine.Settings["updates.day"] == "", "updates: the daily look waits while a download runs", string.Join(", ", hub.Asked)); s.Engine.Settings.Set("updates", daily); s.Engine.Settings["updates.day"] = day;
+            string closing = s.Engine.Settings["close.quits"]; bool Says(bool quits, string text) { d.Invoke(() => { s.Engine.Settings.Set("close.quits", quits); s.UpdateSeen(); }); return Reads(text); }
+            Checks.Is(Says(true, "Closing the window quits PerfLimiter and stops the download.") && Says(false, "You can close the window; it goes on."), "updates: it says what closing the window does to the download"); s.Engine.Settings["close.quits"] = closing;
             Press("Cancel download"); Checks.Is(Checks.Until(() => Has("Continue the download") && Has("Delete the download")), "updates: a cancelled download can go on or be deleted");
             // Somebody presses Cancel just as the download ends: the click arrives when the other button already stands there.
             bool early = false, took = false; Action seen = null;
@@ -247,9 +266,24 @@ namespace PerfLimiter.Tests
             d.Invoke(() => s.UpdateSeen = seen); Checks.Is(early && !took && runs == 0 && s.Updater.At == Updater.Step.Ready && s.Updater.Problem == null, "updates: a press meant for Cancel installs nothing, and Install does not take the keyboard by itself", s.Updater.At + " " + s.Updater.Problem);
             d.Invoke(() => { w.Width = w.MinWidth; w.Height = w.MinHeight; }); Look("small-update-ready"); d.Invoke(() => { w.Width = 1020; w.Height = 720; s.SetTheme("light"); }); Look("light-update-ready"); d.Invoke(() => s.SetTheme("dark"));
             Press("Install and close PerfLimiter"); Checks.Is(Checks.Until(() => runs == 1 && Has("Install and close PerfLimiter")) && Checks.Until(() => Reads("The installer was not started")) && d.Invoke(() => w.IsVisible), "updates: an installer that is declined leaves PerfLimiter open, and says so");
+            // As after a restart on the same day: the look of that day is done, and the finished file is on the disk.
+            d.Invoke(() => { s.Engine.Settings.Set("updates", true); s.Use(new Updater(root, web) { Pauses = new[] { 10 }, Run = _ => { runs++; throw new Win32Exception(1223); } }); w.Go("overview"); w.Go("settings"); }); hub.Forget(); d.Invoke(() => s.LookForUpdate());
+            Checks.Is(Checks.Until(() => Has("Check the download")) && Reads("The file is already here.") && !Reads("The download was stopped") && !Has("Install and close PerfLimiter") && hub.Asked.Length == 1, "updates: after a restart on the same day a finished download is offered again, and has to be checked first", string.Join(", ", hub.Asked));
+            d.Invoke(() => s.LookForUpdate()); Thread.Sleep(500); int looks = hub.Asked.Length; s.Engine.Settings.Set("updates", false); Press("Check the download"); Checks.Is(looks == 1 && Checks.Until(() => Has("Install and close PerfLimiter")), "updates: it is not looked up again while it is shown, and can be installed once it is checked", looks + " " + s.Updater.Problem);
             d.Invoke(() => { s.Installed = () => false; w.Go("settings"); }); Checks.Is(Checks.Until(() => Has("Get the ZIP")) && !Has("Install and close PerfLimiter") && Reads("replace it yourself"), "updates: a portable copy gets the ZIP and is not replaced");
             string other = d.Invoke(() => s.UpdateChannel) == "stable" ? "Preview" : "Stable"; d.Invoke(() => { w.UpdateLayout(); Find<RadioButton>(w).First(r => r.Content as string == other).IsChecked = true; w.UpdateLayout(); }); Checks.Is(s.Engine.Settings["updates.channel"] == other.ToLowerInvariant() && Checks.Until(() => !Has("Get the ZIP")) && d.Invoke(() => s.Updater.Found == null), "updates: another channel is kept, and what was found in the first is gone");
             d.Invoke(() => { s.Engine.Settings["updates.channel"] = before; s.Use(real); s.Fetch = fetch; s.Installed = installed; w.Go("overview"); }); if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+        // The very last thing: an installer that does start. PerfLimiter has put everything back by then and ends by itself. Run looks at how it ended.
+        static void UpdateEnds(Shell s, System.Windows.Threading.Dispatcher d)
+        {
+            string root = Path.Combine(Data.Folder, "updates-end"); if (Directory.Exists(root)) Directory.Delete(root, true); int runs = 0; bool back = false;
+            using var hub = UpdateChecks.Hub(); var web = hub.Web(); var u = new Updater(root, web) { Pauses = new[] { 10 }, Run = _ => { back = !PowerPlan.Changed; runs++; } };
+            u.Offer(Updates.Look(web, "1.0.0", s.UpdateChannel)); d.Invoke(() => s.Use(u)); bool ready = u.Load().Wait(60000) && u.At == Updater.Step.Ready;
+            bool plan = PowerPlan.Read(PowerPlan.Active(), PowerPlan.MaxState, true) != null; string bad = plan ? s.Engine.SetCpu(60, false) : null; bool on = PowerPlan.Changed; if (!plan) Checks.Info("SKIPPED: a limit that is on when the installer starts, this machine's plan has no processor settings");
+            d.Invoke(() => s.InstallUpdate()); bool ended = Checks.Until(() => d.HasShutdownStarted, 20000);
+            Checks.Is(ready && on == plan && runs == 1 && back && ended, "updates: when the installer has started, everything is back and PerfLimiter ends by itself", $"ready {ready}, limit on {on}, started {runs}, back {back}, ended {ended} {bad} {u.Problem}");
+            Data.Patient(() => { Directory.Delete(root, true); return 0; });
         }
     }
 }

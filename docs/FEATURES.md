@@ -98,18 +98,18 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | A message after sleep when something was lost | By itself | `Engine.cs`, `Ui/Shell.cs` | – | Any PC | `wake` | VM: called directly. No real sleep | Works |
 | Start with Windows | Settings | `System.cs` | An entry in Run | Any PC | `logic` | VM | Works |
 | Use the last profile again at the start | Settings | `Engine.cs` | `settings.txt`, `profile.keep` | Any PC | `check.ps1` | VM | Works |
-| Update check, off until switched on; stable versions only, or previews too | Settings | `Updates.cs`, `Ui/Shell.cs` | `settings.txt`, `updates` and `updates.channel` | Needs a network | `updates`, `logic`, `ui` | 0.4.0 | Check waits |
-| Download of a new version after a press on its button: progress, cancel, go on later. It opens only if both checksums match | Settings | `Updates.cs`, `Ui/Shell.cs` | The file, until it is used | Needs a network. Installed copies; a portable one gets a link to the ZIP | `updates` | 0.4.0, with made-up answers in place of GitHub's | Check waits |
-| How much is drawn: by itself, ultra, balanced or light | Settings | `Ui/Graphics.cs` | `settings.txt`, `graphics` | Any PC | `graphics` | 0.4.0 | Check waits |
-| Draw without the graphics card | Settings | `Ui/Graphics.cs` | `settings.txt`, `graphics.software` | Any PC | `graphics` | 0.4.0 | Check waits |
+| Look for a new version: once when asked, or by itself at most once a day while PerfLimiter runs, off until switched on; stable versions only, or previews too | Settings, **Check now**, **Look for updates once a day**, **Update channel** | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | `settings.txt`, `updates` and `updates.channel` | Needs a network | `updates`, `logic`, `ui` | 0.4.0 | Check waits |
+| Download of a new version after a press on its button: progress, cancel, go on later. It opens only if both checksums match | Settings | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | The file, until it is used | Needs a network. Installed copies; a portable one gets a link to the ZIP | `updates`, `ui` | 0.4.0, with made-up answers in place of GitHub's | Check waits |
+| How much is drawn: by itself, ultra, balanced or light | Settings | `Ui/Graphics.cs` | `settings.txt`, `graphics` | Any PC | `graphics`, `ui` | 0.4.0 | Check waits |
+| Draw without the graphics card | Settings; menu of the tray icon | `Ui/Graphics.cs`, `Ui/Shell.cs` | `settings.txt`, `graphics.software` | Any PC | `ui` | 0.4.0 | Check waits |
 | Release notes of this version | Settings, **Release notes** | `Ui/MainWindow.cs` | – | Opens the browser | No check | Untested | No check |
-| Release channel, and how to check a download | Settings, **Release channel** | `System.cs`, `Ui/MainWindow.cs` | – | Any PC | `logic` | 0.4.0: the names of the files changed | Check waits |
+| How to check a download | Settings, below **What changed** | `Updates.cs`, `Ui/MainWindow.cs` | – | Any PC | `logic` | 0.4.0: the names of the files changed | Check waits |
 | Source code, and a way to report a problem | Settings, **Source code**, **Report a problem** | `Ui/MainWindow.cs` | – | Opens the browser | No check | Untested | No check |
 | Works without a network, an account or a driver | Everywhere | – | – | Any PC | `ui` | VM | Works |
 | Settings of an earlier version are kept, unknown lines too | By itself | `Data.cs` | `settings.txt` | Any PC | `logic`, `check.ps1` | VM, over 0.2.0-preview.3 | Works |
 | One installer for one person, for Intel, AMD and Arm; update over a running copy, uninstall | `PerfLimiter-Setup.exe` | `../installer/PerfLimiter.iss` | The person's own programs folder | Any PC | `check.ps1`, `installer.ps1` | 0.4.0 | Check waits |
-| An update that doesn't start is taken back | By itself, in the installer | `../installer/PerfLimiter.iss`, `Program.cs` | The earlier program, until the new one has started | Any PC | `installer.ps1` | 0.4.0 | Check waits |
-| Try whether the program can start | `PerfLimiter.exe --check-start` | `Program.cs` | – | Any PC | `check.ps1` | 0.4.0 | Check waits |
+| An update that doesn't start is taken back | By itself, in the installer | `../installer/PerfLimiter.iss`, `StartCheck.cs` | The earlier program, until the new one has started | Any PC | `installer.ps1` | 0.4.0 | Check waits |
+| Try whether the program can start | `PerfLimiter.exe --check-start` | `StartCheck.cs` | – | Any PC | `arch`, `installer.ps1` | 0.4.0 | Check waits |
 | A clear message on 32-bit Windows and before version 1903 | The installer | `../installer/PerfLimiter.iss` | – | – | No check: there is no such machine | Untested | No check |
 | Portable ZIP, the same program as in the installer | `…-x64.zip`, `…-arm64.zip` | `../check.ps1` | – | Intel and AMD; Windows on Arm with .NET Framework 4.8.1 | `check.ps1` | 0.4.0 | Check waits |
 | Checksums, and preview or stable releases; the file names before and since 0.4.0 | The releases page | `../scripts/release.py`, `../.github/workflows/windows.yml` | – | – | `release.py` | Made-up releases and a stand-in for GitHub's program | Works |

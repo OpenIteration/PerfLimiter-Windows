@@ -31,7 +31,7 @@ The x86 program is built and tested on 64-bit Windows only. It is not published.
 | What does Windows say? | SmartScreen may say “Windows protected your PC” and name an unknown publisher. Smart App Control, or the rules of a company, may block the files without a choice. Which PCs show what was not recorded |
 | What should I do? | Leave your protections on. Compare the [SHA-256](../README.md#if-windows-warns-you) first. If Windows still blocks the file, this preview does not run on that PC |
 | What does a matching checksum prove? | That the file is the one published in the project’s GitHub release. Not who built it |
-| Which rights? | None beyond your own on Windows 11. Windows Server lets only administrators change power settings, so profiles do nothing there in an ordinary account; its own `powercfg` is refused too. Only the experimental NVIDIA power limit asks for an administrator, and Windows then names an unknown publisher too |
+| Which rights? | None beyond your own on Windows 11. Windows Server lets only administrators change power settings, so profiles do nothing there in an ordinary account; its own `powercfg` is refused too. Only the experimental NVIDIA power limit asks for an administrator, and Windows then names an unknown publisher too. That part is the same program file, started from your own folder, so allow it only on a PC you trust |
 | What has to be there? | .NET Framework 4.8, which these versions of Windows contain. [The complete list](DEPENDENCIES.md) |
 
 ## Graphics of the app itself
@@ -42,7 +42,7 @@ This is about how PerfLimiter draws its own window, not about your games.
 | --- | --- | --- | --- | --- |
 | A usual graphics card | Shadows and transitions, as much as the PC can draw quickly | **Untested** | Not possible: these machines have none | [Results](TESTING.md#results-for-040-preview1) |
 | No graphics acceleration, remote desktop, battery saver, animations off | Draws less by itself | **Untested** | [Results](TESTING.md#results-for-040-preview1) | [Results](TESTING.md#results-for-040-preview1) |
-| The display driver makes trouble | A switch in Settings draws without the graphics card | **Untested** | [Results](TESTING.md#results-for-040-preview1) | – |
+| The display driver makes trouble | **Draw without the graphics card**, in Settings and in the menu of the tray icon (right-click), draws without it. The menu can still be read if the window stays black | **Untested** | [Results](TESTING.md#results-for-040-preview1) | – |
 
 ## Hardware
 
@@ -69,7 +69,7 @@ Five different questions, answered one by one. A “yes” in one column says no
 | Device | Found | Read | Changed | Effect measured | Put back |
 | --- | --- | --- | --- | --- | --- |
 | Mainboard and laptop fans | The maker and model from the firmware’s description, tested on virtual machines and with described PCs | No. Windows has no reader for the sensor chip, and PerfLimiter installs no driver | No | – | – |
-| 78 USB controllers and coolers (Corsair, NZXT, LIAN LI, Aqua Computer) | By their exact USB number. Simulated; no real device yet | No, except for the next row | No | – | – |
+| 78 USB controllers and coolers (Corsair, NZXT, Aqua Computer) | By their exact USB number. Simulated; no real device yet | No, except for the next row | No | – | – |
 | Corsair Commander PRO | As above | Speeds, probes and voltages when you press “Read this controller”. **Simulated** | A faster fan for up to 15 minutes is written, and **locked in this version** because no real controller was tested | Simulated | Simulated: time over, another program, lost signal, unplugged, crash |
 | Graphics card fans | From the display driver | Speed, or the driver’s target per fan (NVIDIA). Simulated | No. A manual fan setting could stay behind if the program that made it is ended | – | – |
 | NVIDIA power limit | From NVIDIA’s driver library | Simulated | Simulated. Lower only | **Not yet on a real card** | Simulated |
@@ -226,6 +226,7 @@ The states here are from the virtual machines, with 0.3.0-preview.1.
 | Sign-out, restart, shut down | Tested with the messages Windows sends to every window. No real restart |
 | Another program changes the power plan in the meantime | Tested: that choice stays |
 | Sleep and wake | **Untested** |
-| Several screens, 125% to 200% scaling | **Untested.** Built for it; the test machines have one screen at 100% |
+| 125% to 175% scaling | Not tested with 0.3.0-preview.1. From 0.4.0-preview.1 on, the installer’s check opens the window at each size that the virtual machine offers and compares its dpi: [results](TESTING.md#results-for-040-preview1). Whether all text fits there is not checked |
+| Several screens, 200% scaling and more | **Untested.** Built for it; the test machines have one screen |
 | High contrast themes | **Untested** |
 | Games with anti-cheat software | **Untested.** Don’t limit such a game: its anti-cheat may object |

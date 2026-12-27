@@ -32,6 +32,21 @@ namespace PerfLimiter.Ui
         }
     }
 
+    /// Which pictures of a movement are judged. Pictures so slow that hardly one fits into the movement count too: they need it most.
+    internal sealed class Movement
+    {
+        const int First = 2; const double Longest = 3000;      // the first pictures contain building the page. Longest: milliseconds after the movement, then it ends without a judgement
+        double until; TimeSpan last; int seen;
+        /// now and length in milliseconds. anew: nothing was moving before.
+        internal void Begin(double now, double length, bool anew) { until = Math.Max(until, now + length); if (anew) seen = 0; }
+        /// A picture that WPF announces for the time at. False: nothing more to look at.
+        internal bool Picture(double now, TimeSpan at, Action<double> judge)
+        {
+            if (at != last) { double ms = (at - last).TotalMilliseconds; last = at; if (++seen > First) judge(ms); }      // WPF may announce the same picture twice
+            return now <= until || seen <= First && now <= until + Longest;
+        }
+    }
+
     internal static class Visuals
     {
         internal enum Level { Light, Balanced, Ultra }
@@ -164,19 +179,18 @@ namespace PerfLimiter.Ui
         }
 
         // ---- stepping down. Pictures are timed only while something moves, and only for automatic.
-        static readonly Stopwatch clock = Stopwatch.StartNew(); static double until; static TimeSpan last; static int seen; static bool timing;
+        static readonly Stopwatch clock = Stopwatch.StartNew(); static readonly Movement movement = new(); static bool timing;
         /// A check switches the real timing off, so that a slow test machine doesn't mix with the made-up times.
         internal static bool Timed = true;
         static void Measure(double ms, bool page)
         {
             if (!Timed || Wanted != "auto" || Now == Level.Light || !page && pace.Good >= 8) return;      // graphs that were fast enough for a while need no more timing
-            until = Math.Max(until, clock.Elapsed.TotalMilliseconds + ms); if (timing) return; timing = true; seen = 0; CompositionTarget.Rendering += Picture;
+            movement.Begin(clock.Elapsed.TotalMilliseconds, ms, !timing); if (timing) return; timing = true; CompositionTarget.Rendering += Picture;
         }
         static void Picture(object sender, EventArgs e)
         {
-            if (clock.Elapsed.TotalMilliseconds > until) { timing = false; CompositionTarget.Rendering -= Picture; return; }
-            var at = ((RenderingEventArgs)e).RenderingTime; if (at == last) return; double ms = (at - last).TotalMilliseconds; last = at;      // WPF may announce the same picture twice
-            if (++seen > 2) Count(ms);      // the first ones contain building the page
+            if (movement.Picture(clock.Elapsed.TotalMilliseconds, ((RenderingEventArgs)e).RenderingTime, Count)) return;
+            timing = false; CompositionTarget.Rendering -= Picture;
         }
         /// One picture took this long. Automatic goes down one level at most once, and not up again before the next start.
         internal static void Count(double ms)

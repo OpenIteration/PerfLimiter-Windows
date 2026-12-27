@@ -24,13 +24,19 @@ namespace PerfLimiter
         internal static string Note => Path.Combine(Path.GetTempPath(), "PerfLimiter-check-start.txt");
         static volatile string step = "the start"; static volatile int code; static int said;
 #if TESTS
-        internal static int Hold;      // milliseconds that a check makes the start hang
+        internal static int Hold, HoldLine;      // milliseconds that a check makes the start hang, and the writing of the line
 #endif
         internal static int Run(int limit = 17000)
         {
             var clock = Stopwatch.StartNew();
             // Ends the program from outside, whatever hangs: a driver, a scanner, or the end of the program itself.
-            new Thread(() => { Thread.Sleep(limit); bool first = Say("took too long at " + step); TerminateProcess(GetCurrentProcess(), (uint)(first ? Late : code)); }) { IsBackground = true }.Start();
+            new Thread(() =>
+            {
+                Thread.Sleep(limit); bool first = First();
+                // The line may hang as well, so it gets a second and no more.
+                if (first) { var line = new Thread(() => Write("took too long at " + step)) { IsBackground = true }; line.Start(); line.Join(1000); }
+                TerminateProcess(GetCurrentProcess(), (uint)(first ? Late : code));
+            }) { IsBackground = true }.Start();
             // The line of an earlier check must not pass for this one's if this one never gets to say anything. After the
             // line above, so that a TEMP folder that hangs is under the time limit too.
             try { File.Delete(Note); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
@@ -61,9 +67,13 @@ namespace PerfLimiter
             window.Close();
         }
         /// True for the first who has something to say; there is only one line.
-        static bool Say(string how)
+        static bool First() => Interlocked.Exchange(ref said, 1) == 0;
+        static void Say(string how) { if (First()) Write(how); }
+        static void Write(string how)
         {
-            if (Interlocked.Exchange(ref said, 1) != 0) return false;
+#if TESTS
+            Thread.Sleep(HoldLine);
+#endif
             try
             {
                 byte[] line = new UTF8Encoding(false).GetBytes("PerfLimiter " + Program.Version + " " + Arch.Name(Arch.Program) + ", start check: " + how + Environment.NewLine);
@@ -73,7 +83,6 @@ namespace PerfLimiter
                 else File.WriteAllBytes(Note, line);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }      // the exit code still tells
-            return true;
         }
     }
 }

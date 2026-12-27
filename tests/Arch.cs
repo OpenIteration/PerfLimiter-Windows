@@ -3,9 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 
@@ -28,8 +32,19 @@ namespace PerfLimiter.Tests
             ("PerfLimiter.Gpus+Query", "Size", 16, 12), ("PerfLimiter.Gpus+Perf", "Fan", 48, 48), ("PerfLimiter.Battery+Interface", "Reserved", 24, 24), ("PerfLimiter.Engine+Mem", "Physical", 8, 8),
         };
 
-        internal static int Late() { StartCheck.Hold = 60000; return StartCheck.Run(1500); }
-        internal static void Run() { Kind(); Structures(); Answers(); Start(); }
+        /// line: writing the line hangs too.
+        internal static int Late(bool line) { StartCheck.Hold = 60000; if (line) StartCheck.HoldLine = 60000; return StartCheck.Run(1500); }
+        internal static void Run() { ByHand(); Kind(); Structures(); Answers(); Rights(); Start(); }
+        /// Says which data folder a check program uses that was started like this. Not inlined, so that Main itself never touches Data.
+        [MethodImpl(MethodImplOptions.NoInlining)] internal static int Folder() { Console.WriteLine(Data.Folder); return 0; }
+
+        // This test program itself, started without check.ps1.
+        static void ByHand()
+        {
+            var how = new ProcessStartInfo(Processes.OwnPath, "--folder") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }; how.EnvironmentVariables.Remove("PERFLIMITER_DATA");
+            using (var p = Process.Start(how)) { string said = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(); Checks.Is(p.ExitCode == 0 && string.Equals(said, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), StringComparison.OrdinalIgnoreCase), "checks started by hand use a data folder of their own", said); }
+            using (var p = Checks.Start(Processes.OwnPath, "no-such-part", true)) { string said = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(); Checks.Is(p.ExitCode == 2 && said.StartsWith("Unknown: no-such-part. Parts: logic, ", StringComparison.Ordinal) && !said.Contains("passed"), "an unknown part is refused, with the list of parts", said); }
+        }
 
         static void Kind()
         {
@@ -67,6 +82,22 @@ namespace PerfLimiter.Tests
             Checks.Is(ids != null && ids.Any(x => x.Value == own.Id && x.Key.StartsWith(name, StringComparison.OrdinalIgnoreCase)), "a counter with many entries: name and value belong together", ids?.Count);
         }
 
+        static void Rights()
+        {
+            Checks.Is(((DefaultDllImportSearchPathsAttribute)Attribute.GetCustomAttribute(typeof(Program).Assembly, typeof(DefaultDllImportSearchPathsAttribute)))?.Paths == DllImportSearchPath.System32, "Windows' libraries are taken from Windows' own folder");
+            using var me = WindowsIdentity.GetCurrent(); var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            var rules = GpuLimit.Who().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<PipeAccessRule>().ToList();
+            bool May(SecurityIdentifier who, PipeAccessRights what) => rules.Any(r => r.AccessControlType == AccessControlType.Allow && r.IdentityReference.Equals(who) && (r.PipeAccessRights & what) == what);
+            Checks.Is(rules.Count == 2 && May(me.User, PipeAccessRights.FullControl) && May(admins, PipeAccessRights.ReadWrite) && !May(admins, PipeAccessRights.CreateNewInstance), "administrator part: this account and an administrator can talk to the app, nobody else", rules.Count);
+            // Stands in for a copy that was started as administrator: it is there, and this one may not call it.
+            var closed = new EventWaitHandleSecurity(); closed.AddAccessRule(new EventWaitHandleAccessRule(me.User, EventWaitHandleRights.ReadPermissions, AccessControlType.Allow));
+            using var other = new EventWaitHandle(false, EventResetMode.AutoReset, Program.WakeName, out bool made, closed); bool refused = false;
+            try { EventWaitHandle.OpenExisting(Program.WakeName).Dispose(); } catch (UnauthorizedAccessException) { refused = true; }
+            if (!made || !refused) { Checks.Is(false, "a copy that can't be called could be made for this check", $"{made} {refused}"); return; }
+            var w = Stopwatch.StartNew(); int quit = Program.Main(new[] { "--quit" }), start = Program.Main(new[] { "--tray" });
+            Checks.Is(quit == 1 && start == 0 && w.Elapsed.TotalSeconds < 5, "a copy that runs as administrator: --quit says that it still runs, and a start at sign-in ends in order", $"{quit}, {start}, {w.Elapsed.TotalSeconds:0.0} s");
+        }
+
         static string Plan()
         {
             var scheme = PowerPlan.Active(); var all = new[] { PowerPlan.MaxState, PowerPlan.MaxState1, PowerPlan.MinState, PowerPlan.MinState1, PowerPlan.Boost, PowerPlan.Preference, PowerPlan.Preference1 };
@@ -93,6 +124,7 @@ namespace PerfLimiter.Tests
                 using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.None)) { var t = Try("--check-start"); Checks.Is(t.Code == StartCheck.Failed && t.Line.Contains("failed at the settings"), "--check-start: settings that can't be read are a failure", $"{t.Code}, {t.Line}"); }
                 File.WriteAllText(StartCheck.Note, "PerfLimiter, start check: passed in an earlier run");
                 var late = Try("--check-start-late"); Checks.Is(late.Code == StartCheck.Late && late.Line.Contains("took too long") && late.Seconds < 15, "--check-start: a start that hangs is ended", $"{late.Code}, {late.Seconds:0.0} s, {late.Line}");
+                var mute = Try("--check-start-late line"); Checks.Is(mute.Code == StartCheck.Late && mute.Line.Length == 0 && mute.Seconds < 15, "--check-start: it is ended also when the line can't be written", $"{mute.Code}, {mute.Seconds:0.0} s, {mute.Line}");
                 Checks.Is(!File.Exists(StartCheck.Note), "--check-start: the line of an earlier check is gone");
             }
             finally { Data.Delete("settings.txt"); File.Delete(StartCheck.Note); }
