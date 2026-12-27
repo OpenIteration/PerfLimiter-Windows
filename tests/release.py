@@ -118,4 +118,9 @@ for channel in ["", "Stable", "preview stable"]: ok(published(channel, final) ==
 for n in r.files_of(P).values():
     end, said = published("preview", P, without=n); ok(end != 0 and not said, "nothing is published without " + n)
 end, said = published("preview", P, damage=True); ok(end != 0 and not said, "nothing is published when a checksum is wrong")
+# The number stands in the program and in the papers: a tag is refused if they disagree, so that shows here first.
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); read = lambda name: open(os.path.join(root, name), encoding="utf-8").read()
+props, first = read("Common.props"), re.search(r"^## (\S+)$", read("CHANGELOG.md"), re.M)
+built = "-".join(x for x in (re.search(f"<Version{part}>(.*?)</Version{part}>", props) for part in ("Prefix", "Suffix")) if x for x in [x.group(1)] if x)
+ok(first and built == first.group(1), f"the program and CHANGELOG.md have the same version: {built} and {first and first.group(1)}")
 print(f"release: {passed} checks passed, {failed} failed"); raise SystemExit(1 if failed else 0)

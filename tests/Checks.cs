@@ -353,6 +353,13 @@ namespace PerfLimiter.Tests
 
     internal static class Limits
     {
+        /// The three programs that use the processor most, apart from this one, over a second.
+        static string Others(string app)
+        {
+            var a = Processes.Read().ToDictionary(p => p.Key, p => p.Cpu); Thread.Sleep(1000);
+            string Name(int id) { try { using var p = Process.GetProcessById(id); return p.ProcessName; } catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return "PID " + id; } }
+            return string.Join(", ", Processes.Read().Where(p => p.Id != 0 && !string.Equals(Processes.PathOf(p.Id), app, StringComparison.OrdinalIgnoreCase)).Select(p => (p.Id, Ms: (p.Cpu - (a.TryGetValue(p.Key, out long o) ? o : 0)) / 10000)).OrderByDescending(x => x.Ms).Take(3).Select(x => $"{Name(x.Id)} {x.Ms} ms"));
+        }
         internal static void Run()
         {
             string app = Checks.Worker("LoadOne"), other = Checks.Worker("LoadTwo"); int n = Environment.ProcessorCount; Processes.Workers = null;
@@ -364,7 +371,8 @@ namespace PerfLimiter.Tests
                 if (!Checks.Elevated) { Checks.Info("SKIPPED: the refusal of an elevated app, as this run has no administrator rights"); string plain = e.Limit(app, 20); Checks.Is(plain == null && e.RuleFor(app) is { Percent: 20, Covered: > 0 } && e.Limit(app, 0) == null, "an ordinary app is limited and released", plain); }
                 else { string admin = e.Limit(app, 20); Checks.Is(admin?.Contains("administrator") == true && e.RuleFor(app) is null or { Percent: 0 }, "an elevated app is refused with the reason", admin); }
                 Processes.Workers = Path.GetDirectoryName(app); Checks.Is(e.Limit(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), 20) != null && e.Limit(Processes.OwnPath, 20) != null && e.Limit("C:\\not\\there.exe", 20) != null, "Windows, PerfLimiter itself and closed apps are refused");
-                double free = 0; for (int i = 0; i < 3 && free <= 70; i++) free = Checks.Use(app, 6000);      // before any limit: another program may be busy just then
+                // Before any limit. Another program may be busy just then, on Windows for Arm for longer than 18 seconds: so up to two minutes for a quiet moment.
+                double free = 0; for (int i = 0; i < 20 && free <= 70; i++) { if (i > 0) Checks.Info("busy besides it: " + Others(app)); free = Checks.Use(app, 6000); }
                 string bad = e.Limit(app, 20); Thread.Sleep(300); double limited = Checks.Use(app, 6000); var r = e.RuleFor(app); Checks.Is(bad == null && r.Covered == r.Total && r.Total >= 3, "limit covers every process", bad ?? r.Covered + " of " + r.Total);
                 Checks.Is(e.Limit(app, 45) == null, "limit can be changed"); Thread.Sleep(300); double more = Checks.Use(app, 6000); using var late = Checks.Start(app, "--busy " + n); Thread.Sleep(200); e.Sample(); Thread.Sleep(300); double withLate = Checks.Use(app, 6000); Checks.Is(e.RuleFor(app).Total >= 4 && e.RuleFor(app).Covered == e.RuleFor(app).Total, "a process started later joins the same limit");
                 Checks.Is(e.Limit(app, 0) == null, "release"); Thread.Sleep(300); double after = Checks.Use(app, 6000); Checks.Info($"CPU of the app: free {free:0.0}%, limit 20: {limited:0.0}%, limit 45: {more:0.0}%, with a late process {withLate:0.0}%, released {after:0.0}%");
