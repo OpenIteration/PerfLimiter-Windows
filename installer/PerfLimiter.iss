@@ -617,8 +617,8 @@ begin
       if FileExists(Folder + '\PerfLimiter.exe.previous') then begin
         if not MoveBack(Folder) then Result := 'An earlier installation did not finish, and its files are in use. Close PerfLimiter or restart Windows, then try again.';
       end
-      else if ListedVersion = '' then begin
-        // It was the first installation, so there is no version that worked: nothing to keep and to come back to.
+      else if (ListedVersion = '') or (CompareText(ListedFolder, Folder) <> 0) then begin
+        // It was the first installation in this folder, so there is no version that worked: nothing to keep and to come back to.
         if RemoveProgram(Folder) then DeleteFile(Folder + '\LICENSE.txt')
         else Result := 'An earlier installation did not finish, and its files are in use. Close PerfLimiter or restart Windows, then try again.';
       end;
