@@ -1,4 +1,4 @@
-// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | together | lost | leftover | power | leaks | ui     one part
+// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | together | lost | leftover | power | leaks | ui | arch | graphics | updates     one part
 // Loads run only in worker processes started here. The power plan of this PC is changed for some seconds and put back.
 using System;
 using System.Collections.Generic;
@@ -26,13 +26,14 @@ namespace PerfLimiter.Tests
         static int Main(string[] a)
         {
             string how = a.Length > 0 ? a[0] : "";
-            if (how is "--guard" or "--restore" or "--gpu-agent" or "--report") return Program.Main(a);
+            if (how is "--guard" or "--restore" or "--gpu-agent" or "--report" or "--check-start") return Program.Main(a);
             if (how == "--busy") return Busy(a.Length > 1 ? int.Parse(a[1]) : Environment.ProcessorCount, a.Length > 2 ? int.Parse(a[2]) : 0);
             if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(300000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Console.WriteLine(e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
+            if (how == "--check-start-late") return ArchChecks.Late();
             if (how == "--own-goal") return GoalRuns.Own();
-            var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("together", Together.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
+            var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("together", Together.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run), ("arch", ArchChecks.Run), ("graphics", GraphicsChecks.Run), ("updates", UpdateChecks.Run) };
             foreach (var (name, run) in parts)
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
@@ -119,7 +120,6 @@ namespace PerfLimiter.Tests
             const string json = "[{\"tag_name\":\"mac-9.9.9\"},{\"tag_name\":\"v0.2.0\",\"draft\":true},{\"tag_name\":\"v0.1.0-preview.1\"},{\"tag_name\":\"v0.2.0-preview.3\"},{\"tag_name\":\"v0.2.0-preview.2\"},{\"tag_name\":\"v1.0&x\"}]";
             Checks.Is(Updates.Newer("0.2.0-preview.1", json) == "0.2.0-preview.3", "update: newest Windows version; Mac versions, drafts and odd names are ignored"); Checks.Is(Updates.Newer("0.2.0", json) == null && Updates.Compare("0.10.0", "0.9.9") > 0, "update: a final version is newer than its previews");
 
-            try { string real = Updates.Newer("0.0.1"); Checks.Is(real == null || Updates.Compare(real, "0.0.1") > 0, "update: GitHub's real list is understood", real ?? "no release yet"); } catch (System.Net.WebException e) { Checks.Info("SKIPPED: GitHub's real list. " + e.Message); }
             if (!Startup.On) { Startup.On = true; bool on = Startup.On; Startup.On = false; Checks.Is(on && !Startup.On, "start with Windows: on and off again"); }
 
             Checks.Is(Rule.Parse("30|2048|C:\\a = b\\x.exe") is { Percent: 30, AlertMb: 2048, Path: "C:\\a = b\\x.exe" }, "saved rule"); foreach (string bad in new[] { "", "x", "3|0|C:\\a.exe", "99|0|C:\\a.exe", "-5|0|C:\\a.exe", "50|-1|C:\\a.exe", "50|0|", "50|0|C:\\a|b.exe", "50|0|C:\\a\u0001.exe" }) Checks.Is(Rule.Parse(bad) == null, "damaged rule is ignored: \"" + bad + "\"");
@@ -182,7 +182,7 @@ namespace PerfLimiter.Tests
             KeepingAwake(); Batteries();
 
             Sizes(); Places();
-            Checks.Is(Updates.Channel("0.2.0-preview.3") == "preview" && Updates.Channel("1.0.0") == "stable" && Updates.HowToCheck("1.0.0").Contains(@"Get-FileHash .\PerfLimiter-Windows-1.0.0-x64-Setup.exe") && Updates.HowToCheck("1.0.0").Contains(".sha256") && Updates.HowToCheck("1.0.0").Contains("not who made it"), "settings: the release channel and how to check a download");
+            Checks.Is(Updates.Channel("0.2.0-preview.3") == "preview" && Updates.Channel("1.0.0") == "stable" && Updates.HowToCheck("1.0.0").Contains(@"Get-FileHash .\PerfLimiter-Setup.exe (or .\PerfLimiter-Windows-1.0.0-x64.zip)") && Updates.HowToCheck("1.0.0").Contains(".sha256") && Updates.HowToCheck("1.0.0").Contains("not who made it"), "settings: the release channel and how to check a download");
 
             // A refused limit comes with what can be done about it
             Checks.Is(Processes.WayOut("This app runs as administrator.").Contains("without administrator") && Processes.WayOut("This app belongs to another account.").StartsWith("Sign in") && Processes.WayOut("Windows protects this app.").Contains("doesn’t work around") && Processes.WayOut("Part of Windows. Slowing it can slow everything.").StartsWith("Leave it") && Processes.WayOut("This is PerfLimiter itself.") == "" && Processes.WayOut(null) == "", "a refused limit: advice for each reason");

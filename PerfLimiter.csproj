@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- One small x64 file. .NET Framework 4.8 is part of Windows 10 (1903 or later) and Windows 11, so nothing else has to be installed. -->
+  <!-- One small file for each processor. .NET Framework 4.8 is part of Windows 10 (1903 or later) and Windows 11, so nothing else has to be installed.
+       ARM64: only .NET Framework 4.8.1 can run an ARM64 program. The program uses nothing that is new in 4.8.1, so it is compiled against 4.8 like the others,
+       and who installs it checks for 4.8.1 first. Without it, Windows 11 on ARM64 runs the x64 file through its emulation. -->
   <Import Project="Common.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

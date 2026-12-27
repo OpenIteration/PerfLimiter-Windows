@@ -33,12 +33,18 @@ jobs:
           echo "$TAG is a $channel release"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
+  # All parts run side by side. Only the installer job waits, for the package.
   check:
-    name: Build and test (${{ matrix.os }})
+    name: Build and test (${{ matrix.os }}, ${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025, windows-11-arm]      # windows-11-arm is Windows 11 itself; it runs this x64 program through its emulation
+        include:
+          - { os: windows-2022, arch: x64 }
+          - { os: windows-2025, arch: x64 }
+          - { os: windows-11-arm, arch: x64 }        # Windows 11 itself; it runs the x64 program through its emulation
+          - { os: windows-11-arm, arch: arm64 }      # the ARM64 program, without emulation
+          - { os: windows-2025, arch: x86 }          # the 32-bit program on 64-bit Windows. It is tested, but not shipped
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -51,20 +57,45 @@ jobs:
         run: |
           Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Fetch the earlier version that the upgrade check starts from
-        run: git fetch --depth 1 origin tag v0.2.0-preview.3
-      - name: Build, test and package
+      - name: Build and test
         shell: pwsh
-        run: ./check.ps1 -Package
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: ./check.ps1 -Arch $env:ARCH
       - name: Keep pictures and the compatibility report
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: evidence-${{ matrix.os }}
+          name: evidence-${{ matrix.os }}-${{ matrix.arch }}
           retention-days: 30
           path: |
             out/pictures/*.png
             out/report-*.txt
+
+  # Makes the files people download, and checks them where they were made. Those of windows-2025 are kept, tested below and published.
+  package:
+    name: Package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Close the first-sign-in page that covers the desktop of this throwaway machine
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Fetch the earlier versions that the upgrade check starts from
+        run: git fetch --depth 1 origin tag v0.2.0-preview.3 tag v0.3.0-preview.1
+      - name: Build and package
+        shell: pwsh
+        run: ./check.ps1 -Package -NoChecks
       - name: Keep the packages
         if: matrix.os == 'windows-2025'
         uses: actions/upload-artifact@v6
@@ -74,9 +105,46 @@ jobs:
           retention-days: 30
           path: out/dist/*
 
+  # The finished files, used the way a person does. Of the repository only the test script is fetched, and nothing is built.
+  installer:
+    name: Installer (${{ matrix.os }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/installer.ps1
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: packages
+          path: dist
+      - name: Close the first-sign-in page that covers the desktop of this throwaway machine
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, WebExperienceHostApp, UserOOBEBroker, CloudExperienceHostBroker, msoobe, OOBENetworkCaptivePortal -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 4; Get-Process StartMenuExperienceHost, SearchHost -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Install, update, break, repair and remove it
+        shell: powershell
+        run: ./tests/installer.ps1 -Package dist -Evidence evidence -DisposableMachine
+      - name: Keep the logs and pictures
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: installer-${{ matrix.os }}
+          retention-days: 30
+          path: evidence/*
+
   publish:
     name: Publish the release
-    needs: [route, check]
+    needs: [route, check, package, installer]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,7 +171,7 @@ jobs:
             stable) kind=(--latest) ;;
             *) echo "Neither preview nor stable, so nothing is published: $TAG"; exit 1 ;;
           esac
-          (cd dist && for f in *.sha256; do sha256sum --check "$f"; done)
-          test -f "dist/PerfLimiter-Windows-$version-x64.zip" && test -f "dist/PerfLimiter-Windows-$version-x64-Setup.exe"
+          files=(PerfLimiter-Setup.exe "PerfLimiter-Windows-$version-x64.zip" "PerfLimiter-Windows-$version-arm64.zip"); upload=()
+          for f in "${files[@]}"; do (cd dist && sha256sum --check "$f.sha256"); upload+=("dist/$f" "dist/$f.sha256"); done
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${kind[@]}" \
-            --title "PerfLimiter for Windows $version (unsigned x64)" --notes-file RELEASE.md dist/*
+            --title "PerfLimiter for Windows $version (unsigned)" --notes-file RELEASE.md "${upload[@]}"

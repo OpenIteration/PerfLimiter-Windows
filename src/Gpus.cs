@@ -19,7 +19,8 @@ namespace PerfLimiter
         internal List<KeyValuePair<string, double>> Engines;      // load of each kind of engine, busiest first; null: not counted
         internal NvState Nv;               // null: not an NVIDIA GPU, or its driver library is absent
         internal string Maker => Vendor switch { 0x10DE => "NVIDIA", 0x1002 or 0x1022 => "AMD", 0x8086 => "Intel", 0x5143 or 0x4D4F4351 => "Qualcomm", 0x1414 => "Microsoft", _ => "Unknown maker" };
-        internal bool Integrated => DedicatedTotal < 1L << 30 && Vendor is 0x8086 or 0x1002;
+        // Qualcomm's graphics are always part of the processor.
+        internal bool Integrated => DedicatedTotal < 1L << 30 && Vendor is 0x8086 or 0x1002 || Vendor is 0x5143 or 0x4D4F4351;
     }
     internal sealed class NvState { internal string Uuid; internal int Bus = -1, Slot = -1; internal double[] Fans, TargetRpm; internal double Temperature = double.NaN, Watts = double.NaN, FanShare = double.NaN, Clock = double.NaN; internal int Limit, Usual, Min, Max; /* milliwatts, 0 = not supported */ }
 
@@ -77,6 +78,7 @@ namespace PerfLimiter
         [StructLayout(LayoutKind.Sequential)] struct Query { internal uint Adapter; internal int Kind; internal IntPtr Data; internal int Size; }
         [StructLayout(LayoutKind.Sequential)] internal struct Perf { internal uint Index; internal ulong Memory, MemoryMax, MemoryMaxOc, Bandwidth, Pcie; internal uint Fan, Power, Temperature; internal byte State; }
         [StructLayout(LayoutKind.Sequential)] struct Address { internal uint Bus, Device, Function; }
+        [StructLayout(LayoutKind.Sequential)] struct Segments { internal ulong Video, System, Shared; }
         [DllImport("gdi32.dll")] static extern int D3DKMTOpenAdapterFromLuid(ref OpenLuid o);
         [DllImport("gdi32.dll")] static extern int D3DKMTQueryAdapterInfo(ref Query q);
         [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref uint a);
@@ -97,6 +99,8 @@ namespace PerfLimiter
             catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } catch (COMException) { }
             finally { if (f != null) Marshal.ReleaseComObject(f); }
             foreach (var g in list) if (Ask(g, 6, new Address(), out var where) && where.Bus < 256) { g.Bus = (int)where.Bus; g.Slot = (int)where.Device; }
+            // A 32-bit program gets memory sizes from DXGI that end at 4 GB. The display driver gives the whole number.
+            if (IntPtr.Size == 4) foreach (var g in list) if (Ask(g, 3, new Segments(), out var room) && room.Video + room.Shared > 0) { g.DedicatedTotal = (long)room.Video; g.SharedTotal = (long)room.Shared; }
             return list.GroupBy(g => g.Luid).Select(g => g.First()).ToList();
         }
         static string Driver(IAdapter1 a) { var device = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c"); return a.CheckInterfaceSupport(ref device, out long v) >= 0 ? DriverVersion(v) : ""; }
@@ -248,29 +252,29 @@ namespace PerfLimiter
 
     internal sealed class Nvml : INv
     {
-        const string Lib = "nvml.dll"; const DllImportSearchPath Only = DllImportSearchPath.System32;
+        const string Lib = "nvml.dll"; const DllImportSearchPath Only = DllImportSearchPath.System32; const CallingConvention C = CallingConvention.Cdecl;      // as in NVIDIA's header; only x86 has more than one
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
         struct Pci { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 16)] internal string Legacy; internal uint Domain, Bus, Device, Id, SubSys; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] internal string BusId; }
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlInit_v2();
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlShutdown();
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetCount_v2(out uint n);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetHandleByIndex_v2(uint i, out IntPtr d);
-        [DllImport(Lib, CharSet = CharSet.Ansi), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetHandleByUUID(string uuid, out IntPtr d);
-        [DllImport(Lib, CharSet = CharSet.Ansi), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetUUID(IntPtr d, StringBuilder uuid, uint size);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPciInfo_v3(IntPtr d, out Pci p);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetTemperature(IntPtr d, int sensor, out uint c);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerUsage(IntPtr d, out uint mw);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed(IntPtr d, out uint percent);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetNumFans(IntPtr d, out uint n);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed_v2(IntPtr d, uint fan, out uint percent);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlInit_v2();
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlShutdown();
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetCount_v2(out uint n);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetHandleByIndex_v2(uint i, out IntPtr d);
+        [DllImport(Lib, CallingConvention = C, CharSet = CharSet.Ansi), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetHandleByUUID(string uuid, out IntPtr d);
+        [DllImport(Lib, CallingConvention = C, CharSet = CharSet.Ansi), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetUUID(IntPtr d, StringBuilder uuid, uint size);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPciInfo_v3(IntPtr d, out Pci p);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetTemperature(IntPtr d, int sensor, out uint c);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerUsage(IntPtr d, out uint mw);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed(IntPtr d, out uint percent);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetNumFans(IntPtr d, out uint n);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeed_v2(IntPtr d, uint fan, out uint percent);
         // nvmlFanSpeedInfo_v1_t of NVIDIA's header. The first field says which shape it is: its size, and version 1 in the top byte.
         [StructLayout(LayoutKind.Sequential)] internal struct FanInfo { internal uint Version, Fan, Speed; internal static FanInfo For(uint fan) => new() { Version = 12 | 1 << 24, Fan = fan }; }
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeedRPM(IntPtr d, ref FanInfo info);      // read only; newer drivers
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetClockInfo(IntPtr d, int kind, out uint mhz);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementLimit(IntPtr d, out uint mw);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementDefaultLimit(IntPtr d, out uint mw);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementLimitConstraints(IntPtr d, out uint min, out uint max);
-        [DllImport(Lib), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceSetPowerManagementLimit(IntPtr d, uint mw);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetFanSpeedRPM(IntPtr d, ref FanInfo info);      // read only; newer drivers
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetClockInfo(IntPtr d, int kind, out uint mhz);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementLimit(IntPtr d, out uint mw);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementDefaultLimit(IntPtr d, out uint mw);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceGetPowerManagementLimitConstraints(IntPtr d, out uint min, out uint max);
+        [DllImport(Lib, CallingConvention = C), DefaultDllImportSearchPaths(Only)] static extern int nvmlDeviceSetPowerManagementLimit(IntPtr d, uint mw);
 
         bool open;
         internal static Nvml Open()

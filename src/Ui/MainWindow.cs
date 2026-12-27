@@ -12,7 +12,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -48,7 +47,7 @@ namespace PerfLimiter.Ui
         internal static readonly (string Id, string Name, string Glyph)[] Pages = { ("overview", "Overview", "\uE9D9"), ("replay", "Replay", "\uE81C"), ("apps", "Apps", "\uE71D"), ("goals", "Goals", "\uE7C1"), ("performance", "Performance", "\uE945"), ("ai", "Local AI", "\uE99A"), ("cooling", "Cooling & power", "\uE9CA"), ("battery", "Battery", "\uE83F"), ("pc", "This PC", "\uE977"), ("settings", "Settings", "\uE713") };
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
         readonly Shell shell; readonly Engine e; readonly RunDesk runs = new(); readonly ContentControl page = new(); readonly Dictionary<string, RadioButton> nav = new(); readonly MessageBar note; readonly Border fault; readonly TextBlock faultText = U.T("", 13.5);
-        Action refresh, devices; internal string Current { get; private set; } string update; internal string Update { set { update = value; if (Current == "settings") Go("settings"); } }
+        Action refresh, devices; internal string Current { get; private set; }
 
         internal MainWindow(Shell s)
         {
@@ -80,9 +79,7 @@ namespace PerfLimiter.Ui
         {
             if (id != Current) note.Left(); Current = id; if (nav[id].IsChecked != true) { nav[id].IsChecked = true; return; }
             refresh = devices = null; UIElement body = id switch { "replay" => Past(), "apps" => Apps(), "goals" => GoalsPage(), "performance" => Performance(), "ai" => Scroll("Local AI", null, new CompareRuns(runs, (text, bad) => Note(text, bad), () => Process.Start(new ProcessStartInfo("https://github.com/" + Updates.Repo + "/blob/main/docs/compare-runs.md") { UseShellExecute = true })), ModelCard()), "cooling" => Cooling(), "battery" => BatteryPage(), "pc" => ThisPc(), "settings" => SettingsPage(), _ => Overview() };
-            page.Content = body; refresh?.Invoke(); if (!Theme.Moves) return;
-            var move = new TranslateTransform(0, 14); body.RenderTransform = move; var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var d = TimeSpan.FromMilliseconds(160);
-            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, d) { EasingFunction = ease }); body.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d) { FillBehavior = FillBehavior.Stop });
+            page.Content = body; refresh?.Invoke(); Visuals.Enter(body);
         }
         static UIElement Scroll(string title, UIElement head, params UIElement[] all)
         {
@@ -300,7 +297,7 @@ namespace PerfLimiter.Ui
                     if (help && !e.Hardware.Laptop) { Put(PowerCable()); Put(Plugs()); }
                 }
                 if (words.Length == 0) { Head("GPU power"); Put(GpuPower()); Head("Compatibility"); Put(Compatibility()); }
-                var foot = U.T("Tool suggestions were checked on " + Catalog.Checked + ". They show that a tool exists, not that it fits your exact model. PerfLimiter downloads nothing and sends nothing.", 12.5, "Text2"); foot.Margin = new Thickness(2, 12, 0, 0); list.Children.Add(foot);
+                var foot = U.T("Tool suggestions were checked on " + Catalog.Checked + ". They show that a tool exists, not that it fits your exact model. This scan downloads nothing and sends nothing.", 12.5, "Text2"); foot.Margin = new Thickness(2, 12, 0, 0); list.Children.Add(foot);
             }
             Border Card(Device d)
             {
@@ -419,12 +416,11 @@ namespace PerfLimiter.Ui
         {
             var s = e.Settings; string theme = s["theme"]; UIElement Row(string t, string d, UIElement x) => U.Cols("*,Auto", 16, U.V(2, U.T(t), U.T(d, 12.5, "Text2")), x); void Web(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             var look = U.Segments("Appearance", new (string, bool, Action)[] { ("Windows", theme is "" or "system", () => shell.SetTheme("system")), ("Light", theme == "light", () => shell.SetTheme("light")), ("Dark", theme == "dark", () => shell.SetTheme("dark")) });
-            var check = update == null ? U.Btn("Check now", () => shell.LookForUpdate(true)) : U.Btn("See version " + update, () => Web(Updates.Page + update), "BtnAccent");
             var notes = U.Btn("Release notes", () => Web(Updates.Page + Program.Version)); U.Named(notes, "Open the release notes of this version on GitHub");
-            return Scroll("Settings", null, U.Card(Row("Appearance", "Follows Windows unless you choose.", look)),
+            return Scroll("Settings", null, U.Card(Row("Appearance", "Follows Windows unless you choose.", look)), Visuals.Card(),
                 U.Card(U.V(12, U.Toggle("Start with Windows", "Opens in the tray when you sign in.", Startup.On, on => { try { Startup.On = on; } catch (UnauthorizedAccessException) { Note("Windows didn’t allow this change.", true); } }), U.Toggle("Use the last profile again at the start", "Off: PerfLimiter always starts with everything unchanged.", s.Is("profile.keep"), on => s.Set("profile.keep", on)), U.Toggle("Quit when the window is closed", "Off: it keeps running next to the clock, so that limits stay on.", s.Is("close.quits"), on => s.Set("close.quits", on)))),
-                U.Card(U.V(12, U.Toggle("Look for updates once a day", "Asks GitHub for the list of versions. Nothing about your PC is sent and nothing is downloaded by itself.", s.Is("updates"), on => s.Set("updates", on)), Row("PerfLimiter " + Program.Version, "Free and open source, MIT license. This build is unsigned.", check))),
-                U.Card(U.V(8, Row("Release channel: " + Updates.Channel(Program.Version), "What changed in this version is in its release notes.", notes), U.T(Updates.HowToCheck(Program.Version), 12.5, "Text2"))),
+                U.Card(new UpdateCard(shell, Web)),
+                U.Card(U.V(8, Row("What changed", "In the release notes of this version.", notes), U.T(Updates.HowToCheck(Program.Version), 12.5, "Text2"))),
                 U.H(8, U.Btn("Source code", () => Web("https://github.com/" + Updates.Repo)), U.Btn("Report a problem", () => Web("https://github.com/" + Updates.Repo + "/issues/new"))));
         }
     }

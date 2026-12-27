@@ -14,7 +14,8 @@ namespace PerfLimiter
         [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(IntPtr query);
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint bytes, out uint count, IntPtr output);
         [DllImport("pdh.dll")] static extern uint PdhCloseQuery(IntPtr query);
-        [StructLayout(LayoutKind.Sequential)] struct Item { internal IntPtr Name; internal uint Status; internal double Value; }
+        // PDH_FMT_COUNTERVALUE_ITEM. The value is a structure of its own with 8-byte alignment, so these places are the same for 4-byte and 8-byte pointers.
+        [StructLayout(LayoutKind.Explicit, Size = 24)] struct Item { [FieldOffset(0)] internal IntPtr Name; [FieldOffset(8)] internal uint Status; [FieldOffset(16)] internal double Value; }
 
         IntPtr query, buffer; uint room; readonly Dictionary<string, IntPtr> counters = new();
         readonly (string Key, string Path)[] wanted; int since, failed; bool closed;      // since: readings since a missing counter was last looked for. failed: readings that failed one after the other

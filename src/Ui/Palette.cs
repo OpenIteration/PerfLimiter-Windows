@@ -61,9 +61,11 @@ namespace PerfLimiter.Ui
             To("cooling", "A fan on a power cable only", "molex sata splitter undetected", "Name of a fan that has only a power cable, for example Front fan", e => Virtual(e) ?? (e.Hardware?.Laptop == true ? "This is for desktop PCs. In a laptop the fans are connected to its own controller." : null)),
             To("battery", $"Remind me at {ChargeReminder.Level}%", "charge limit notifications message unplug", $"Remind me at {ChargeReminder.Level}%", e => e.Now.Battery == null ? "This PC has no battery." : null),
             To("pc", "Copy report", "clipboard share support", "Copy report"), To("pc", "Save report", "export file text", "Save report"), To("pc", "Show report", "read compatibility", "Show report", other: "Hide report"),
-            To("settings", "Appearance", "theme dark light color mode", "Appearance"), To("settings", "Start with Windows", "autostart startup boot sign in login launch tray", "Start with Windows"),
+            To("settings", "Appearance", "theme dark light color mode", "Appearance"),
+            To("settings", "Graphics level", "quality ultra balanced automatic shadows blur transparency animation motion slow", "Graphics level"), To("settings", "Draw without the graphics card", "software rendering black flicker stripes gpu acceleration driver", "Draw without the graphics card"),
+            To("settings", "Start with Windows", "autostart startup boot sign in login launch tray", "Start with Windows"),
             To("settings", "Use the last profile again at the start", "remember keep restore", "Use the last profile again at the start"), To("settings", "Quit when the window is closed", "exit tray background", "Quit when the window is closed"),
-            To("settings", "Look for updates once a day", "new version automatic github", "Look for updates once a day"), To("settings", "Check for a new version now", "update download", "Check now", other: "See version *"),
+            To("settings", "Look for updates once a day", "new version automatic github", "Look for updates once a day"), To("settings", "Check for a new version now", "update download", "Check now"), To("settings", "Update channel", "stable preview versions", "Update channel"),
             To("settings", "Release notes", "changes what is new version", "Open the release notes of this version on GitHub"), To("settings", "Report a problem", "bug issue feedback help support", "Report a problem"), To("settings", "Source code", "github license open", "Source code"),
         }).ToArray();
         /// The running apps, as on the page Apps.

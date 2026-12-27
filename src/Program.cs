@@ -22,6 +22,7 @@ namespace PerfLimiter
                 case "--gpu-agent" when args.Length == 2: return GpuAgent.Main(args[1]);
                 case "--restore": return PowerPlan.RestoreForSure() ? 0 : 3;
                 case "--quit": return Quit();
+                case "--check-start": return StartCheck.Run();
                 case "--report" when args.Length == 2: File.WriteAllText(args[1], Report.Make()); return 0;
                 default: return 2;
             }

@@ -15,7 +15,14 @@ VERSION = r"\d+\.\d+\.\d+(?:-preview\.\d+)?"
 PHYSICAL = r"^Physical PCs tested:[ \t]*(.*?)[ \t]*$"      # the one line in docs/TESTING.md that says it; a stable release needs a PC there
 TESTED_PC = r"(?!(?:none|no|not|nothing|nobody|never|zero|untested)\b)\w[^,;:]*, Windows 1[01][^,;:]*, 20\d\d-\d\d-\d\d"      # one PC in that line: model, Windows version, date
 PAGES = ("index.html", "gaming.html", "laptop.html")      # they say what kind of release is offered
-def files_of(version): return {"installer": f"PerfLimiter-Windows-{version}-x64-Setup.exe", "portable": f"PerfLimiter-Windows-{version}-x64.zip"}
+def universal(version):
+    """From 0.4.0 on, one installer serves both kinds of processor and there is a ZIP for each. Earlier releases keep the names they were published under."""
+    return tuple(int(n) for n in version.split("-")[0].split(".")) >= (0, 4, 0)
+def files_of(version):
+    zips = f"PerfLimiter-Windows-{version}"
+    if universal(version): return {"installer": "PerfLimiter-Setup.exe", "portable": zips + "-x64.zip", "portable-arm64": zips + "-arm64.zip"}
+    return {"installer": zips + "-x64-Setup.exe", "portable": zips + "-x64.zip"}
+def anchor(version): return "#results-for-" + version.replace(".", "")      # the heading "Results for <version>" in docs/TESTING.md, as GitHub links to it
 def link(tag, name): return f"https://github.com/{REPO}/releases/download/{tag}/{name}"
 
 def api(path):
@@ -65,15 +72,16 @@ def describe(tag, release, commit, run, testing=""):
         files.append({"kind": kind, "name": name, "url": link(tag, name), "size": a.get("size"), "sha256": digest})
     if bad: sys.exit("not fit for the website: " + "; ".join(bad))
     return {"product": "PerfLimiter for Windows", "repository": REPO, "version": version, "tag": tag, "commit": commit, "channel": "preview" if release["prerelease"] else "stable", "published": release["published_at"],
-        "platform": "Windows 11, or Windows 10 1903 and later", "architecture": "x64", "signed": False,
-        "tests": {"run": run["id"], "commit": commit, "on": ["Windows 11 (virtual, Arm, through emulation)", "Windows Server 2025 (virtual)", "Windows Server 2022 (virtual)"], "not_on": (["physical PCs"] if "-preview" in version or not physical(testing) else []) + ["Windows 10"]}, "files": files}
+        "platform": "Windows 11, or Windows 10 1903 and later", "architecture": "x64 and ARM64" if universal(version) else "x64", "signed": False,
+        "tests": {"run": run["id"], "commit": commit, "on": ["Windows 11 (virtual, Arm)" if universal(version) else "Windows 11 (virtual, Arm, through emulation)", "Windows Server 2025 (virtual)", "Windows Server 2022 (virtual)"], "not_on": (["physical PCs"] if "-preview" in version or not physical(testing) else []) + ["Windows 10"]}, "files": files}
 
 def fill(html, d):
     old = re.search(r'id="pc-version">[^<]*<span>([^<]+)</span>', html)
     if not old: sys.exit("the page names no version")
     html = re.sub(r"actions/runs/\w+", f"actions/runs/{d['tests']['run']}", html.replace(old.group(1), d["version"]))
+    html = re.sub(r"#results-for-[\w-]+", anchor(d["version"]), html)
     for f in d["files"]:
-        html, n = re.subn(r'(\.' + re.escape(f["name"].rsplit(".", 1)[1]) + r'\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>)[^<]*', lambda m: m.group(1) + f["sha256"], html)
+        html, n = re.subn("(/" + re.escape(f["name"]) + r'\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>)[^<]*', lambda m: m.group(1) + f["sha256"], html)
         if n != 1: sys.exit("no place for the checksum of " + f["name"])
     return html
 
@@ -90,6 +98,7 @@ def problems(html, d):
     shown = re.findall(r'([^/"]+)\.sha256">SHA-256</a></p>\s*<div class="checksum"><code>([^<]*)', html)
     if sorted(shown) != sorted((f["name"], f["sha256"]) for f in d["files"]): bad.append("the checksums on the page are not those of the release")
     bad += ["other version on the page: " + v for v in sorted(set(re.findall(r"\d+\.\d+\.\d+-preview\.\d+", html)) - {d["version"]})]
+    bad += ["results of another version: " + x for x in sorted(set(re.findall(r"#results-for-[\w-]+", html)) - {anchor(d["version"])})]
     if f"actions/runs/{d['tests']['run']}\"" not in html or len(set(re.findall(r"actions/runs/(\w+)", html))) != 1: bad.append("the page links to another test run")
     if d["tests"]["commit"] != d["commit"]: bad.append("the tests ran on another commit")
     if re.search("HASHSETUP|HASHZIP|RUNID", html): bad.append("a placeholder is left")
