@@ -14,7 +14,7 @@ Three kinds of evidence, never mixed:
 | --- | --- | --- | --- | --- |
 | Windows 11 on Intel or AMD | x64 | **Untested** | No machine with exactly this. Windows Server 2025 (build 26100) has the same base as Windows 11 24H2: passed with 0.3.0-preview.1 | – |
 | Windows 11 on Arm, with .NET Framework 4.8.1 | Arm64, new in 0.4.0-preview.1 | **Untested** | [Results](TESTING.md#results-for-040-preview1) | – |
-| Windows 11 on Arm, without it | x64, through Windows’ emulation | **Untested** | Enterprise 25H2, build 26200: the x64 program passed with 0.3.0-preview.1 | – |
+| Windows 11 on Arm, without it | x64, through Windows’ emulation | **Untested** | Enterprise 25H2, build 26200: the x64 program passed with 0.3.0-preview.1. Its very first start took 9 to 31 seconds there, later ones 1 to 2: Windows translates it first | – |
 | Windows 10, version 1903 to 22H2 | x64 | **Untested** | **Untested.** Built for it; no test machine was available | – |
 | Windows Server 2025, build 26100 | x64 | **Untested** | Passed with 0.3.0-preview.1 | – |
 | Windows Server 2022, build 20348 | x64 | **Untested** | Passed with 0.3.0-preview.1 | – |

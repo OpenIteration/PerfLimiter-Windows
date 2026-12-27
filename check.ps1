@@ -29,9 +29,10 @@ $exe = Join-Path $PSScriptRoot "out\$Arch\PerfLimiter.exe"
 Write-Host "the shipped file ($Arch)"
 Remove-Item $env:PERFLIMITER_DATA -Recurse -Force -ErrorAction SilentlyContinue
 $before = Plan
-# The first start on a PC where Windows translates the program for another processor takes much longer than later ones: the time is printed.
+# The very first start on a PC where Windows translates the program for another processor took 9 to 31 seconds on GitHub's machines, later ones 1 to 2. The time is printed.
+$translated = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE -eq 'ARM64' -and $Arch -ne 'arm64'
 $clock = [Diagnostics.Stopwatch]::StartNew(); $app = Start-Process $exe -PassThru
-Is (Wait-For { $app.Refresh(); $app.MainWindowTitle -eq 'PerfLimiter' } 30) 'opens its window' ('after {0:0.0} s' -f $clock.Elapsed.TotalSeconds)
+Is (Wait-For { $app.Refresh(); $app.MainWindowTitle -eq 'PerfLimiter' } $(if ($translated) { 120 } else { 30 })) 'opens its window' ('after {0:0.0} s' -f $clock.Elapsed.TotalSeconds)
 $again = Start-Process $exe -PassThru
 Is ($again.WaitForExit(8000) -and $again.ExitCode -eq 0) 'a second start hands over to the first'
 Is ((Plan) -eq $before) 'starting changes nothing in Windows'
