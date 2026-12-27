@@ -1,5 +1,5 @@
 name: Repeat the recovery and leak checks
-# Started by hand. One run of windows.yml shows that the checks can pass; this shows whether they pass every time.
+# Started by hand, or by the label “repeat” on a pull request. One run of windows.yml shows that the checks can pass; this shows whether they pass every time.
 on:
   workflow_dispatch:
     inputs:
@@ -7,10 +7,13 @@ on:
         description: Rounds on each machine
         type: number
         default: 10
+  pull_request:
+    types: [labeled]
 permissions:
   contents: read
 jobs:
   repeat:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'repeat'
     name: Repeat (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -25,7 +28,7 @@ jobs:
       - name: Run the rounds
         shell: pwsh
         env:
-          TIMES: ${{ inputs.times }}
+          TIMES: ${{ inputs.times || 10 }}
         run: ./repeat.ps1 -Times ([int]$env:TIMES)
       - name: Keep the logs
         if: always()
