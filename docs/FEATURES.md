@@ -5,18 +5,18 @@ One row for each thing a person can do or see. It is here so that no change drop
 **Evidence**
 
 - **VM**: its check passed on 26 December 2026 in [the last run of 0.3.0-preview.1 that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093), on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual.
-- **0.4.0**: new or changed in 0.4.0-preview.4. [Its results](TESTING.md#results-for-040-preview4) stand in one place, not here.
+- **0.4.0**: new or changed in 0.4.0-preview.4. Its check passed on 27 December 2026 in [the run that published it](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52094383241). [Its results](TESTING.md#results-for-040-preview4) stand in one place, not here.
 - **Simulated**: only the logic ran, with described or made-up devices.
 - **Untested**: nobody has seen it work.
 
 No row has evidence from a physical PC. [How it is tested](TESTING.md) and the [compatibility list](COMPATIBILITY.md) have the details.
 
-**State** is about that run. Two checks of the small panel were not reached there on Windows 11; its row says so.
+**State** is about those two runs. Two checks of the small panel were not reached there on Windows 11; its row says so.
 
 - *Works*: every check named in the row passed there. A part that no check covers is named under Evidence.
 - *Simulation only*: every check named in the row passed there, but with described or made-up devices. Nobody has seen it with a real one.
 - *No check*: it is in the app, and nobody has written a check for it.
-- *Check waits*: a check named in the row failed there, or the feature is new or was changed since. After the run of 0.4.0-preview.4 these rows get their new state.
+- *Check waits*: a check named in the row failed there, or the feature is new or was changed since.
 - *Locked*: it can't be used in this version.
 
 Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAPPDATA%\PerfLimiter`. “Any PC” means Windows 11 on Intel, AMD or Arm, or Windows 10 1903 and later on Intel or AMD, 64-bit.
@@ -98,19 +98,19 @@ Files are in `src`, tests in `tests`. Settings are plain text files in `%LOCALAP
 | A message after sleep when something was lost | By itself | `Engine.cs`, `Ui/Shell.cs` | – | Any PC | `wake` | VM: called directly. No real sleep | Works |
 | Start with Windows | Settings | `System.cs` | An entry in Run | Any PC | `logic` | VM | Works |
 | Use the last profile again at the start | Settings | `Engine.cs` | `settings.txt`, `profile.keep` | Any PC | `check.ps1` | VM | Works |
-| Look for a new version: once when asked, or by itself once a day while PerfLimiter runs (again after a failed look, or after a restart when a newer version was found), off until switched on; stable versions only, or previews too | Settings, **Check now**, **Look for updates once a day**, **Update channel** | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | `settings.txt`, `updates`, `updates.channel`, `updates.day` and `updates.found` | Needs a network | `updates`, `logic`, `ui` | 0.4.0 | Check waits |
-| Download of a new version after a press on its button: progress, cancel, go on later. It opens only if both checksums match | Settings | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | The file, until it is used | Needs a network. Installed copies; a portable one gets a link to the ZIP | `updates`, `ui` | 0.4.0, with made-up answers in place of GitHub's | Check waits |
-| How much is drawn: by itself, ultra, balanced or light | Settings | `Ui/Graphics.cs` | `settings.txt`, `graphics` | Any PC | `graphics`, `ui` | 0.4.0 | Check waits |
-| Draw without the graphics card | Settings; menu of the tray icon | `Ui/Graphics.cs`, `Ui/Shell.cs` | `settings.txt`, `graphics.software` | Any PC | `ui` | 0.4.0 | Check waits |
+| Look for a new version: once when asked, or by itself once a day while PerfLimiter runs (again after a failed look, or after a restart when a newer version was found), off until switched on; stable versions only, or previews too | Settings, **Check now**, **Look for updates once a day**, **Update channel** | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | `settings.txt`, `updates`, `updates.channel`, `updates.day` and `updates.found` | Needs a network | `updates`, `logic`, `ui` | 0.4.0 | Works |
+| Download of a new version after a press on its button: progress, cancel, go on later. It opens only if both checksums match | Settings | `Updates.cs`, `Ui/Shell.cs`, `Ui/UpdateCard.cs` | The file, until it is used | Needs a network. Installed copies; a portable one gets a link to the ZIP | `updates`, `ui` | 0.4.0, with made-up answers in place of GitHub's | Works |
+| How much is drawn: by itself, ultra, balanced or light | Settings | `Ui/Graphics.cs` | `settings.txt`, `graphics` | Any PC | `graphics`, `ui` | 0.4.0 | Works |
+| Draw without the graphics card | Settings; menu of the tray icon | `Ui/Graphics.cs`, `Ui/Shell.cs` | `settings.txt`, `graphics.software` | Any PC | `ui` | 0.4.0 | Works |
 | Release notes of this version | Settings, **Release notes** | `Ui/MainWindow.cs` | – | Opens the browser | No check | Untested | No check |
-| How to check a download | Settings, below **What changed** | `Updates.cs`, `Ui/MainWindow.cs` | – | Any PC | `logic` | 0.4.0: the names of the files changed | Check waits |
+| How to check a download | Settings, below **What changed** | `Updates.cs`, `Ui/MainWindow.cs` | – | Any PC | `logic` | 0.4.0: the names of the files changed | Works |
 | Source code, and a way to report a problem | Settings, **Source code**, **Report a problem** | `Ui/MainWindow.cs` | – | Opens the browser | No check | Untested | No check |
 | Works without a network, an account or a driver | Everywhere | – | – | Any PC | `ui` | VM | Works |
 | Settings of an earlier version are kept, unknown lines too | By itself | `Data.cs` | `settings.txt` | Any PC | `logic`, `check.ps1` | VM, over 0.2.0-preview.3 | Works |
-| One installer for one person, for Intel, AMD and Arm; update over a running copy, uninstall | `PerfLimiter-Setup.exe` | `../installer/PerfLimiter.iss` | The person's own programs folder | Any PC | `check.ps1`, `installer.ps1` | 0.4.0 | Check waits |
-| An update that doesn't start is taken back | By itself, in the installer | `../installer/PerfLimiter.iss`, `StartCheck.cs` | The earlier program, until the new one has started | Any PC | `installer.ps1` | 0.4.0 | Check waits |
-| Try whether the program can start | `PerfLimiter.exe --check-start` | `StartCheck.cs` | – | Any PC | `arch`, `installer.ps1` | 0.4.0 | Check waits |
+| One installer for one person, for Intel, AMD and Arm; update over a running copy, uninstall | `PerfLimiter-Setup.exe` | `../installer/PerfLimiter.iss` | The person's own programs folder | Any PC | `check.ps1`, `installer.ps1` | 0.4.0 | Works |
+| An update that doesn't start is taken back | By itself, in the installer | `../installer/PerfLimiter.iss`, `StartCheck.cs` | The earlier program, until the new one has started | Any PC | `installer.ps1` | 0.4.0 | Works |
+| Try whether the program can start | `PerfLimiter.exe --check-start` | `StartCheck.cs` | – | Any PC | `arch`, `installer.ps1` | 0.4.0 | Works |
 | A clear message on 32-bit Windows and before version 1903 | The installer | `../installer/PerfLimiter.iss` | – | – | No check: there is no such machine | Untested | No check |
-| Portable ZIP, the same program as in the installer | `…-x64.zip`, `…-arm64.zip` | `../check.ps1` | – | Intel and AMD; Windows on Arm with .NET Framework 4.8.1 | `check.ps1` | 0.4.0 | Check waits |
+| Portable ZIP, the same program as in the installer | `…-x64.zip`, `…-arm64.zip` | `../check.ps1` | – | Intel and AMD; Windows on Arm with .NET Framework 4.8.1 | `check.ps1` | 0.4.0 | Works |
 | Checksums, and preview or stable releases; the file names before and since 0.4.0 | The releases page | `../scripts/release.py`, `../.github/workflows/windows.yml` | – | – | `release.py` | Made-up releases and a stand-in for GitHub's program | Works |
 | Website: tour, a timed limit to try, tool finder, downloads | [openiteration.github.io/PerfLimiter-Windows](https://openiteration.github.io/PerfLimiter-Windows/) | `../site`, `../data` | Nothing is kept | Any browser | `site.mjs`, `pages.mjs`, `timeline.mjs`, `budget.mjs` | The checks without a browser passed on 26 December 2026. `site.mjs` needs Chrome and is started by hand | Works |
