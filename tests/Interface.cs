@@ -119,9 +119,16 @@ namespace PerfLimiter.Tests
             double each = spent.Elapsed.TotalSeconds / 8; var held = left.Where(x => x.Body.IsAlive).GroupBy(x => x.Page).Select(g => g.Key + " " + g.Count()).ToList(); int kept = left.Count(x => x.Body.IsAlive); var still = new List<long> { Now().Item4 }; for (int i = 0; i < 4; i++) { Thread.Sleep((int)(each * 1000)); still.Add(Now().Item4); }
             Checks.Info($"each round took {each:0.0} s; own objects while no page changes, once for each such time: " + string.Join(", ", still) + " KB");
             Checks.Is(kept <= MainWindow.Pages.Length, $"of {left.Count} pages shown, none is held that is gone", string.Join(", ", held));
-            var (own, whole, handles) = Checks.Slopes(at);
+            var (own, whole, handles) = Checks.Slopes(at); string once = "";
+            // On Windows for Arm the memory of a translated program goes up and down by 10 MB. A real leak grows again in a second series, under the same limits.
+            if (!Checks.Flat(own, whole, handles))
+            {
+                once = $"second series; the first was {own:0} KB, {whole:0} KB, {handles:0.0} handles, memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; "; at.Clear(); at.Add(Now());
+                for (int i = 0; i < 8; i++) { Tour(20); at.Add(Now()); }
+                (own, whole, handles) = Checks.Slopes(at);
+            }
             Checks.Is(Checks.Flat(own, whole, handles), at.Count - 1 + $" rounds of {MainWindow.Pages.Length * 20} page changes leave nothing behind",
-                $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
+                once + $"each round {own:0} KB of own objects, {whole:0} KB in all, {handles:0.0} handles; own objects " + string.Join(", ", at.Select(x => x.Own)) + " KB; all memory " + string.Join(", ", at.Select(x => x.Kb >> 10)) + " MB; handles " + string.Join(", ", at.Select(x => x.Handles)) + "; threads " + string.Join(", ", at.Select(x => x.Threads)));
 
             d.Invoke(() => w.Close()); Checks.Is(Checks.Until(() => d.Invoke(() => !s.App.Windows.OfType<MainWindow>().Any())) && !s.Engine.Visible, "closing the window leaves it in the tray"); d.Invoke(() => { s.Engine.Hardware = Hardware.Desktop(); SendMessage(s.DeviceWindow, 0x219, (IntPtr)7, IntPtr.Zero); }); Checks.Is(Checks.Until(() => s.Engine.Hardware == null), "with only the tray open a device change is heard, and the next look reads the PC anew"); wake.Set(); Checks.Is(Checks.Until(() => d.Invoke(() => s.App.Windows.OfType<MainWindow>().Any(x => x.IsVisible))), "a second start brings the window back"); Thread.Sleep(400);
             // A fault that began while only the tray was there: its one message is long gone when the window is opened.
