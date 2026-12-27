@@ -36,16 +36,16 @@ namespace PerfLimiter
         {
             Drop();
             child = Process.Start(new ProcessStartInfo(Processes.OwnPath, "--guard") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true });
-            Ask("hello");
+            Ask("hello", 20000);      // its very first start can be slow: a new file is scanned, and Windows may have to translate it for this processor
             foreach (string j in jobs) Ask("job " + j);
         }
-        void Ask(string line)
+        void Ask(string line, int wait = 6000)
         {
             try
             {
                 child.StandardInput.WriteLine(line); child.StandardInput.Flush();
                 var answer = Task.Run(() => child.StandardOutput.ReadLine());
-                if (answer.Wait(6000) && answer.Result == "ok") return;
+                if (answer.Wait(wait) && answer.Result == "ok") return;
             }
             catch (IOException) { }
             catch (AggregateException) { }

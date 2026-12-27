@@ -217,7 +217,16 @@ if ($Person) {
     if ($Person -eq 'online') {
       $before = Plan; Save-Settings; Open-App '--tray'
       $changed = Wait-For { (Plan) -ne $before }
-      Is $changed 'uses a saved profile without administrator rights'
+      # Windows Server refuses changes of power settings to ordinary accounts, Windows 10 and 11 allow them. Windows' own tool is asked, with the value that is set already.
+      if (!$changed) {
+        $set = @([regex]::Matches(((powercfg.exe /query SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX) -join "`n"), '0x([0-9a-fA-F]{8})') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
+        $refused = $false; if ($set.Count -ge 2) { $null = powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX $set[-2] 2>&1; $refused = $LASTEXITCODE -ne 0 }
+      }
+      if (!$changed -and $refused) {
+        Skip 'a saved profile without administrator rights' "this Windows refuses its own powercfg in this account too (exit code $LASTEXITCODE)"
+        Is (!$script:running.HasExited -and (Plan) -eq $before) 'the program goes on running there, and nothing has changed'; Is (Quit-App) 'and ends in order'
+      }
+      else { Is $changed 'uses a saved profile without administrator rights' }
       if ($changed) { $script:running.Kill(); Is (Wait-For { (Plan) -eq $before }) 'killed: Windows settings are back' }
     }
     $code = Uninstall; Is ($code -eq 0 -and !(Test-Path -LiteralPath $App)) 'and it uninstalls' $code
@@ -315,7 +324,9 @@ Part "a fresh installation gets the $Want program" {
 Part 'a crash after the installation' {
   $code = Install $Setup; Is ($code -eq 0) 'installs' $code
   $before = Plan; Save-Settings; Open-App '--tray'
-  Is (Wait-For { (Plan) -ne $before }) 'the installed copy uses the saved profile'
+  $clock = [Diagnostics.Stopwatch]::StartNew(); $used = Wait-For { (Plan) -ne $before }
+  if (!$used) { Get-CimInstance Win32_Process -Filter "Name='PerfLimiter.exe'" | ForEach-Object { Info "still there: $($_.ProcessId) $($_.CommandLine), started $($_.CreationDate)" } }
+  Is $used 'the installed copy uses the saved profile' ('after {0:0.0} s' -f $clock.Elapsed.TotalSeconds)
   $script:running.Kill(); Is (Wait-For { (Plan) -eq $before }) 'killed: Windows settings are back'
   Open-App '--tray'; Is (Wait-For { (Plan) -ne $before }) 'it starts again and uses the profile'
   Is ((Quit-App) -and (Plan) -eq $before) 'and puts everything back when it is quit'
@@ -530,7 +541,8 @@ Part 'an account without administrator rights, with and without a network' {
 Part 'scaling from 100 to 200 %' {
   $code = Install $Setup; Is ($code -eq 0) 'installs' $code
   try { $script:scale = [Pc]::Scale(); $script:mode = [Pc]::Mode(-1); $big = [Pc]::Largest() } catch { Skip 'scaling from 100 to 200 %' "it can't be set on this machine: $($_.Exception.InnerException.Message)"; return }
-  Later { [Pc]::SetScale($script:scale) }; Later { if ($script:mode) { $null = [Pc]::Use($script:mode) } }      # last in, first out: the size first, then the scaling that belongs to it
+  # Last in, first out: the scaling first, as the small size may not offer the one that is set now; then the size.
+  Later { if ($script:mode) { $null = [Pc]::Use($script:mode); Start-Sleep 2 } }; Later { [Pc]::SetScale($script:scale); Start-Sleep 2 }
   if ($big) { $null = [Pc]::Use($big); Start-Sleep 2 }      # a small screen offers little scaling
   $now = [Pc]::Mode(-1); $most = [Pc]::MostScale(); Info "the screen has $([Pc]::Wide($now)) x $([Pc]::High($now)) points, and Windows offers up to $most%"
   Add-Type -AssemblyName System.Drawing
