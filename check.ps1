@@ -121,6 +121,7 @@ if ($Package) {
     "profile=saver`nprofile.keep=1`ntold.tray=1`ntheme=light`nupdates=0" | Set-Content -Encoding ASCII $settings
     $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'and runs with its saved settings'
     $code = Install $setup; Is ($code -eq 0 -and $app.HasExited -and (Plan) -eq $before -and (Same $target $file)) 'the new version installs over it, after the old copy put Windows back' $code
+    if ($code) { Get-Content $log -Tail 25 | ForEach-Object { Write-Host "  log: $_" } }
     Is ((Select-String -Path $log -SimpleMatch "earlier version: $($from.Substring(1))" -Quiet) -and (Nothing-Left)) 'it names the version it found and leaves nothing beside the program'
     $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'the new version uses the saved profile'
     $q = Start-Process $target '--quit' -PassThru; $null = $q.WaitForExit(15000); $null = $app.WaitForExit(5000)

@@ -683,7 +683,7 @@ var
 begin
   Result := Folder + '\PerfLimiter.exe';
   if Checked then exit;
-  WizardForm.StatusLabel.Caption := 'Checking that the new version starts...';
+  WizardForm.StatusLabel.Caption := 'Checking that the new version starts. This can take a minute on a slow PC...';
   WizardForm.StatusLabel.Update;
   Problem := WhatIsWrong;
   if Problem = '' then begin

@@ -26,7 +26,8 @@ namespace PerfLimiter
 #if TESTS
         internal static int Hold, HoldLine;      // milliseconds that a check makes the start hang, and the writing of the line
 #endif
-        internal static int Run(int limit = 17000)
+        /// Long: the very first start of a new file took over 17 seconds on a slow PC, and then the installer takes a good update back.
+        internal static int Run(int limit = 90000)
         {
             var clock = Stopwatch.StartNew();
             // Ends the program from outside, whatever hangs: a driver, a scanner, or the end of the program itself.

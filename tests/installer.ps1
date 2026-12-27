@@ -84,7 +84,7 @@ function New-Log { $script:logs++; $dir = if ($Person) { Split-Path $Results } e
 # Runs an installer and returns its exit code. The end of its log is printed if it was not the expected one.
 function Install([string]$from, [string]$more, $environment, [switch]$Refused) {
   $script:log = New-Log
-  $code = Wait-End (Start-It $from "$quiet /LOG=`"$($script:log)`" $more" $null $environment) 120
+  $code = Wait-End (Start-It $from "$quiet /LOG=`"$($script:log)`" $more" $null $environment) 210
   if (($code -eq 0) -eq [bool]$Refused) { foreach ($line in Read-Log -Last 12) { Info "log: $line" } }
   return $code
 }
@@ -99,7 +99,7 @@ function Quit-App([string]$program = $Exe) {
   $code = Wait-End (Start-It $program '--quit') 30
   return ($code -eq 0 -and $script:running.WaitForExit(8000))
 }
-function Check-Start([string]$program = $Exe, $environment) { return (Wait-End (Start-It $program '--check-start' $null $environment) 25) }
+function Check-Start([string]$program = $Exe, $environment) { return (Wait-End (Start-It $program '--check-start' $null $environment) 95) }
 function Save-Settings {
   New-Item $Data -ItemType Directory -Force | Out-Null
   [IO.File]::WriteAllText("$Data\settings.txt", "profile=saver`nprofile.keep=1`ntold.tray=1`ntheme=light`nupdates=0`n")

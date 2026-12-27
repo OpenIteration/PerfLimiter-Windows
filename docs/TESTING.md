@@ -206,7 +206,7 @@ Whether these passed stands in [the results](#results-for-040-preview1) only.
 - **Three programs from one source.** x64, Arm64 and x86 are built, and each has its own test program. The x86 one is tested on 64-bit Windows only and is not published.
 - **The installer.** Which program it chooses, first installation, update over 0.2.0-preview.3 and 0.3.0-preview.1, an update whose program doesn’t start, one that is killed half way, too little space on the disk, and uninstalling. Cancelling has no check yet.
 - **Scaling.** The installed window opens at 100 to 200%, as far as the machine offers it, and has the right dpi.
-- **`--check-start`.** It has to end within 20 seconds, and leave Windows’ settings alone.
+- **`--check-start`.** It has to end by itself within 90 seconds, and leave Windows’ settings alone.
 - **Updates.** Choosing the version, stable or preview, never an older one. Wrong checksums, a file that is too large, a foreign host, a redirect to one, a download that was cut off and goes on. All with made-up answers in place of GitHub’s.
 - **Graphics.** Which level is chosen for described PCs, that it follows battery saver on and off, and that after slow drawing automatic goes down one level at a time and stays there until the next start.
 

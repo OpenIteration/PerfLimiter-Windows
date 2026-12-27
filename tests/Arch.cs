@@ -106,7 +106,7 @@ namespace PerfLimiter.Tests
         static (int Code, string Line, bool Shown, double Seconds) Try(string how)
         {
             var w = Stopwatch.StartNew(); using var p = Checks.Start(Processes.OwnPath, how, true); bool shown = false;
-            while (!p.WaitForExit(50) && w.ElapsedMilliseconds < 30000) shown |= Processes.WithWindow().Contains(p.Id);
+            while (!p.WaitForExit(50) && w.ElapsedMilliseconds < 95000) shown |= Processes.WithWindow().Contains(p.Id);
             double seconds = w.Elapsed.TotalSeconds; if (!p.HasExited) { Checks.Stop(p); return (-1, "it did not end", shown, seconds); }
             return (p.ExitCode, p.StandardOutput.ReadToEnd().TrimEnd('\r', '\n'), shown, seconds);
         }
@@ -118,7 +118,7 @@ namespace PerfLimiter.Tests
                 // Stands in for a copy that is running. It must not be called.
                 using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, Program.WakeName))
                 {
-                    var t = Try("--check-start"); Checks.Is(t.Code == 0 && t.Line.Contains(", start check: passed") && !t.Line.Contains("\n") && t.Seconds < 20, "--check-start: passes and says so in one line", $"{t.Code}, {t.Seconds:0.0} s, {t.Line}");
+                    var t = Try("--check-start"); Checks.Is(t.Code == 0 && t.Line.Contains(", start check: passed") && !t.Line.Contains("\n") && t.Seconds < 95, "--check-start: passes and says so in one line", $"{t.Code}, {t.Seconds:0.0} s, {t.Line}");
                     Checks.Is(!t.Shown && !wake.WaitOne(0), "--check-start: shows no window and leaves a running copy alone"); Checks.Is(Plan() == plan && !PowerPlan.Changed && File.ReadAllBytes(settings).SequenceEqual(before), "--check-start: changes neither Windows nor the settings, also with a saved profile");
                 }
                 using (new FileStream(settings, FileMode.Open, FileAccess.Read, FileShare.None)) { var t = Try("--check-start"); Checks.Is(t.Code == StartCheck.Failed && t.Line.Contains("failed at the settings"), "--check-start: settings that can't be read are a failure", $"{t.Code}, {t.Line}"); }
