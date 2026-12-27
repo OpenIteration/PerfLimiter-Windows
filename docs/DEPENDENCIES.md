@@ -1,6 +1,6 @@
 # What PerfLimiter for Windows depends on
 
-Everything, on one page: what has to be on your PC, what is optional, what is not needed, and what is only used to build and test it. The list is for 0.4.0-preview.1.
+Everything, on one page: what has to be on your PC, what is optional, what is not needed, and what is only used to build and test it. The list is for 0.4.0-preview.2.
 
 **In short:** a supported Windows already contains all it needs. So the installer bundles no runtime, downloads nothing and works without a network.
 

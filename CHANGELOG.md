@@ -2,9 +2,9 @@
 
 Notes of earlier versions are on the [releases page](https://github.com/OpenIteration/PerfLimiter-Windows/releases).
 
-## 0.4.0-preview.1
+## 0.4.0-preview.2
 
-**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview1).
+**This is an unsigned preview, tested on virtual machines only.** No physical PC was tested, and so no real NVIDIA card, no battery, no sleep and no fan controller. Windows 10 is untested too. [How it was tested, and the run that publishes it](docs/TESTING.md#results-for-040-preview2).
 
 ### What you can do now
 
