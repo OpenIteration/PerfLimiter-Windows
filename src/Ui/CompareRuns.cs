@@ -91,7 +91,7 @@ namespace PerfLimiter.Ui
 
         readonly RunDesk desk; readonly Action<string, bool> tell; Window window; bool drawing;
         readonly TextBlock problem = U.T("", 13.5), empty = U.T("Nothing is open. Your file stays where it is: it is read once, not copied or sent, and forgotten when you close this window.", 13, "Text2"), busy = U.T("", 13, "Text2");
-        readonly Grid problemRow; readonly Button open, back; readonly StackPanel blank;
+        readonly Grid problemRow; readonly Button open, back, example, template, how; readonly TextBlock about, fields; readonly Border decision;
         // a file that waits
         readonly Border waiting; readonly TextBlock waitingName = U.T("", 15, "Text", true), waitingWhat = U.T("", 13, "Text2"); readonly CheckBox comparable; readonly Button use;
         // the result
@@ -104,30 +104,34 @@ namespace PerfLimiter.Ui
         internal CompareRuns(RunDesk desk, Action<string, bool> tell, Action guide)
         {
             this.desk = desk; this.tell = tell;
-            open = Key(U.Btn("Open my results…", Open), "Ctrl+O"); var example = U.Btn("Explore one M4 Max example", () => { desk.ShowExample(); Draw(); }); example.ToolTip = "Published figures of one Mac, kept apart from your own. History, not advice for this PC.";
-            back = U.Btn("Back to my results", () => { desk.ShowMine(); Draw(); generationSlide.Focus(); });
-            var template = U.Btn("Copy a blank results file", () => Copied(RunFile.Template, "A blank file is on the clipboard. Save it as .json and replace the zeros with your means."));
-            var how = U.Btn("How to measure", guide); how.ToolTip = "Opens the short guide on GitHub in your browser.";
-            blank = U.V(0, U.T("In the file, decodeTps and promptTps are tokens per second while the model writes and while it reads a long prompt. chipW is the mean power of the graphics card in watts while the model writes.", 13, "Text2"), Row(template, how)); AutomationProperties.SetLiveSetting(busy, AutomationLiveSetting.Polite);
+            open = Key(U.Btn("Open my results…", Open), "Ctrl+O"); example = U.Btn("Explore one M4 Max example", () => { desk.ShowExample(); Draw(); Answer(); }); example.ToolTip = "Published figures of one Mac, kept apart from your own. History, not advice for this PC.";
+            back = U.Btn("Back to my results", () => { desk.ShowMine(); Draw(); generationSlide.Focus(); Answer(); });
+            template = U.Btn("Copy a blank results file", () => Copied(RunFile.Template, "A blank file is on the clipboard. Save it as .json and replace the zeros with your means."));
+            how = U.Btn("How to measure", guide); how.ToolTip = "Opens the short guide on GitHub in your browser.";
+            fields = U.T("In the file, decodeTps and promptTps are tokens per second while the model writes and while it reads a long prompt. chipW is the mean power of the graphics card in watts while the model writes.", 13, "Text2"); AutomationProperties.SetLiveSetting(busy, AutomationLiveSetting.Polite);
             var mark = U.Icon("\uE7BA", 16, "Bad"); mark.VerticalAlignment = VerticalAlignment.Top; mark.Margin = new Thickness(0, 2, 0, 0); problemRow = U.Cols("Auto,*", 10, mark, problem); AutomationProperties.SetLiveSetting(problem, AutomationLiveSetting.Assertive);
-            Children.Add(U.Card(U.V(10, U.V(2, U.T("Compare runs", 15, "Text", true), U.T("How little chip power did a local model use while keeping the speed you need? This only reads figures somebody measured. It changes no setting and starts no model.", 13, "Text2")), Row(open, example, back), busy, problemRow, empty, blank)));
+            about = U.T("How little chip power did a local model use while keeping the speed you need? This only reads figures somebody measured. It changes no setting and starts no model.", 13, "Text2");
+            Children.Add(U.Card(U.V(10, U.V(2, U.T("Compare runs", 15, "Text", true), about), Row(open, example, back, template, how), busy, problemRow, empty, fields)));
 
             comparable = Tick("Every row comes from the same computer, system version, power source, model, quantization, context length, runtime and task.", on => { desk.Comparable = on; use.IsEnabled = on; });
-            use = U.Btn("Compare these runs", () => { if (!desk.Confirm()) return; Draw(); generationSlide.Focus(); }, "BtnAccent");
+            use = U.Btn("Compare these runs", () => { if (!desk.Confirm()) return; Draw(); generationSlide.Focus(); Answer(); }, "BtnAccent");
             waiting = U.Card(U.V(10, U.V(2, waitingName, waitingWhat), comparable, Row(use, U.Btn("Don’t use this file", () => { desk.DropWaiting(); Draw(); open.Focus(); }))));
 
             generationSlide = U.Slide("Minimum generation speed in percent", RunGoal.Least, RunGoal.Most, desk.Goal.MinGeneration, 1, _ => Goal()); promptSlide = U.Slide("Minimum long-prompt speed in percent", RunGoal.Least, RunGoal.Most, desk.Goal.MinPrompt, 1, _ => Goal());
             protect = Tick("Also protect long prompts", _ => Goal()); promptRow = U.V(0, prompt, U.WithBox(promptSlide, "Minimum long-prompt speed in percent, typed"));
-            var goals = U.Card(U.V(10, U.V(2, title, context), U.V(0, generation, U.WithBox(generationSlide, "Minimum generation speed in percent, typed")), protect, promptRow, U.T("In percent of the speed with limits off. A model can answer quickly and still take longer to read a long prompt.", 12.5, "Text2")));
+            var goals = U.Card(U.V(10, U.V(0, generation, U.WithBox(generationSlide, "Minimum generation speed in percent, typed")), protect, promptRow, U.T("In percent of the speed with limits off. A model can answer quickly and still take longer to read a long prompt.", 12.5, "Text2")));
             AutomationProperties.SetLiveSetting(headline, AutomationLiveSetting.Polite); var eye = U.Icon("\uE7B3", 14, "Text2"); eye.VerticalAlignment = VerticalAlignment.Top; eye.Margin = new Thickness(0, 2, 0, 0);
-            var decision = U.Card(U.V(10, U.V(3, headline, detail), new Spoken(null, bars), U.Cols("Auto,*", 8, eye, readOnly)));
-            result = U.V(12, goals, decision, U.Card(U.V(10, table, trust))); actions = Row(copy = Key(U.Btn("Copy comparison", Copy), "Ctrl+Shift+C"), reset = Key(U.Btn("Reset goal", Reset), "Ctrl+R"), Key(U.Btn("Clear everything", Clear), "Ctrl+Shift+Delete"));
+            decision = U.Card(U.V(10, U.V(2, title, context), U.V(3, headline, detail), new Spoken(null, bars), U.Cols("Auto,*", 8, eye, readOnly)));
+            result = U.V(12, decision, goals, U.Card(U.V(10, table, trust))); actions = Row(copy = Key(U.Btn("Copy comparison", Copy), "Ctrl+Shift+C"), reset = Key(U.Btn("Reset goal", Reset), "Ctrl+R"), Key(U.Btn("Clear everything", Clear), "Ctrl+Shift+Delete"));
             foreach (FrameworkElement x in new FrameworkElement[] { waiting, result, actions }) { x.Margin = new Thickness(0, 12, 0, 0); Children.Add(x); }
             // The keys work as long as this page is open, wherever the focus is.
             Loaded += (_, _) => { if (window != null) window.PreviewKeyDown -= Keys; window = Window.GetWindow(this); if (window != null) window.PreviewKeyDown += Keys; desk.Changed = Draw; Draw(); };
             Unloaded += (_, _) => { if (window != null) window.PreviewKeyDown -= Keys; window = null; if (desk.Changed == (Action)Draw) desk.Changed = null; };
             Draw();
         }
+
+        /// The answer comes into view, also when it was opened from further down.
+        void Answer() { UpdateLayout(); decision.BringIntoView(); }
 
         // ---- small parts
         /// Buttons side by side, and below each other where the window is too narrow.
@@ -177,7 +181,9 @@ namespace PerfLimiter.Ui
             try
             {
                 var s = desk.Runs; var w = desk.Waiting;
-                Show(back, desk.Mine != null && s != desk.Mine); Show(problemRow, desk.Problem != null); Say(problem, desk.Problem ?? ""); Show(empty, s == null && w == null); Show(blank, desk.Mine == null && w == null);
+                Show(back, desk.Mine != null && s != desk.Mine); Show(problemRow, desk.Problem != null); Say(problem, desk.Problem ?? ""); Show(empty, s == null && w == null);
+                // While a file waits, only the question about it is asked. What the fields mean matters before there is an answer.
+                bool first = desk.Mine == null && w == null; Show(example, w == null); Show(template, first); Show(how, first); Show(fields, first && s == null); Show(about, s == null);
                 Show(busy, desk.Reading); Say(busy, desk.Reading ? "Reading the file…" : "");
                 Show(waiting, w != null); comparable.IsChecked = desk.Comparable; use.IsEnabled = desk.Comparable; if (w != null) Preview(w);
                 Show(result, s != null); Show(actions, s != null || w != null || desk.Reading); Show(copy, s != null); Show(reset, s != null); if (s != null) Result(s, RunSelection.Choose(s, desk.Goal));
@@ -193,7 +199,7 @@ namespace PerfLimiter.Ui
         void Result(RunSet s, RunChoice c)
         {
             var g = c.Goal; bool example = s.Source == RunSource.Example;
-            title.Text = example ? "Example: one M4 Max Mac" : "Your results: " + s.Cohort; context.Text = example ? RunExample.Context : RunWords.Kind(s.Kind) + ". You confirmed that the rows can be compared.";
+            title.Text = example ? "Example: one M4 Max Mac" : "Your results: " + s.Cohort; context.Text = example ? RunExample.Context : RunWords.Kind(s.Kind) + ". You confirmed that the rows can be compared. Chip power is the power of the graphics card.";
             generation.Text = $"Keep at least {g.MinGeneration}% of generation speed"; prompt.Text = $"Keep at least {g.MinPrompt}% of long-prompt speed";
             generationSlide.Value = g.MinGeneration; promptSlide.Value = g.MinPrompt; protect.IsChecked = g.ProtectsPrompts; Show(promptRow, g.ProtectsPrompts);
             Say(headline, RunWords.Headline(s, c)); detail.Text = RunWords.Detail(s, c); Show(detail, detail.Text.Length > 0); readOnly.Text = RunWords.ReadOnly(s, c);

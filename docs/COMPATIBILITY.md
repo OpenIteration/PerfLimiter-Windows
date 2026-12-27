@@ -1,4 +1,4 @@
-# Compatibility of PerfLimiter for Windows 0.2.0-preview.3
+# Compatibility of PerfLimiter for Windows 0.3.0-preview.1
 
 **Tested** means that the feature ran in the automated tests of this version and its effect was measured or read back. **Simulated** means that only the logic was tested, without the hardware. **Untested** means that the code exists and nobody has tried it on such a PC yet. If you try one, the report on the page This PC is the best thing to [send](https://github.com/OpenIteration/PerfLimiter-Windows/issues/new).
 
@@ -18,7 +18,7 @@
 | Part | What PerfLimiter does | State |
 | --- | --- | --- |
 | Intel and AMD processors | Use, speed, limit for apps | Tested on virtual Xeon and EPYC machines |
-| | Limit for the whole processor (Windows calls it maximum processor state), boost off, profiles | Tested that Windows takes and returns every value. **The effect on speed and heat is untested**, because virtual machines ignore these settings. “Check the effect” measures it on your PC |
+| | Limit for the whole processor (Windows calls it maximum processor state), processor boost off, profiles | Tested that Windows takes and returns every value. **The effect on speed and heat is untested**, because virtual machines ignore these settings. “Check the effect” measures it on your PC |
 | Processor power | Read, if Windows reports the energy meter | Untested |
 | Processor temperature | Not available without a driver. A thermal zone of the firmware is shown separately, as a firmware zone, if there is one. It is never called the processor’s temperature | Untested |
 | Any graphics card | Load, video memory, temperature, power share, fan speed: whatever its Windows driver reports | Adding up of the counters tested with example values. Untested on a real card |
@@ -147,13 +147,18 @@ Every model on the list. **Simulated** is logic tested without the device; **pen
 | Aqua Computer farbwerk (lighting only) | 0c70:f00a | pending (simulated) | – | – | – | – |
 | Aqua Computer farbwerk 360 (lighting only) | 0c70:f010 | pending (simulated) | – | – | – | – |
 
-## Added after 0.2.0-preview.3
+## New in 0.3.0-preview.1
 
-Most checks for these ran once, on Windows Server 2025, before the last corrections. [How it is tested](TESTING.md) says which passed, which failed and which have **not run yet**. Until a whole run passes, nothing here counts as tested.
+The checks for these passed on 26 December 2026 in [one run](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52030543334) on Windows 11, Windows Server 2025 and Windows Server 2022, all virtual machines. In the run after it one other check failed, about [memory left behind by page changes](TESTING.md#the-open-leak-check). [How it is tested](TESTING.md) has the details. The last column is still open.
 
-| Feature | What the checks will cover | What stays untested |
+| Feature | What the checks covered | What stays untested |
 | --- | --- | --- |
-| “What Windows has now” on the Performance page: power source, plan, maximum processor state, boost, energy preference, and what was asked for but is not in force | The wording, against a described plan | Real laptops on battery, plans of PC makers |
+| Goals: a preview of every change, an end time, and only the goal’s own changes go back | The real power plan of the test machines, also after a crash and after a restore that failed | The effect on speed, heat, noise and battery time |
+| Battery deadline: what the battery allows beside the recent use | Described batteries | Any real battery |
+| Compare runs on the page Local AI | The shared cases of the Mac app, damaged files, the page with made-up figures | Measurements from a real graphics card and model |
+| Replay of the past hour, and “What changed?” | Described readings, and the page with the readings of the test machines | Real sleep, real graphics and temperature readings |
+| Search with Ctrl+K | Every result, in the window | A screen reader used by a person |
+| “What Windows has now” on the Performance page: power source, plan, maximum processor state, processor boost, energy preference, and which values Windows has not taken, if any | The wording, against a described plan | Real laptops on battery, plans of PC makers |
 | Two temperature graphs, graphics chip and firmware zone, each naming its sensor | Described sensors | Any real temperature sensor |
 | Snooze for a memory warning, one hour or until PerfLimiter quits | A test program over its memory line, with the hour cut short | – |
 | “Release everything” stays in force when PerfLimiter starts again, as long as the app has not been opened anew | A test program, with PerfLimiter’s engine started again | A real restart of Windows |
@@ -174,7 +179,7 @@ Most checks for these ran once, on Windows Server 2025, before the last correcti
 | Situation | State |
 | --- | --- |
 | Quit, second start, `--quit` from the installer | Tested |
-| Release while an app has a saved rule | Tested: the running app is free, the rule stays saved and applies when the app is opened anew. Staying free across a restart of PerfLimiter is new, see above |
+| Release while an app has a saved rule | Tested: the running app is free, the rule stays saved and applies when the app is opened anew. It also stays free when PerfLimiter starts again |
 | A limit for 15 minutes runs out | Tested with a shortened time |
 | PerfLimiter crashes with an app limit or a profile on | Tested: the app limit is gone within half a second, the power plan within a few seconds |
 | PerfLimiter and its recovery process both stop, as in a power cut | Tested: restored by the entry for the next sign-in |

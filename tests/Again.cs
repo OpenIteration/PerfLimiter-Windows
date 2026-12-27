@@ -13,7 +13,7 @@ namespace PerfLimiter.Tests
 {
     internal static class Again
     {
-        internal static void Run() { Regions(); Settings(); Words(); Card(); Saved(); }
+        internal static void Run() { Regions(); Settings(); Words(); Card(); Saved(); Steady.Run(); }
 
         /// Numbers and words in regions where a decimal sign or the letter i is another one.
         static void Regions()

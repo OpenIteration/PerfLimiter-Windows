@@ -181,7 +181,7 @@ namespace PerfLimiter.Tests
             }
             return Replay.Past.Make(3500, day.ToUniversalTime(), new[]
             {
-                Cpu(cpu), Replay.Lane.Of(gpu, "Graphics", "%", "Gpu", 100, 5), Replay.Lane.Of(memory, "Memory", "%", "Mem", 100, 2), Replay.Lane.Of(chip, "Graphics temperature", " °C", "Heat", 110, 3), Replay.Lane.Of(new History(), "Firmware zone", " °C", "Heat", 110, 3), Replay.Lane.Of(power, "CPU power", " W", "Cpu", 0, 2),
+                Cpu(cpu), Replay.Lane.Of(gpu, "Graphics", "%", "Gpu", 100, 5), Replay.Lane.Of(memory, "Memory", "%", "Mem", 100, 2), Replay.Lane.Of(chip, "Graphics temperature", " °C", "Heat", 110, 3), Replay.Lane.Of(new History(), "PC temperature (firmware)", " °C", "Heat", 110, 3), Replay.Lane.Of(power, "CPU power", " W", "Cpu", 0, 2),
             }, new[] { Event(400, "Running on battery"), Event(1240, "Plugged in"), Event(1712, "Profile: Local AI"), Event(2296, "Example task: CPU limit 30%") }, new History.Mark[0]);
         }
     }

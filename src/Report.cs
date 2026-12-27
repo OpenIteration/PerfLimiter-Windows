@@ -51,7 +51,9 @@ namespace PerfLimiter
                     0x8086 => "Intel’s driver offers no power limit that PerfLimiter can use.", _ => "This maker’s driver offers no power limit that PerfLimiter can use."
                 }, can || g.Integrated ? null : Fits(g.Vendor switch { 0x10DE => "nvidia", 0x1002 or 0x1022 => "adrenalin", 0x8086 => "intel", _ => null }));
             }
-            Add("Fans and cooling", Support.ReadOnly, "The page Cooling & power lists every device that can be found, and says for each one what is possible.");
+            // From what the scan found. Before the first scan nothing is known about the fans.
+            var found = e.Hardware == null ? null : e.Scan(r); const string more = "The page Cooling & power lists every device that can be found, and says for each one what is possible.";
+            Add("Fans and cooling", found == null ? Support.Missing : found.Devices.Any(d => d.Kind == "fans" && d.Channels.Any(c => c.Capability.Sets)) ? Support.Works : found.FanSignals > 0 ? Support.ReadOnly : Support.Missing, (found == null ? "This PC has not been scanned yet." : found.Summary) + " " + more);
             Add("Battery", r.Battery == null ? Support.Missing : Support.ReadOnly, r.Battery == null ? "This PC has no battery." : double.IsNaN(r.Battery.Health) ? "Charge only. This battery doesn’t report its capacity." : "Charge, power and capacity from the battery itself.");
             if (r.Battery != null) Add("Charge limit", Support.Missing, "Windows has no public setting for it. Many makers offer one in their own tool: " + ChargeTool() + ".");
             return list;
@@ -70,7 +72,7 @@ namespace PerfLimiter
         }
         static string Write(Engine e)
         {
-            var r = e.Now; var b = new StringBuilder(); b.AppendLine("PerfLimiter " + Program.Version + ", compatibility report").AppendLine(Windows).AppendLine($"{Engine.CpuName}, {Environment.ProcessorCount} logical processors, {r.MemoryTotal / 1073741824.0:0} GB memory");
+            var r = e.Now; var s = e.Scan(r); var b = new StringBuilder(); b.AppendLine("PerfLimiter " + Program.Version + ", compatibility report").AppendLine(Windows).AppendLine($"{Engine.CpuName}, {Environment.ProcessorCount} logical processors, {r.MemoryTotal / 1073741824.0:0} GB memory");
             b.AppendLine("Made " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC from what Windows, the drivers and the firmware report.");
             b.AppendLine("Test method: values were read, no load was run and nothing was changed to make this report. \"control\" means the app offers a control here, not that it was tried on this PC.").AppendLine();
             foreach (var c in Checks(e, r)) b.AppendLine($"[{(c.State == Support.Works ? "control" : c.State == Support.ReadOnly ? "reading" : "not available")}] {c.Area}: {c.Text}");
@@ -80,10 +82,10 @@ namespace PerfLimiter
             b.AppendLine($"Graphics chip temperature: {Sensor(r.Chip)}").AppendLine($"Firmware zone temperature, not the processor core: {Sensor(r.Firmware)}");
             foreach (var g in e.Gpus.All) b.AppendLine($"GPU {g.Maker} {g.Name}: {F(g.Load, "%")}, {F(g.Temperature, "°C")}, fan {F(g.FanRpm, "rpm")} {F(g.FanShare, "%")}, power {F(g.Watts, "W")} {F(g.PowerShare, "% of its maximum")}, memory {(g.DedicatedUsed < 0 ? "none" : (g.DedicatedUsed >> 20) + " MB")} of {g.DedicatedTotal >> 20} MB").AppendLine($"    Card {GpuSupport.Key(g)}: {e.Gpus.Supports(g).Say()}");
             b.AppendLine().AppendLine(PowerPlan.Changed ? "Power settings changed by PerfLimiter are on record now." : "No power setting changed by PerfLimiter is on record now.").AppendLine("Last restore of power settings: " + PowerPlan.LastRestore);
-            var s = e.Scan(r); b.AppendLine().AppendLine("Cooling & power, list of tools checked on " + Catalog.Checked).AppendLine(s.Pc).AppendLine(s.Summary);
+            b.AppendLine().AppendLine("Cooling & power, list of tools checked on " + Catalog.Checked).AppendLine(s.Pc).AppendLine(s.Summary);
             foreach (var d in s.Devices)
             {
-                b.AppendLine($"[{Device.Say(d.Route).ToLowerInvariant()}] {d.Name}{(d.Link.Length > 0 ? " (" + d.Link + ")" : "")}: {d.Reason} Run by {d.Owner}.");
+                b.AppendLine($"[{Device.Say(d.Route).ToLowerInvariant()}] {d.Name}{(d.Link.Length > 0 ? " (" + d.Link + ")" : "")}: {d.Reason} {d.RunBy}");
                 foreach (var c in d.Channels.Where(c => !Typed(c))) b.AppendLine($"    {c.Name}: {c.Sample.Shown} ({Sample.Say(c.Sample.Confidence)}), source: {c.Source}{(c.Trail.Length > 0 ? ". " + c.Trail : "")}{(c.Change.Back != WayBack.Locked ? ". " + c.Change.Text : "")}");
                 if (d.Channels.Count(c => c.Key.StartsWith("bios:", StringComparison.Ordinal)) is > 0 and var typed) b.AppendLine($"    {typed} fans were seen in the BIOS and typed in");
                 if (d.Channels.Count(c => c.Key.StartsWith("powered:", StringComparison.Ordinal)) is > 0 and var wired) b.AppendLine($"    {wired} fans were described as connected to power only");
@@ -101,6 +103,6 @@ namespace PerfLimiter
             try { File.WriteAllText(path, text); return null; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException) { return "The report could not be saved. " + e.Message; }
         }
-        internal static string Make() { using var e = new Engine(); for (int i = 0; i < 4; i++) { e.Sample(); Thread.Sleep(700); } return Text(e); }
+        internal static string Make() { using var e = new Engine(only: true); for (int i = 0; i < 4; i++) { e.Sample(); Thread.Sleep(700); } return Text(e); }
     }
 }

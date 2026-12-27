@@ -31,9 +31,10 @@ namespace PerfLimiter
             MinState = new("893dee8e-2bef-41e0-89c6-b55d0929964c"), MinState1 = new("893dee8e-2bef-41e0-89c6-b55d0929964d"),
             Boost = new("be337238-0d82-4146-a960-4f3749d470c7"),
             Preference = new("36687f9e-e3a5-4dbf-b1dc-15eb381c6863"), Preference1 = new("36687f9e-e3a5-4dbf-b1dc-15eb381c6864");
+        /// The one name of each setting: for goals, the Overview, Performance and messages.
         internal static string NameOf(Guid s) => s == MaxState ? "Maximum processor state" : s == MaxState1 ? "Maximum processor state (performance cores)"
-            : s == MinState ? "Minimum processor state" : s == MinState1 ? "Minimum processor state (performance cores)" : s == Boost ? "Processor boost mode"
-            : s == Preference ? "Energy performance preference" : s == Preference1 ? "Energy performance preference (performance cores)" : s.ToString();
+            : s == MinState ? "Minimum processor state" : s == MinState1 ? "Minimum processor state (performance cores)" : s == Boost ? "Processor boost"
+            : s == Preference ? "Energy preference" : s == Preference1 ? "Energy preference (performance cores)" : s.ToString();
 
         [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
         [DllImport("powrprof.dll")] static extern uint PowerSetActiveScheme(IntPtr root, ref Guid scheme);
@@ -157,6 +158,9 @@ namespace PerfLimiter
             if (!Take()) throw new InvalidOperationException("PerfLimiter has changed the power plan for another Windows account or session on this PC. Release it there first.");
             try { return Put(wants); } finally { if (!Changed) Leave(); }
         });
+#if TESTS
+        internal static int Refusals;      // how many of the next changes Windows is said to refuse
+#endif
         static int Put(IReadOnlyCollection<Want> wants)
         {
             Guid scheme = Active();
@@ -183,6 +187,9 @@ namespace PerfLimiter
             }
             Store(all);
             string refused = null;
+#if TESTS
+            if (Refusals > 0) { Refusals--; refused = "Refused, for a check."; }
+#endif
             foreach (var e in all)
             {
                 uint r = Write(e.Scheme, e.Setting, e.Ac, e.Applied);
@@ -275,6 +282,7 @@ namespace PerfLimiter
     // What the active plan says right now, in words. "read" is handed in, so that the wording can be checked without a plan.
     internal static class PlanState
     {
+        internal const string Gap = "Asked for, not in force";
         static readonly string[] BoostModes = { "off", "on", "aggressive", "efficient", "efficient aggressive", "aggressive up to the guaranteed level", "efficient aggressive up to the guaranteed level" };
         internal static string BoostWord(int v) => v >= 0 && v < BoostModes.Length ? BoostModes[v] : "mode " + v;
         internal static List<(string Label, string Value)> Lines(bool? mains, string plan, Func<Guid, bool, int?> read, IReadOnlyCollection<Want> wants)
@@ -299,14 +307,14 @@ namespace PerfLimiter
             {
                 ("Power source", mains is not bool m ? "Not reported" : m ? "Mains power" : "Battery"),
                 ("Power plan", plan ?? "Name not reported"),
-                ("Maximum processor state", Both(PowerPlan.MaxState, v => v + "%")),
-                ("Processor boost", Both(PowerPlan.Boost, BoostWord)),
-                ("Energy preference (0 work, 100 saving)", Both(PowerPlan.Preference, v => v.ToString(CultureInfo.InvariantCulture))),
+                (PowerPlan.NameOf(PowerPlan.MaxState), Both(PowerPlan.MaxState, v => v + "%")),
+                (PowerPlan.NameOf(PowerPlan.Boost), Both(PowerPlan.Boost, BoostWord)),
+                (PowerPlan.NameOf(PowerPlan.Preference) + " (0 work, 100 saving)", Both(PowerPlan.Preference, v => v.ToString(CultureInfo.InvariantCulture))),
             };
             // Some processors have two kinds of cores, and the plan has its own values for the fast ones. Shown only where it has them.
-            foreach (var (setting, label, unit) in new[] { (PowerPlan.MaxState1, "Maximum state, performance cores", "%"), (PowerPlan.Preference1, "Energy preference, performance cores", "") })
-                if (read(setting, true) != null || read(setting, false) != null) lines.Add((label, Both(setting, v => v.ToString(CultureInfo.InvariantCulture) + unit)));
-            lines.Add(("Asked for, not in force", wants.Count == 0 ? "Nothing is asked for" : missing.Count == 0 ? "Nothing: the plan has every value. The firmware can still overrule it." : string.Join(". ", missing)));
+            foreach (var (setting, unit) in new[] { (PowerPlan.MaxState1, "%"), (PowerPlan.Preference1, "") })
+                if (read(setting, true) != null || read(setting, false) != null) lines.Add((PowerPlan.NameOf(setting), Both(setting, v => v.ToString(CultureInfo.InvariantCulture) + unit)));
+            lines.Add((Gap, wants.Count == 0 ? "Nothing is asked for" : missing.Count == 0 ? "Nothing: the plan has every value. The firmware can still overrule it." : string.Join(". ", missing)));
             return lines;
         }
     }

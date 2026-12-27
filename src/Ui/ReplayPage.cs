@@ -26,7 +26,7 @@ namespace PerfLimiter.Ui
             var r = e.Now; return Replay.Past.Make(r.At, r.Taken, new[]
             {
                 Replay.Lane.Of(e.Cpu, "CPU", "%", "Cpu", 100, 5), Replay.Lane.Of(e.Gpu, "Graphics", "%", "Gpu", 100, 5), Replay.Lane.Of(e.Memory, "Memory", "%", "Mem", 100, 2),
-                Replay.Lane.Of(e.ChipHeat, "Graphics temperature", " °C", "Heat", 110, 3), Replay.Lane.Of(e.ZoneHeat, "Firmware zone", " °C", "Heat", 110, 3), Replay.Lane.Of(e.Power, "CPU power", " W", "Cpu", 0, 2),
+                Replay.Lane.Of(e.ChipHeat, "Graphics temperature", " °C", "Heat", 110, 3), Replay.Lane.Of(e.ZoneHeat, "PC temperature (firmware)", " °C", "Heat", 110, 3), Replay.Lane.Of(e.Power, "CPU power", " W", "Cpu", 0, 2),
             }, e.Past.Get(), e.Cpu.Marks());
         }
 

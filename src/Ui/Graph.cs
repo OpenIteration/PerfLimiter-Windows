@@ -55,8 +55,9 @@ namespace PerfLimiter.Ui
             }
             if (marked.Length > 0)
             {
-                var words = Words(marked[marked.Length - 1].Label.Substring(marked[marked.Length - 1].Label.IndexOf(':') + 2)); double left = Math.Max(0, Math.Min(w - words.Width - 4, X(marked[marked.Length - 1].To) - words.Width - 4));
-                d.DrawText(words, new Point(left, h - words.Height - 2));
+                var newest = marked[marked.Length - 1]; var words = Words(newest.Label.Substring(newest.Label.IndexOf(':') + 2)); double left = Math.Max(0, Math.Min(w - words.Width - 10, X(newest.To) - words.Width - 10));
+                // On a plate of its own at the top, so that it can be read over any line.
+                if (pointer < 0) { d.DrawRoundedRectangle((Brush)FindResource("Raised"), null, new Rect(left, 2, words.Width + 10, words.Height + 4), 3, 3); d.DrawText(words, new Point(left + 5, 4)); }
             }
             if (pointer < 0) return;
             var over2 = marked.LastOrDefault(m => pointer >= X(m.From) - 2 && pointer <= X(m.To) + 2);

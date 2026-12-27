@@ -19,6 +19,7 @@ namespace PerfLimiter.Ui
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int what, ref int value, int size);
         [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref Margins m);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
         [StructLayout(LayoutKind.Sequential)] struct Margins { internal int L, R, T, B; }
         internal static bool Dark { get; private set; } = true;
         internal static bool Moves => SystemParameters.ClientAreaAnimation;
@@ -52,6 +53,8 @@ namespace PerfLimiter.Ui
         {
             if (PresentationSource.FromVisual(w) is not HwndSource s) return;
             int dark = Dark ? 1 : 0; DwmSetWindowAttribute(s.Handle, 20, ref dark, 4);
+            // Before Windows 11 the title bar takes its new color only when the frame is said to have changed. Size, place, order and focus stay.
+            if (Build < 22000) SetWindowPos(s.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
             if (panel) { int round = 2; DwmSetWindowAttribute(s.Handle, 33, ref round, 4); }
             bool clear = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1) is not 0;
             int kind = panel ? 3 : 2;
@@ -106,8 +109,8 @@ namespace PerfLimiter.Ui
         }
         internal static Border Segments(string name, IEnumerable<(string Text, bool On, Action Pick)> all)
         {
-            var p = new StackPanel { Orientation = Orientation.Horizontal }; string group = Guid.NewGuid().ToString();
-            foreach (var s in all) { var r = Styled(new RadioButton { Content = s.Text, GroupName = group, IsChecked = s.On }, "Seg"); var pick = s.Pick; r.Checked += (_, _) => pick(); p.Children.Add(r); }
+            var p = new StackPanel { Orientation = Orientation.Horizontal };      // no GroupName: buttons beside each other are a group already, and WPF never forgets a name
+            foreach (var s in all) { var r = Styled(new RadioButton { Content = s.Text, IsChecked = s.On }, "Seg"); var pick = s.Pick; r.Checked += (_, _) => pick(); p.Children.Add(r); }
             var b = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(2), Child = p, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center }; b.SetResourceReference(Border.BackgroundProperty, "Control"); return Named(b, name);
         }
         internal static Slider Slide(string name, double min, double max, double value, double step, Action<double> moved)
@@ -122,6 +125,12 @@ namespace PerfLimiter.Ui
         /// The number in a typed text, held inside the range; a unit after it is left out. NaN: that is not a whole number, or it is percent where watts are asked for.
         internal static double Typed(string text, double min, double max, bool watts = false) =>
             int.TryParse((text ?? "").Trim().TrimEnd(watts ? new[] { 'W', 'w' } : new[] { '%', 'W', 'w' }).Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) ? Math.Max(min, Math.Min(max, n)) : double.NaN;
+        /// A word in an empty field that says what it is for. It goes away with the first letter.
+        internal static Grid Hinted(TextBox box, string text)
+        {
+            var hint = T(text, 14, "Text2"); hint.Margin = new Thickness(11, 0, 0, 1); hint.IsHitTestVisible = false; hint.TextWrapping = TextWrapping.NoWrap; var all = new Grid { Children = { box, hint }, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            void Look() => hint.Visibility = box.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible; box.TextChanged += (_, _) => Look(); Look(); return all;
+        }
         /// A slider with a box beside it, for typing the number instead of dragging. Both always show the same value.
         internal static Grid WithBox(Slider s, string name, bool watts = false)
         {

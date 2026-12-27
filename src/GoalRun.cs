@@ -33,20 +33,24 @@ namespace PerfLimiter
         /// Everything a preview needs, read now. It waits for a reading that is under way, so not for the window's own thread.
         internal Situation See()
         {
+            // The plan and its record are read first: when another program holds that file, only this waits, not the engine.
+            var scheme = PowerPlan.Active(); var later = PowerPlan.Later(scheme); bool waits = PowerPlan.Waits;
             lock (gate)
             {
-                var scheme = PowerPlan.Active(); var run = Running; var under = run?.Under ?? Profile; bool own = run?.UnderCustom ?? Custom, keeps = Settings.Is("profile.keep"); var now = DateTime.Now;
+                var run = Running; var under = run?.Under ?? Profile; bool own = run?.UnderCustom ?? Custom, keeps = Settings.Is("profile.keep"); var now = DateTime.Now;
                 var s = new Situation
                 {
-                    Now = now, Mains = Battery.Mains, Battery = Now.Battery, Use = discharge.Mean(), Read = (setting, ac) => PowerPlan.Read(scheme, setting, ac), Later = PowerPlan.Later(scheme),
+                    Now = now, Mains = Battery.Mains, Battery = Now.Battery, Use = discharge.Mean(), Read = (setting, ac) => PowerPlan.Read(scheme, setting, ac), Later = later,
                     Under = own ? "your own processor limit" : under == Profile.All[0] ? null : "the profile " + under.Name, UnderWants = under.Wants(), Running = run?.Name, RunningEnds = run?.Ends?.ToLocalTime(), RunningAwake = run is { SetsAwake: true, AwakeBack: false },
                     RunningOver = run?.Pending != null, RunningReserve = run?.Plan.Goal is { Deadline: true } last ? last.Reserve : (int?)null,
                     Awake = Awake.On, AwakeEnds = Awake.Ends?.ToLocalTime(), UnderAwake = run?.UnderAwake == true, UnderAwakeEnds = run?.UnderAwakeEnds?.ToLocalTime(),
-                    Apps = Rules.Where(r => r.Percent > 0 && r.Covered > 0).Select(r => new AppLimit { Name = r.Name, Percent = r.Percent, Kept = r.Keep }).ToList(), SavedRules = Rules.Count(r => r.Keep && r.Percent > 0), Alerts = Rules.Count(r => r.AlertMb > 0),
-                    GpuMilliwatts = GpuLimit.Milliwatts, GpuInstead = GpuLimit.Instead, Fan = cooling?.Now != null, StartsWith = keeps && Profile.Find(Settings["profile"]) is { } next && next != Profile.All[0] ? next.Name : null,
+                    Apps = Rules.Where(r => r.Percent > 0 && r.Covered > 0).Select(r => new AppLimit { Name = r.Name, Percent = r.Percent, Kept = r.Kept > 0 }).ToList(), SavedRules = Rules.Count(r => r.Kept > 0), Alerts = Rules.Count(r => r.AlertMb > 0),
+                    Fan = cooling?.Now != null, StartsWith = keeps && Profile.Find(Settings["profile"]) is { } next && next != Profile.All[0] ? next.Name : null,
                 };
+                var cards = GpuLimit.Cards; string Called(string uuid) => cards.Length < 2 ? null : Gpus.All.FirstOrDefault(g => g.Nv?.Uuid == uuid)?.Name ?? "Graphics card";
+                for (int i = 0; i < cards.Length; i++) { var at = s; if (i > 0) s.MoreGpus.Add(at = new Situation()); at.GpuMilliwatts = cards[i].Milliwatts; at.GpuInstead = cards[i].Instead; at.GpuName = Called(cards[i].Uuid); }
                 if (run?.Pending is { } why) s.Pending.Add($"The goal “{run.Name}” is over, but not everything it changed is back. {why}");
-                else if (RestoreOwed) s.Pending.Add(PowerPlan.Waits ? "Some Windows power settings wait until PerfLimiter has released them for another Windows account on this PC." : "Some Windows power settings are not put back yet.");
+                else if (RestoreOwed) s.Pending.Add(waits ? "Some Windows power settings wait until PerfLimiter has released them for another Windows account on this PC." : "Some Windows power settings are not put back yet.");
                 if (RestorePending) s.Pending.Add("It is not confirmed that a fan has its setting from before again.");
                 return s;
             }
@@ -55,7 +59,7 @@ namespace PerfLimiter
         /// Starts exactly what the preview showed. If anything it depends on has changed since, nothing is done. Null when done, otherwise the reason.
         internal string StartGoal(Plan seen)
         {
-            lock (gate)
+            using (First())
             {
                 if (closed) return "PerfLimiter is closing.";
                 try
@@ -95,7 +99,7 @@ namespace PerfLimiter
         /// Gives back what the goal changed, and nothing else: a profile from before is on again, app limits and the GPU limit stay. Null when done, otherwise the reason; then the goal stays listed as pending.
         internal string StopGoal()
         {
-            lock (gate)
+            using (First())
             {
                 if (Running is not { } run) return null;
                 if (run.SetsAwake && !run.AwakeBack) { run.AwakeBack = true; AwakeAsBefore(run); }       // first: it needs nothing from the power plan
@@ -117,17 +121,24 @@ namespace PerfLimiter
         {
             lock (gate)
             {
-                if (closed || Running is not { } run) return;
+                if (closed) return; if (Running is not { } run) { PowerTick(now); return; }
                 bool first = run.Pending == null; if (first ? !(run.Ends <= now) : now < run.Again) return;
                 string bad = StopGoal();
                 if (bad == null) Tell(run.Name, (first ? "The time of this goal is over. " : "") + "What it changed is back" + (Custom ? ", and your own processor limit is on again." : Profile == Profile.All[0] ? "." : $", and the profile {Profile.Name} is on again."), false);
                 else if (first) Tell(run.Name, "The time of this goal is over, but not everything is back. " + bad, true);
             }
         }
+        DateTime powerAgain;      // no try to put values back before this, in UTC
+        /// Power settings that Windows did not take back, after a release or from an earlier run: tried again every half minute, whether or not a goal was on.
+        void PowerTick(DateTime now)
+        {
+            if (now < powerAgain || !RestoreOwed) return;
+            powerAgain = now.AddSeconds(30); if (PowerBack() == null) Tell("Power plan", "The Windows power settings that were still changed are back now.", false);
+        }
         /// Tries again what is still to be put back. Null when nothing is left, otherwise the reason.
         internal string RestoreAgain()
         {
-            lock (gate)
+            using (First())
             {
                 string power = Running?.Pending != null ? StopGoal() : RestoreOwed ? PowerBack() : null, fan = RestorePending ? RestoreCooling() : null;
                 return power == null ? fan : fan == null ? power : power + " " + fan;

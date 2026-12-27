@@ -21,8 +21,8 @@ namespace PerfLimiter
             new() { Id = "balanced", Name = "Balanced", Glyph = "\uE9D9", Summary = "Windows decides", Detail = "Changes nothing. Your own Windows power settings apply." },
             new() { Id = "gaming", Name = "Gaming", Glyph = "\uE7FC", Summary = "Quick to full speed", Detail = "While plugged in, asks the processor to raise its speed sooner and hold it longer. This isn’t overclocking: the maker’s limits stay in force.", Boost = 2, Preference = 0, PluggedInOnly = true },
             new() { Id = "ai", Name = "Local AI", Glyph = "\uE99A", Summary = "Long runs, no sleep", Detail = "Keeps the PC awake while PerfLimiter runs, so that a long job isn’t cut off, and prefers speed while plugged in. The screen may still turn off.", Boost = 1, Preference = 20, Awake = true, PluggedInOnly = true },
-            new() { Id = "quiet", Name = "Quiet", Glyph = "\uE74F", Summary = "No turbo", Detail = "Asks Windows to switch processor boost off. That is a Windows policy, not a measured speed: “Check the effect” shows what it does here. It usually means less heat and slower short tasks.", Boost = 0, Preference = 60 },
-            new() { Id = "saver", Name = "Power saving", Glyph = "\uE945", Summary = "State 60%, no turbo", Detail = "Boost off and the maximum processor state at 60%. That is a Windows policy, not a measured speed: “Check the effect” shows what it does here. Heavy work usually takes noticeably longer.", CpuMax = 60, Boost = 0, Preference = 90 },
+            new() { Id = "quiet", Name = "Quiet", Glyph = "\uE74F", Summary = "Processor boost off", Detail = "Asks Windows to switch processor boost off. That is a Windows policy, not a measured speed: “Check the effect” shows what it does here. It usually means less heat and slower short tasks.", Boost = 0, Preference = 60 },
+            new() { Id = "saver", Name = "Power saving", Glyph = "\uE945", Summary = "Processor boost off, at most 60% processor state", Detail = "Processor boost off and the maximum processor state at 60%. That is a Windows policy, not a measured speed: “Check the effect” shows what it does here. Heavy work usually takes noticeably longer.", CpuMax = 60, Boost = 0, Preference = 90 },
         };
         internal static Profile Find(string id) => All.FirstOrDefault(p => p.Id == id);
         internal List<Want> Wants()
@@ -85,10 +85,13 @@ namespace PerfLimiter
         internal readonly HashSet<(int, long)> Refused = new();
         internal HashSet<(int, long)> Noted = new(); internal int NotedPercent;      // what LimitNotes has on the disk for this rule
         internal bool Lost;      // a saved limit that could not be kept: not in force, and tried again
-        internal bool Saved => Keep && Percent > 0 || KeepAlert && AlertMb > 0;
-        internal string Line => string.Join("|", Keep ? Percent : 0, AlertMb, Path);
+        internal int? Stored;      // the saved percent while a limit for some minutes is in force in its place. null: Percent is the saved one
+        internal int Kept => Keep ? Stored ?? Percent : 0;      // what the settings file has; 0: no limit is saved
+        internal bool Saved => Kept > 0 || KeepAlert && AlertMb > 0;
+        internal string Line => string.Join("|", Kept, AlertMb, Path);
         /// Under "Every time this app runs": whether something is saved, or what is still missing.
-        internal static string KeepText(Rule r) => r is not { Keep: true } ? "Off: the limit ends with the app." : r.Percent > 0 ? "Saved: the limit applies whenever this app runs." : "Not saved yet. Press Limit CPU to save this rule.";
+        internal static string KeepText(Rule r) => r is not { Keep: true } ? "Off: the limit ends with the app." : r.Kept > 0 ? r.Stored is { } own && r.Percent > 0 && own != r.Percent ? $"Saved: at most {own}% whenever this app runs. The {r.Percent}% now is only for some minutes." : "Saved: the limit applies whenever this app runs."
+            : r.Percent > 0 ? "Not saved yet: a limit for some minutes is not kept. Choose “While it runs” and press Limit CPU to save this rule." : "Not saved yet. Press Limit CPU to save this rule.";
         /// Under the memory alert: how long it lasts.
         internal static string AlertText(Rule r) => "A message, nothing else. The app keeps its memory." + (r is not { AlertMb: > 0 } ? "" : r.KeepAlert ? " Saved, also for the next start of PerfLimiter." : " It lasts until PerfLimiter quits. “Every time this app runs” saves it too.");
         /// A memory size in GB as typed, with a decimal point or a decimal comma whatever the PC's region says. Three digits after it would be a thousands separator, so that is refused.
@@ -175,13 +178,13 @@ namespace PerfLimiter
         /// Takes over a controller on which a fan was just set, and watches it from now on.
         internal void Watch(Commander set) { lock (gate) { Guard.Protect(); cooling = set; cooledAt = 0; } }
         /// Something is set faster, or may still be: there is something to put back.
-        internal bool CoolingPending { get { lock (gate) return cooling?.Now != null || Commander.Noted; } }
+        internal bool CoolingPending => Stand.Fan;
         /// It was set and the way back was not confirmed.
-        internal bool RestorePending { get { lock (gate) return cooling?.Now == null && Commander.Noted; } }
+        internal bool RestorePending => Stand.Unsure;
         /// Puts the fan setting from before back. Null when done or nothing was set, otherwise the reason.
         internal string RestoreCooling()
         {
-            lock (gate)
+            using (First())
             {
                 try
                 {
@@ -222,7 +225,8 @@ namespace PerfLimiter
         {
             var s = PerfLimiter.Scan.Make(Hardware ?? Look(), r ?? Now, Gpus.All, Hub, Bios, PowerOnly);
             var raised = cooling?.Now;      // read without the lock: the window must not wait for a measurement to end
-            PerfLimiter.Scan.Mark(s, Gpus.All, GpuLimit.On ? GpuLimit.Uuid : null, GpuLimit.Milliwatts, raised, raised == null && Commander.Noted);
+            foreach (var c in GpuLimit.Cards) PerfLimiter.Scan.Mark(s, Gpus.All, c.Uuid, c.Milliwatts, null, false);
+            PerfLimiter.Scan.Mark(s, Gpus.All, null, 0, raised, raised == null && Commander.Noted);
             Statistics.Apply(s, DateTime.UtcNow); return s;
         }
         /// One line about cooling for the small panel. It asks no device anything.
@@ -251,22 +255,53 @@ namespace PerfLimiter
         readonly ChargeReminder reminder = new();
 
         readonly object gate = new(); readonly Timer timer; readonly Stopwatch clock = Stopwatch.StartNew(); long lastIdle, lastAll; int ticks; bool visible = true, closed; long batteryAt = -100000;
-        internal readonly string StartNote;
+        internal readonly string StartNote; readonly bool looks;
 
-        internal Engine(INv nv = null)
+        // ---- who goes first. An effect check holds the engine for about seven seconds. Whoever wants to change something says so before
+        // waiting: the check sees it within a moment and ends. The window never waits at all, it shows how things stood last.
+        int hurry, releasing;
+        sealed class Turn : IDisposable
         {
-            Gpus = new Gpus(nv ?? Nvml.Open());
+            readonly Engine e;
+            internal Turn(Engine e, bool release)
+            {
+                this.e = e; Interlocked.Increment(ref e.hurry); if (release) Interlocked.Increment(ref e.releasing);
+                Monitor.Enter(e.gate); Interlocked.Decrement(ref e.hurry); if (release) Interlocked.Decrement(ref e.releasing);
+            }
+            public void Dispose() { try { e.Publish(); } finally { Monitor.Exit(e.gate); } }
+        }
+        /// release: everything goes back, so a check that ends for it need not set the values again.
+        Turn First(bool release = false) => new(this, release);
+        /// How things stand, for the window, the tray icon and the small panel.
+        internal sealed class Standing { internal bool Changed, Owed, Fan, Unsure; internal int Paused; internal Rule[] Rules = new Rule[0], Active = new Rule[0]; }
+        Standing standing = new();
+        /// Live when the engine is free. While a reading or an effect check holds it, how things stood just before.
+        internal Standing Stand { get { if (Monitor.TryEnter(gate)) try { Publish(); } finally { Monitor.Exit(gate); } return Volatile.Read(ref standing); } }
+        void Publish()
+        {
+            bool plan = PowerPlan.Changed, fan = cooling?.Now != null, noted = Commander.Noted; var active = Rules.Where(r => r.Percent > 0 && r.Covered > 0).ToArray();
+            Volatile.Write(ref standing, new Standing
+            {
+                Changed = Profile != Profile.All[0] || Awake.On || plan || GpuLimit.On || fan || active.Length > 0, Owed = Profile == Profile.All[0] && plan,
+                Fan = fan || noted, Unsure = !fan && noted, Paused = Rules.Count(r => r.Paused), Rules = Rules.ToArray(), Active = active,
+            });
+        }
+
+        /// only: for a report. It reads, and neither restores nor changes anything: another copy may be running and have its limits in place.
+        internal Engine(INv nv = null, bool only = false)
+        {
+            looks = only; Gpus = new Gpus(nv ?? Nvml.Open()); timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
+            if (only) { leftover = new(); return; }
             // Values an earlier run could not put back, for example after a power cut.
-            try { if (PowerPlan.Changed) StartNote = PowerPlan.Restore() ? "The last run ended early. Your Windows power settings are back to normal." : "Some Windows power settings from the last run could not be put back yet."; }
-            catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException or Win32Exception) { StartNote = "Could not check the power settings of the last run. " + e.Message; }
+            try { if (PowerPlan.Changed) StartNote = PowerPlan.Restore() ? "The last run ended early. Your Windows power settings are back to normal." : "Some Windows power settings from the last run could not be put back yet. PerfLimiter tries again every half minute."; }
+            catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException or Win32Exception) { StartNote = "Could not check the power settings of the last run. PerfLimiter tries again every half minute. " + e.Message; }
             foreach (string l in Settings.Rules) if (Rule.Parse(l) is { } r) Rules.Add(r);
             // Saved limits that were released by hand stay released, as long as their app has not been opened anew.
             string[] released; try { released = Data.Read(Released); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { released = new string[0]; }
             foreach (string line in released)
                 if (line.Split(new[] { '|' }, 2) is { Length: 2 } p && long.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out long since) && since > 0 && RuleFor(p[1]) is { Percent: > 0 } kept)
                 { kept.Paused = kept.Restored = true; kept.Since = since; }
-            leftover = Earlier();
-            timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
+            leftover = Earlier(); powerAgain = DateTime.UtcNow.AddSeconds(30);
         }
         internal void Start() { Schedule(1); if (Commander.Noted && RestoreCooling() is { } no) Tell("Cooling", no, true); if (Settings.Is("profile.keep") && Profile.Find(Settings["profile"]) is { } p && p != Profile.All[0] && SetProfile(p) is { } bad) Tell(p.Name, "Could not switch this profile on. " + bad, true); }
 
@@ -278,8 +313,8 @@ namespace PerfLimiter
         void Tick()
         {
             bool ran = false;
-            try { if (Monitor.TryEnter(gate, 0)) try { if (closed) return; ran = true; Sample(); CoolingTick(clock.Elapsed.TotalSeconds); GoalTick(DateTime.UtcNow); AwakeTick(DateTime.UtcNow); } finally { Monitor.Exit(gate); } }
-            catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or COMException) { Tell("PerfLimiter", "A reading failed. " + e.Message, true); }
+            try { if (Volatile.Read(ref hurry) == 0 && Monitor.TryEnter(gate, 0)) try { if (closed) return; ran = true; Fail(); Sample(); CoolingTick(clock.Elapsed.TotalSeconds); GoalTick(DateTime.UtcNow); AwakeTick(DateTime.UtcNow); Publish(); Over("PerfLimiter"); } finally { Monitor.Exit(gate); } }
+            catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or TimeoutException or InvalidOperationException or COMException) { TellOnce("PerfLimiter", "A reading failed. " + e.Message, "A reading failed, so the numbers may be old. " + e.Message); }
             if (ran) Updated?.Invoke();
             if (!closed) Schedule(Interval);
         }
@@ -350,13 +385,22 @@ namespace PerfLimiter
         }
 
         // ---- limits for single apps
-        internal Rule RuleFor(string path) { lock (gate) return Rules.Find(r => string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase)); }
-        internal Rule[] ActiveRules() { lock (gate) return Rules.Where(r => r.Percent > 0 && r.Covered > 0).ToArray(); }
+        /// Asked for every row of the app list, so it looks at the rules only and not at everything Stand tells.
+        internal Rule RuleFor(string path)
+        {
+            Predicate<Rule> its = r => string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase);
+            if (Monitor.TryEnter(gate)) try { return Rules.Find(its); } finally { Monitor.Exit(gate); }
+            return Array.Find(Volatile.Read(ref standing).Rules, its);
+        }
+        internal Rule[] ActiveRules() => Stand.Active;
+        /// Minutes until a limit ends by itself; 0 when it has no end.
+        internal double MinutesLeft(Rule r) => r.Percent > 0 && !r.Paused && r.Until > 0 ? Math.Max(0, r.Until - clock.Elapsed.TotalSeconds) / 60 : 0;
 
         /// Null when done, otherwise the reason. 0 percent releases: a rule for "every time" stays saved and waits until the app is opened anew.
+        /// A limit for some minutes changes only what is in force: the saved percent stays.
         internal string Limit(string path, int percent, int minutes = 0)
         {
-            lock (gate)
+            using (First())
             {
                 var app = Table.Find(path); var r = Find(path, app?.Name);
                 try
@@ -365,7 +409,7 @@ namespace PerfLimiter
                     if (percent is < 5 or > 95) throw new ArgumentOutOfRangeException(nameof(percent));
                     if (app == null) throw new InvalidOperationException("The app isn’t running.");
                     if (app.Blocked != null) throw new InvalidOperationException(app.Blocked);
-                    int old = r.Percent; bool wasPaused = r.Paused, wasLost = r.Lost; long since = r.Since; r.Percent = percent; r.Refused.Clear(); r.Paused = false; r.Until = minutes > 0 ? clock.Elapsed.TotalSeconds + minutes * 60 : 0;
+                    int old = r.Percent; bool wasPaused = r.Paused, wasLost = r.Lost; long since = r.Since; double until = r.Until; int? stored = r.Stored; r.Stored = minutes > 0 && r.Keep ? r.Kept : null; r.Percent = percent; r.Refused.Clear(); r.Paused = false; r.Until = minutes > 0 ? clock.Elapsed.TotalSeconds + minutes * 60 : 0;
                     try { Cover(r, app); if (r.Covered == 0) throw new InvalidOperationException(r.Problem ?? "Windows didn’t accept a limit for this app."); }
                     catch
                     {
@@ -374,6 +418,7 @@ namespace PerfLimiter
                         else if (wasPaused) { Release(r); r.Percent = old; r.Paused = true; r.Since = since; }
                         else if (wasLost) { Release(r); r.Percent = old; r.Lost = true; }
                         else try { r.Job?.Set(old); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Release(r); }
+                        if (r.Percent > 0) { r.Until = until; r.Stored = stored; }
                         throw;
                     }
                     Tidy(); return null;
@@ -381,25 +426,25 @@ namespace PerfLimiter
                 catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Tidy(); return e.Message; }
             }
         }
-        internal void Alert(string path, long mb) { lock (gate) { var r = Find(path, Table.Find(path)?.Name); if (r.AlertMb != mb) r.SnoozedUntil = 0; r.AlertMb = mb; r.Above = false; r.WarnedAt = -1e9; Tidy(); } }
+        internal void Alert(string path, long mb) { using (First()) { var r = Find(path, Table.Find(path)?.Name); if (r.AlertMb != mb) r.SnoozedUntil = 0; r.AlertMb = mb; r.Above = false; r.WarnedAt = -1e9; Tidy(); } }
         /// Keeps the memory warning of one app quiet for some minutes. 0: it may warn again at once. Held until PerfLimiter quits.
         internal void Snooze(string path, int minutes)
         {
-            lock (gate)
+            using (First())
             {
                 if (RuleFor(path) is not { AlertMb: > 0 } r) return;
                 r.SnoozedUntil = minutes > 0 ? clock.Elapsed.TotalSeconds + minutes * 60 : 0; r.Above = false; r.WarnedAt = -1e9;
             }
         }
         /// Minutes left of a snooze, 0 when the warning is on.
-        internal double SnoozeLeft(string path) { lock (gate) return RuleFor(path) is { } r ? Math.Max(0, r.SnoozedUntil - clock.Elapsed.TotalSeconds) / 60 : 0; }
-        internal void KeepRule(string path, bool on) { lock (gate) { var r = Find(path, Table.Find(path)?.Name); r.Keep = r.KeepAlert = on; if (!on && r.Paused) Release(r); Tidy(); } }
+        internal double SnoozeLeft(string path) { return RuleFor(path) is { } r ? Math.Max(0, r.SnoozedUntil - clock.Elapsed.TotalSeconds) / 60 : 0; }
+        internal void KeepRule(string path, bool on) { using (First()) { var r = Find(path, Table.Find(path)?.Name); if (r.Keep != on) r.Stored = null; r.Keep = r.KeepAlert = on; if (!on && r.Paused) Release(r); Tidy(); } }
         /// Ends the limit and deletes the saved rule. A memory alert is something else: it stays, and stays saved if it was. The next limit is not saved by itself.
-        internal string Forget(string path) { lock (gate) try { var r = Find(path, null); Release(r); r.Keep = false; r.KeepAlert &= r.AlertMb > 0; Tidy(); return null; } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return e.Message; } }
-        void Free(Rule r)
+        internal string Forget(string path) { using (First()) try { var r = Find(path, null); Release(r); r.Keep = false; r.KeepAlert &= r.AlertMb > 0; Tidy(); return null; } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return e.Message; } }
+        void Free(Rule r, List<string> later = null)
         {
-            int p = r.Percent; Release(r);
-            if (!r.Keep || p <= 0) return;
+            int p = r.Kept; Release(r, later);
+            if (p <= 0) return;
             // The next reading compares the start times once. The app may have been closed since the last one, and opened again before the next.
             r.Percent = p; r.Paused = r.Restored = true;
             // Not running at the last reading, or nothing was read yet: what runs of it now was started before this moment and is released.
@@ -410,9 +455,9 @@ namespace PerfLimiter
             var r = Rules.Find(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
             if (r == null) Rules.Add(r = new Rule { Path = path }); if (name != null) r.Name = name; return r;
         }
-        void Release(Rule r)
+        void Release(Rule r, List<string> later = null)
         {
-            r.Job?.Set(0); Unnote(r); r.Percent = 0; r.Paused = false; r.Restored = false; r.Lost = false; r.Since = 0; r.Until = 0; r.Covered = r.Total = 0; r.Problem = null;      // the job itself stays: Windows keeps an app in it until the app ends
+            r.Job?.Set(0); Unnote(r, later); r.Percent = 0; r.Stored = null; r.Paused = false; r.Restored = false; r.Lost = false; r.Since = 0; r.Until = 0; r.Covered = r.Total = 0; r.Problem = null;      // the job itself stays: Windows keeps an app in it until the app ends
         }
         void Note(Rule r, App app)
         {
@@ -420,12 +465,13 @@ namespace PerfLimiter
             r.Noted = new HashSet<(int, long)>(app.Parts.Select(p => p.Key)); r.NotedPercent = r.Percent;
             try { LimitNotes.Set(r.Job.Name, r.Percent, r.Path, r.Noted.Select(k => (k.Item1, k.Item2))); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { }      // the recovery process is there all the same
         }
-        void Unnote(Rule r)
+        /// later: the job's name goes there instead, so that a list held by another program doesn't delay the next app.
+        void Unnote(Rule r, List<string> later = null)
         {
             if (r.Noted.Count == 0 || r.Job == null) return;
-            r.Noted.Clear(); r.NotedPercent = 0;
-            try { LimitNotes.Remove(r.Job.Name); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { }
+            r.Noted.Clear(); r.NotedPercent = 0; if (later != null) later.Add(r.Job.Name); else Erase(r.Job.Name);
         }
+        static void Erase(params string[] jobs) { try { LimitNotes.Remove(jobs); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { } }
         /// The app has ended, and its job with it.
         void Discard(Rule r)
         {
@@ -478,7 +524,8 @@ namespace PerfLimiter
                 var app = Table.Find(r.Path);
                 if (app == null)
                 {
-                    if (r.Job != null) { Discard(r); r.Covered = r.Total = 0; r.Refused.Clear(); if (!r.Keep) { if (r.Percent > 0) Tell(r.Name, "The app was closed, so its limit ended.", false); r.Percent = 0; Tidy(); } }
+                    if (r.Job != null) { Discard(r); r.Covered = r.Total = 0; r.Refused.Clear(); if (r.Kept == 0) { if (r.Percent > 0) Tell(r.Name, "The app was closed, so its limit ended.", false); r.Percent = 0; r.Stored = null; Tidy(); } }
+                    if (r.Stored is { } own) { r.Percent = own; r.Stored = null; }      // the limit for some minutes ended with the app; the saved one waits for the next start
                     r.Above = false; r.Paused = false; r.Restored = false; r.Lost = false; r.Since = 0; r.Until = 0; continue;
                 }
                 r.Name = app.Name;
@@ -493,33 +540,34 @@ namespace PerfLimiter
                     catch (Exception e) when (e is Win32Exception or InvalidOperationException)
                     {
                         // A saved rule stays saved. It is not in force now, and every fifth reading tries again.
-                        int percent = r.Percent; double until = r.Until; bool again = r.Lost; Release(r);
-                        if (r.Keep) { r.Percent = percent; r.Until = until; r.Lost = true; }
+                        int percent = r.Percent; double until = r.Until; int? stored = r.Stored; bool again = r.Lost, saved = r.Kept > 0; Release(r);
+                        if (saved) { r.Percent = percent; r.Until = until; r.Stored = stored; r.Lost = true; }
                         r.Problem = e.Message;
-                        if (!again) Tell(r.Name, "The CPU limit was taken off. " + e.Message + (r.Keep ? " The saved rule stays, and PerfLimiter tries again." : ""), true);
+                        if (!again) Tell(r.Name, "The CPU limit was taken off. " + e.Message + (saved ? " The saved rule stays, and PerfLimiter tries again." : ""), true);
                         Tidy();
                     }
                 bool above = r.AlertMb > 0 && app.Memory >> 20 >= r.AlertMb, quiet = Now.At < r.SnoozedUntil;
                 if (above && !quiet && !r.Above && Now.At - r.WarnedAt >= WarnAgain) { r.WarnedAt = Now.At; Tell(r.Name, $"Uses {app.Memory / 1073741824.0:0.0} GB of memory, more than your {r.AlertMb / 1024.0:0.#} GB alert. The next warning comes in 10 minutes at the earliest. On the Apps page you can snooze it for an hour.", false); }
                 r.Above = !quiet && (above || r.Above && app.Memory >> 20 >= r.AlertMb * 9 / 10);       // a little lower before it can warn again
             }
-            if (ticks % 5 != 0 || Profile == Profile.All[0] && !Custom) return;
+            if (Profile == Profile.All[0] && !Custom) { Over("Power plan"); return; } if (ticks % 5 != 0) return;
             try
             {
                 if (PowerPlan.ChangedScheme() is { } s && s != PowerPlan.Active()) { Back(); Tell("Power plan", "You switched the Windows power plan, so PerfLimiter went back to Balanced.", false); }
                 else if (PowerPlan.Changed && !PowerPlan.Holds()) { Back(); Tell("Power plan", "Another program changed the processor settings. That choice stays, and PerfLimiter went back to Balanced.", false); }
                 else if (PowerPlan.Changed && !Guard.Alive) Guard.Protect();
                 else if (!PowerPlan.Changed && Profile.Wants().Count > 0) { Back(); Tell("Power plan", "The original Windows power settings were restored, so PerfLimiter went back to Balanced.", false); }
+                Over("Power plan");
             }
-            catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { Tell("Power plan", e.Message, true); }
+            catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { TellOnce("Power plan", e.Message, "The power plan could not be checked. " + e.Message); }
         }
-        void Back() { if (!PowerPlan.Restore()) Tell("Power plan", "Windows refused to take some values back. Release everything tries again.", true); Awake.Set(false); Profile = Profile.All[0]; Custom = false; Running = null; if (!NeedsGuard) Guard.End(); }
+        void Back() { powerAgain = DateTime.UtcNow.AddSeconds(30); if (!PowerPlan.Restore()) Tell("Power plan", "Windows refused to take some values back. PerfLimiter tries again every half minute.", true); Awake.Set(false); Profile = Profile.All[0]; Custom = false; Running = null; if (!NeedsGuard) Guard.End(); }
 
         // ---- profiles and the limit for the whole processor
         internal string SetProfile(Profile p) => Change(p, false);
         /// How long a profile keeps the PC awake, in minutes; 0: until it is released. A goal that is over, but waits for its restore, no longer decides about it.
         internal int AwakeMinutes => Settings.Number("awake.minutes", 0, 0, 1440);
-        internal void KeepAwakeFor(int minutes) { lock (gate) { Settings["awake.minutes"] = minutes.ToString(CultureInfo.InvariantCulture); if ((Running is { AwakeBack: true } over ? over.Under : Profile).Awake) Awake.Set(true, AwakeMinutes); AwakeChosen(); } }
+        internal void KeepAwakeFor(int minutes) { using (First()) { Settings["awake.minutes"] = minutes.ToString(CultureInfo.InvariantCulture); if ((Running is { AwakeBack: true } over ? over.Under : Profile).Awake) Awake.Set(true, AwakeMinutes); AwakeChosen(); } }
         /// Ends keeping awake once its time is over. The profile stays.
         internal void AwakeTick(DateTime now) { lock (gate) { if (!Awake.Over(now)) return; Awake.Set(false); } Tell("Keep awake", "The time is over. Windows may let the PC sleep again.", false); }
         /// The "maximum processor state" of Windows in percent; boost off is optional.
@@ -527,25 +575,25 @@ namespace PerfLimiter
             max >= 100 && !boostOff ? Change(Profile.All[0], false) : Change(new Profile { Id = "custom", Name = "Custom", Glyph = "\uE9E9", CpuMax = Math.Max(20, Math.Min(100, max)), Boost = boostOff ? 0 : null }, true);
         string Change(Profile p, bool custom)
         {
-            lock (gate)
+            using (First())
             {
                 try
                 {
                     var wants = p.Wants();
                     if (wants.Count > 0) { Guard.Protect(); PowerPlan.Set(wants); }
-                    else if (!PowerPlan.Restore()) return PowerPlan.Waits ? "PerfLimiter has changed the power plan for another Windows account on this PC. Your earlier values stay on record until it is released there: then choose Release everything, or start PerfLimiter again." : "Windows refused to take some values back. PerfLimiter tries again at the next start.";
+                    else if (!PowerPlan.Restore()) { powerAgain = DateTime.UtcNow.AddSeconds(30); if (Running is { } over) { over.Under = p; over.UnderCustom = custom; over.UnderAwake = false; Hold(over, Refused); } return PowerPlan.Waits ? "PerfLimiter has changed the power plan for another Windows account on this PC. Your earlier values stay on record until it is released there: then choose Release everything, or start PerfLimiter again." : "Windows refused to take some values back. PerfLimiter tries again every half minute."; }
                     Awake.Set(p.Awake, AwakeMinutes); Profile = p; Custom = custom; Running = null; Settings["profile"] = custom ? "" : p.Id;
                     if (!NeedsGuard) Guard.End();
                     return null;
                 }
-                catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { if (!NeedsGuard) Guard.End(); return e.Message; }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException) { SetAgain(); if (!NeedsGuard) Guard.End(); return e.Message; }
             }
         }
 
         // ---- after sleep: read everything again, and name what is not as it was left. What keeps limits in place puts app limits back at the next reading.
         internal List<string> Woke()
         {
-            lock (gate)
+            using (First())
             {
                 var lost = new List<string>(); if (closed) return lost;
                 try
@@ -563,7 +611,7 @@ namespace PerfLimiter
                     catch (Exception e) when (e is Win32Exception or InvalidOperationException) { lost.Add("the CPU limit of " + r.Name + " can’t be read (" + e.Message + ")"); }
                 var names = Gpus.All.Select(g => g.Name).ToList(); Gpus.Rescan(visible); foreach (var g in Gpus.All) names.Remove(g.Name);
                 foreach (string gone in names) lost.Add(gone + " is no longer listed");
-                if (GpuLimit.On) { var read = Gpus.Nv?.Read(); GpuLimit.Compare(read); if (GpuLost(GpuLimit.Uuid, GpuLimit.Milliwatts, read) is { } card) lost.Add(card); }
+                if (GpuLimit.On) { var read = Gpus.Nv?.Read(); GpuLimit.Compare(read); foreach (var c in GpuLimit.Cards) if (GpuLost(c.Uuid, c.Milliwatts, read) is { } card) lost.Add(card); }
                 if (RestoreCooling() is { } fan) lost.Add("a fan may still be set faster. " + fan);
                 return lost;
             }
@@ -573,22 +621,25 @@ namespace PerfLimiter
             now?.Find(x => x.Uuid == uuid) is not { } card ? "the card with the GPU power limit is not reported" : card.Limit != milliwatts ? $"the GPU power limit is now {card.Limit / 1000.0:0} W" : null;
 
         /// Balanced is chosen, but Windows refused to take some values back: they are still on record.
-        internal bool RestoreOwed { get { lock (gate) return Profile == Profile.All[0] && PowerPlan.Changed; } }
+        internal bool RestoreOwed => Stand.Owed;
         /// The answer to a question about the state for a window that must not wait: null while something else, such as a measurement, holds the engine.
         internal bool? Glance(Func<bool> ask) { if (!Monitor.TryEnter(gate, 100)) return null; try { return ask(); } finally { Monitor.Exit(gate); } }
-        internal bool Changed { get { lock (gate) return Profile != Profile.All[0] || Awake.On || PowerPlan.Changed || GpuLimit.On || cooling?.Now != null || Rules.Any(r => r.Percent > 0 && r.Covered > 0); } }
-        internal int Paused { get { lock (gate) return Rules.Count(r => r.Paused); } }
+        internal bool Changed => Stand.Changed;
+        internal int Paused => Stand.Paused;
         /// Everything back to normal now. Saved rules stay saved. Null when done, otherwise what is left.
         internal string ReleaseAll(bool leaving = false)
         {
-            lock (gate)
+            using (First(true))
             {
-                var bad = new List<string>();
-                foreach (var r in Rules) try { Free(r); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { bad.Add(r.Name + ": " + e.Message); }      // one that fails must not keep the rest from going back
-                try { if (!PowerPlan.Restore()) bad.Add("Some power settings are still changed."); } catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException or Win32Exception) { bad.Add(e.Message); }
+                // Nothing here waits for something slower: limits first, then the graphics card and the power plan side by side, and the notes at the end.
+                var bad = new List<string>(); var noted = new List<string>(); powerAgain = DateTime.UtcNow.AddSeconds(30);
+                foreach (var r in Rules) try { Free(r, noted); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { bad.Add(r.Name + ": " + e.Message); }      // one that fails must not keep the rest from going back
+                var gpu = System.Threading.Tasks.Task.Run(() => GpuLimit.Release());
+                try { if (!PowerPlan.Restore()) bad.Add("Some power settings are still changed." + (leaving ? "" : " PerfLimiter tries again every half minute.")); } catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException or Win32Exception) { bad.Add(e.Message); }
                 Awake.Set(false); Profile = Profile.All[0]; Custom = false; Running = null;
-                if (GpuLimit.Release() is { } g) bad.Add("GPU: " + g);
+                if (gpu.GetAwaiter().GetResult() is { } g) bad.Add("GPU: " + g);
                 if (RestoreCooling() is { } f) bad.Add("Cooling: " + f);
+                if (noted.Count > 0) Erase(noted.ToArray());
                 if (!leaving) { Settings["profile"] = ""; Tidy(); }
                 if (bad.Count == 0) Guard.End();
                 return bad.Count == 0 ? null : string.Join(" ", bad);
@@ -597,10 +648,10 @@ namespace PerfLimiter
         void Tell(string title, string text, bool problem) => Told?.Invoke(title, text, problem);
         public void Dispose()
         {
-            lock (gate)
+            using (First(true))
             {
                 if (closed) return; closed = true; timer.Dispose();
-                if (ReleaseAll(true) != null) Guard.Abandon();       // rules marked "every time" stay in the settings file
+                if (!looks && ReleaseAll(true) != null) Guard.Abandon();       // rules marked "every time" stay in the settings file
                 Guard.Dispose(); GpuLimit.Dispose(); Counters.Dispose(); Gpus.Dispose();
                 foreach (var r in Rules) r.Job?.Dispose();
             }
@@ -622,7 +673,7 @@ namespace PerfLimiter
                 return new() { ("Work per second", "100%", (100 - Change).ToString("0") + "%"), ("Processor speed", Ghz(MhzWithout), Ghz(MhzWith)) };
             }
             internal string Verdict => Clear ? $"{Math.Abs(Change):0}% {(Change > 0 ? "less" : "more")} work per second with this setting." : $"No clear effect on this PC ({Change:0}% difference). The maker’s firmware, the Windows power mode or a virtual machine can overrule it.";
-            internal string Mark => $"with {100 - Change:0}%, without 100%";
+            internal string Mark => $"work done {100 - Change:0}% with, 100% without";
             /// Only a difference well above the difference between equal runs counts, and only if the processor really ran at another speed.
             internal bool Clear
             {
@@ -654,11 +705,11 @@ namespace PerfLimiter
                 {
                     for (int i = 0; i < 2; i++)
                     {
-                        if (i > 0) { PowerPlan.Set(wants); Thread.Sleep(300); }
-                        e.With.Add(Timed(true)); if (!PowerPlan.Restore()) throw new InvalidOperationException("Windows refused to take the setting back for the comparison."); Thread.Sleep(300); e.Without.Add(Timed(false));
+                        if (i > 0) { PowerPlan.Set(wants); Pause(300); }
+                        e.With.Add(Timed(true)); if (!PowerPlan.Restore()) throw new InvalidOperationException("Windows refused to take the setting back for the comparison."); Pause(300); e.Without.Add(Timed(false));
                     }
                 }
-                finally { Guard.Protect(); PowerPlan.Set(wants); }
+                finally { if (Volatile.Read(ref releasing) == 0) { Guard.Protect(); PowerPlan.Set(wants); } }      // a release that waits takes everything back anyway
                 Keep(e, Custom ? "your own setting" : (Running != null ? "the goal " : "the profile ") + Profile.Name);
                 return e;
             }
@@ -671,15 +722,27 @@ namespace PerfLimiter
                 if (TryOut(ms) is { } x) return (x, null, false);
                 return (null, Idle(Profile.Wants(), Battery.Mains) ? Battery.Mains == true ? "This goal applies only on battery, so there is nothing to compare while the PC is plugged in." : "This profile applies only while the PC is plugged in, so there is nothing to compare on battery." : "There is nothing to compare right now.", false);
             }
+            catch (OperationCanceledException) { return (null, "The check stopped, because something was changed or released meanwhile. Nothing was measured.", false); }
             catch (Exception q) when (q is InvalidOperationException or Win32Exception or TimeoutException or IOException or UnauthorizedAccessException) { return (null, "The check stopped. " + q.Message + " “What Windows has now” shows whether the setting is still in force.", true); }
         }
-        static (double Speed, double Mhz) Load(int ms)
+        /// Waits in short steps. Ends the check when somebody waits for the engine.
+        void Pause(int ms)
+        {
+            var w = Stopwatch.StartNew();
+            while (true)
+            {
+                if (Volatile.Read(ref hurry) > 0) throw new OperationCanceledException();
+                long left = ms - w.ElapsedMilliseconds; if (left <= 0) return; Thread.Sleep((int)Math.Min(25, left));
+            }
+        }
+        (double Speed, double Mhz) Load(int ms)
         {
             using var c = new Counters(("speed", @"\Processor Information(_Total)\% Processor Performance"));
             long total = 0; var go = new ManualResetEventSlim(); var w = new Stopwatch(); bool stop = false;
             var all = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => { var t = new Thread(() => { go.Wait(); long n = 0; double x = 1.1; while (!Volatile.Read(ref stop)) { for (int i = 0; i < 2000; i++) x = x * 1.0000001 + 1e-9; n++; } GC.KeepAlive(x); Interlocked.Add(ref total, n); }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }; t.Start(); return t; }).ToList();
-            go.Set(); Thread.Sleep(250); c.Collect(); w.Start(); Thread.Sleep(ms); c.Collect(); double mhz = c.Read("speed") is { Count: > 0 } s ? BaseMhz * s[0].Value / 100 : double.NaN;
-            Volatile.Write(ref stop, true); foreach (var t in all) t.Join(); w.Stop();
+            double mhz;
+            try { go.Set(); Pause(250); c.Collect(); w.Start(); Pause(ms); c.Collect(); mhz = c.Read("speed") is { Count: > 0 } s ? BaseMhz * s[0].Value / 100 : double.NaN; }
+            finally { Volatile.Write(ref stop, true); foreach (var t in all) t.Join(); w.Stop(); }
             return (total / (w.Elapsed.TotalSeconds + .25), mhz);
         }
     }

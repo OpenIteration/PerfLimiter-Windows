@@ -84,7 +84,7 @@ namespace PerfLimiter.Ui
                 main.Closed += (_, _) => { main = null; Watch(); GC.Collect(); };          // the window is built again when needed: less memory in the tray
                 main.IsVisibleChanged += (_, _) => Watch(); main.StateChanged += (_, _) => Watch();
             }
-            main.Show(); if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal; main.Activate(); Watch();
+            main.Show(); if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal; main.ShowFault(); main.Activate(); Watch();
         }
         void TogglePanel()
         {
@@ -120,7 +120,7 @@ namespace PerfLimiter.Ui
         internal void Say(string title, string text, bool problem)
         {
             if (leaving) return;
-            if (main is { IsActive: true }) main.Note(text, problem); else tray.ShowBalloonTip(6000, title, text, problem ? F.ToolTipIcon.Warning : F.ToolTipIcon.Info);
+            if (main is { IsActive: true }) { if (Engine.IsFault(title, text)) main.ShowFault(); else main.Note(text, problem); } else tray.ShowBalloonTip(6000, title, text, problem ? F.ToolTipIcon.Warning : F.ToolTipIcon.Info);
         }
         internal async void ReleaseAll() { string bad = await Task.Run(() => Engine.ReleaseAll()); int kept = Engine.Paused, left = Engine.GpuLimit.Left; Say("PerfLimiter", bad ?? "Everything is back to normal." + (kept > 0 ? " Saved limits stay saved and apply when their app is opened again." : "") + (left > 0 ? $" The graphics card’s power limit of {left / 1000.0:0} W was not set by PerfLimiter and stays." : ""), bad != null); Refresh(); }
         /// The one request to GitHub. Tests put their own here, so that a start without a network can be tried.
@@ -139,51 +139,6 @@ namespace PerfLimiter.Ui
         {
             if (leaving) return; leaving = true; tray.Visible = false; plugged.Stop(); watch.DestroyHandle(); panel?.Close(); main?.Close();
             try { Engine.Dispose(); } finally { tray.Dispose(); App.Shutdown(exit); }      // whatever goes wrong there, no program without a window or icon stays behind
-        }
-    }
-
-    // The compact dashboard next to the clock.
-    internal sealed class Panel : Window
-    {
-        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
-        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-        readonly Shell shell; readonly Tile[] tiles; readonly System.Windows.Controls.TextBlock state = U.T("", 13, "Text2"), cooling = U.T("", 12.5, "Text2"); readonly System.Windows.Controls.Button free; D.Point near; bool closing;
-        internal Panel(Shell s)
-        {
-            shell = s; var e = s.Engine; Title = "PerfLimiter"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true; Width = 336; SizeToContent = SizeToContent.Height; FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
-            tiles = new[] { new Tile("CPU", "Cpu", e.Cpu, "%", 100), new Tile("Graphics", "Gpu", e.Gpu, "%", 100), new Tile("Memory", "Mem", e.Memory, "%", 100) }; foreach (var t in tiles) t.Graph.Height = 40;
-            free = U.Btn("Release everything", () => shell.ReleaseAll()); var profiles = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-            foreach (var p in Profile.All) { var pick = p; var b = U.Styled(new System.Windows.Controls.RadioButton { Content = Center(U.Icon(p.Glyph, 18)), ToolTip = p.Name + ": " + p.Summary, IsChecked = e.Profile == p, Margin = new Thickness(0, 0, p == Profile.All[4] ? 0 : 6, 0) }, "Choice"); U.Named(b, p.Name + " profile"); b.Checked += async (_, _) => { string bad = await Task.Run(() => e.SetProfile(pick)); if (bad != null) state.Text = bad; else shell.Refresh(); }; profiles.Children.Add(b); }
-            var body = U.V(10, U.Cols("*,Auto", 8, U.T("PerfLimiter", 15, "Text", true), U.Btn("Open", () => { shell.ShowMain(); Shut(); }, "BtnPlain")), tiles[0], tiles[1], tiles[2], profiles, state, cooling, free);
-            Content = new System.Windows.Controls.Border { Padding = new Thickness(16, 12, 16, 16), Child = body }; Refresh();
-            Loaded += (_, _) => MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
-            SourceInitialized += (_, _) => Theme.Dress(this, true); SizeChanged += (_, _) => Place(); DpiChanged += (_, _) => Dispatcher.BeginInvoke(new Action(Place)); Deactivated += (_, _) => Shut(); PreviewKeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Escape) Shut(); };
-        }
-        static UIElement Center(UIElement e) => new System.Windows.Controls.Grid { Children = { e }, HorizontalAlignment = HorizontalAlignment.Center };
-        void Shut() { if (closing) return; closing = true; Close(); }
-        protected override void OnClosing(CancelEventArgs e) { closing = true; base.OnClosing(e); }
-        internal void ShowAt(D.Point p) { near = p; Show(); Place(); Activate(); SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle); }
-        // In real pixels, on the screen and at the edge where the click was.
-        void Place()
-        {
-            IntPtr h = new System.Windows.Interop.WindowInteropHelper(this).Handle; if (h == IntPtr.Zero || ActualHeight < 1) return;
-            var at = Position(F.Screen.FromPoint(near).WorkingArea, near, ActualWidth, ActualHeight, System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX); SetWindowPos(h, new IntPtr(-1), at.X, at.Y, 0, 0, 0x11);
-        }
-        /// Where the panel's top left corner goes, in real pixels: centred on the click but inside the work area, at the top or bottom edge nearer to it. Width and height are in WPF's units.
-        internal static D.Point Position(D.Rectangle area, D.Point click, double width, double height, double scale)
-        {
-            int w = (int)(width * scale), t = (int)(height * scale), gap = (int)(12 * scale);
-            int x = Math.Max(area.Left + gap, Math.Min(click.X - w / 2, area.Right - w - gap)), y = click.Y < area.Top + area.Height / 2 ? area.Top + gap : area.Bottom - t - gap;
-            return new D.Point(x, Math.Max(area.Top, y));      // taller than the screen: the top stays in view
-        }
-        /// The corner of the work area that is nearest to the clock, for each edge the taskbar can be on.
-        internal static D.Point Corner(D.Rectangle screen, D.Rectangle area) =>
-            new(area.Left > screen.Left ? area.Left : area.Right - 1, area.Top > screen.Top ? area.Top : area.Bottom - 1);
-        internal void Refresh()
-        {
-            var e = shell.Engine; var r = e.Now; tiles[0].Set(U.N(r.Cpu, "%"), double.IsNaN(r.Mhz) ? "" : U.N(r.Mhz / 1000, " GHz", "0.00"), r.At); var g = e.Gpus.All.OrderByDescending(x => double.IsNaN(x.Load) ? -1 : x.Load).FirstOrDefault();
-            tiles[1].Set(g == null ? "–" : U.N(g.Load, "%"), g == null ? "No graphics hardware" : U.N(g.Temperature, " °C") is "–" ? "" : U.N(g.Temperature, " °C"), r.At); tiles[2].Set(U.N(r.Memory, "%"), U.Gb(r.MemoryUsed) + " used", r.At);
-            var rules = e.ActiveRules(); state.Text = e.Profile == Profile.All[0] && rules.Length == 0 && !e.GpuLimit.On && !e.RestoreOwed && !Awake.On ? "Nothing is changed. Windows decides." : string.Join(". ", MainWindow.ChangedList(e)) + "."; free.IsEnabled = e.Changed; cooling.Text = e.CoolingLine(r);
         }
     }
 }

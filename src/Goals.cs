@@ -36,7 +36,7 @@ namespace PerfLimiter
         internal string Brief()
         {
             var said = new List<string>();
-            if (Boost != null) said.Add("boost " + PlanState.BoostWord(Boost.Value)); if (CpuMax != null) said.Add("state " + CpuMax.Value + "%"); if (Preference != null && said.Count == 0) said.Add("preference " + Preference.Value);
+            if (Boost != null) said.Add("processor boost " + PlanState.BoostWord(Boost.Value)); if (CpuMax != null) said.Add("at most " + CpuMax.Value + "% processor state"); if (Preference != null && said.Count == 0) said.Add("energy preference " + Preference.Value);
             if (Awake != null) said.Add(Awake.Value ? "stays awake" : "may sleep");
             if (said.Count == 0) return "Changes nothing yet";
             return Goals.First(string.Join(", ", said)) + (Applies == When.PluggedIn ? ". Plugged in only" : Applies == When.OnBattery ? ". On battery only" : "");
@@ -141,6 +141,8 @@ namespace PerfLimiter
             var top = what == PowerPlan.MinState ? PowerPlan.MaxState : PowerPlan.MaxState1; int? max = s.Read(top, ac) == null ? null : Asked(wants, top, ac);
             return max != null && was.Value > max.Value ? max : was;
         }
+        /// One of the plain Windows power settings, as in Steps below. The page folds them into one line.
+        internal static bool Raw(Step x) => Watched.Any(w => x.What == PowerPlan.NameOf(w) || x.What.StartsWith(PowerPlan.NameOf(w) + ", ", StringComparison.Ordinal));
         /// How strong a boost mode is, for telling up from down. "Efficient" ones hold back more than the plain ones.
         internal static int Strength(int mode) => mode == 0 ? 0 : mode == 3 ? 1 : mode == 1 ? 2 : mode == 4 || mode == 6 ? 3 : 4;
         /// Every value that will be another one than now.
@@ -190,7 +192,9 @@ namespace PerfLimiter
         internal bool RunningOver; internal int? RunningReserve;                      // over, but not all of it is back; and the reserve of a battery deadline that is on
         internal bool Awake, UnderAwake; internal DateTime? AwakeEnds, UnderAwakeEnds;            // now, and once the running goal is over
         internal List<AppLimit> Apps = new(); internal int SavedRules, Alerts;
-        internal int GpuMilliwatts; internal int? GpuInstead; internal bool Fan;      // Fan: one was set faster
+        internal int GpuMilliwatts; internal int? GpuInstead; internal string GpuName;       // GpuName: only with several limited cards
+        internal List<Situation> MoreGpus = new();                                    // the other limited cards; only their three GPU fields are used
+        internal bool Fan;      // Fan: one was set faster
         internal string StartsWith;                                                   // the profile the next start would switch on again
         internal List<string> Pending = new();                                        // what is not put back yet, in words
 
@@ -200,7 +204,15 @@ namespace PerfLimiter
         /// What the deadline that is on still leaves, up to its own end.
         internal Budget RunningBudget => RunningOver || RunningReserve == null ? null : Budget.Make(Battery, RunningReserve.Value, Now, RunningEnds, Use);
         internal string AppText => string.Join(", ", Apps.Select(a => a.Name + " " + a.Percent + "%"));
-        internal string GpuText => GpuInstead != null ? $"The graphics card has a limit of {GpuInstead.Value / 1000.0:0} W that PerfLimiter didn’t set." : $"The GPU power limit of {GpuMilliwatts / 1000.0:0} W stays. Its own Release is on Performance.";
+        internal IEnumerable<Situation> Gpus => GpuMilliwatts > 0 ? new[] { this }.Concat(MoreGpus) : new Situation[0];
+        string GpuWho => GpuName == null ? "" : GpuName + ": ";
+        string GpuLine => GpuWho + (GpuInstead != null ? $"The graphics card has a limit of {GpuInstead.Value / 1000.0:0} W that PerfLimiter didn’t set." : $"The GPU power limit of {GpuMilliwatts / 1000.0:0} W stays. Its own Release is on Performance.");
+        internal string GpuText => string.Join(" ", Gpus.Select(g => g.GpuLine));
+        /// What “Release everything” does with each limited card.
+        internal void GpuBack(List<Step> back, List<string> stays)
+        {
+            foreach (var g in Gpus) if (g.GpuInstead == null) back.Add(new Step((g.GpuName == null ? "" : g.GpuName + ", ") + "GPU power limit", $"{g.GpuMilliwatts / 1000.0:0} W", "the limit from before")); else stays.Add(g.GpuLine + " It stays.");
+        }
     }
 
     // The mean power taken from the battery in the last minutes. It uses the readings the app takes anyway.
@@ -315,7 +327,7 @@ namespace PerfLimiter
             var cost = new List<string>();
             // They follow from what changes, up or down. A value that stays as it is costs nothing.
             string more = Side(PowerPlan.Boost, true, wants, s), less = Side(PowerPlan.Boost, false, wants, s);
-            if (less != null) cost.Add((new[] { true, false }.Any(ac => Goals.After(wants, s, PowerPlan.Boost, ac) == 0 && s.Read(PowerPlan.Boost, ac) != 0) ? "Boost off" : "Less boost") + less + ": short tasks take longer. Usually less heat and less noise.");
+            if (less != null) cost.Add((new[] { true, false }.Any(ac => Goals.After(wants, s, PowerPlan.Boost, ac) == 0 && s.Read(PowerPlan.Boost, ac) != 0) ? "Processor boost off" : "Less boost") + less + ": short tasks take longer. Usually less heat and less noise.");
             if (more != null) cost.Add("More boost" + more + ": more heat, fan noise and power use while there is work. The maker’s limits stay in force.");
             more = Side(PowerPlan.MaxState, true, wants, s); less = Side(PowerPlan.MaxState, false, wants, s);
             if (less != null) cost.Add("A lower maximum state" + less + ": heavy work usually takes noticeably longer.");
@@ -404,7 +416,7 @@ namespace PerfLimiter
             if (s.Running != null && s.Under != null) back.Add(new Step(Goals.First(s.Under), s.RunningOver ? "waiting to be on again" : "waiting for the goal to end", "off"));
             back.AddRange(Goals.Steps(new Want[0], s)); if (s.Awake) back.Add(new Step("Keep the PC awake", Goals.AwakeText(true, s.AwakeEnds, s.Now), "off"));
             foreach (var a in s.Apps) back.Add(new Step(a.Name, "at most " + a.Percent + "% CPU", "no limit"));
-            if (s.GpuMilliwatts > 0) { if (s.GpuInstead == null) back.Add(new Step("GPU power limit", $"{s.GpuMilliwatts / 1000.0:0} W", "the limit from before")); else stays.Add(s.GpuText + " It stays."); }
+            s.GpuBack(back, stays);
             if (s.Fan) back.Add(new Step("Fan that was set faster", "faster", "the setting from before"));
             if (s.StartsWith != null) back.Add(new Step("Profile for the next start", s.StartsWith, "none"));
             Rules(stays, s); return new GivenBack(back, stays);

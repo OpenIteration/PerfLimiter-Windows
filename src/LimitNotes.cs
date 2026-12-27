@@ -31,8 +31,8 @@ namespace PerfLimiter
             all.RemoveAll(x => x.Job == job);
             all.AddRange(parts.Select(p => new Line { Id = p.Id, Born = p.Born, Percent = percent, Job = job, Path = path }));
         });
-        /// The limit is off, or the app has ended.
-        internal static void Remove(string job) { if (Data.Exists(Name)) Change(all => all.RemoveAll(x => x.Job == job)); }
+        /// These limits are off, or their apps have ended.
+        internal static void Remove(params string[] jobs) { if (Data.Exists(Name)) Change(all => all.RemoveAll(x => jobs.Contains(x.Job))); }
         /// The noted processes that are still running. The others are taken off the list.
         internal static List<Line> Running()
         {

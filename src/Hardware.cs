@@ -116,7 +116,8 @@ namespace PerfLimiter
     internal sealed class Device
     {
         internal string Key, Kind, Name, Link; internal Route Route; internal string Reason; internal readonly List<Channel> Channels = new(); internal readonly List<Advice> Advice = new(); internal string Page; internal bool Askable;      // Page: where PerfLimiter's own control is. Askable: a known controller that is read on request
-        internal string Owner = "not known";      // who runs the device
+        internal string Owner = Nobody; const string Nobody = "not known";      // who runs the device
+        internal string RunBy => Owner == Nobody ? "It is not known what runs it." : "Run by " + Owner + ".";
         internal DateTime At => Channels.Select(c => c.At).DefaultIfEmpty().Max();
         internal Confidence Confidence => Channels.Select(c => c.Confidence).DefaultIfEmpty().Max();
         internal string Can

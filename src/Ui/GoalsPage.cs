@@ -38,7 +38,7 @@ namespace PerfLimiter.Ui
         UIElement GoalsPage()
         {
             var on = U.V(0); var cards = new UniformGrid { Columns = 3, Margin = new Thickness(-4, 0, -4, 0) }; var title = U.T("", 15, "Text", true); var preview = U.V(0); var form = U.V(12); var status = U.T("", 12.5, "Text2"); var chosenName = U.T("", 14, "Text", true); var brief = U.T("", 13, "Text2");
-            var start = U.Btn("Start this goal", null, "BtnAccent"); var save = U.Btn("Save", null); var twin = U.Btn("Duplicate", null); var drop = U.Btn("Delete", null); Plan plan = null; Budget left = null; string shown = null, onBefore = null, spoken = null, untilShown = null; StackPanel until = null; bool busy = false, again = false; Action mine = null;
+            var start = U.Btn("Start this goal", null, "BtnAccent"); var stop = StopButton(); var anew = U.Btn("Start again", null); anew.ToolTip = "The time starts over"; var save = U.Btn("Save", null); var twin = U.Btn("Duplicate", null); var drop = U.Btn("Delete", null); Plan plan = null; Budget left = null; Situation here = null; string shown = null, onBefore = null, spoken = null, untilShown = null; StackPanel until = null; bool busy = false, again = false; Action mine = null;
             Goal goal = null; TextBox nameBox = null; Goal Stored(string id) => e.MyGoals.Find(g => g.Id == id);
 
             // The preview is made again after every reading and every edit, and drawn again only when it says something else.
@@ -47,14 +47,17 @@ namespace PerfLimiter.Ui
                 if (busy) { again = true; return; } busy = true;
                 do
                 {
-                    again = false; var g = goal.Copy(); var (made, bad) = await Previewed(() => { var s = e.See(); return Tuple.Create(Plan.Make(g, s), s.RunningBudget); }); if (refresh != mine) return;
-                    left = made?.Item2; Running(); if (!again) Show(made?.Item1, bad);
+                    again = false; var g = goal.Copy(); var (made, bad) = await Previewed(() => { var s = e.See(); return Tuple.Create(Plan.Make(g, s), s); }); if (refresh != mine) return;
+                    here = made?.Item2; left = here?.RunningBudget; Running(); if (!again) Show(made?.Item1, bad);
                 } while (again);
                 busy = false;
             }
+            // The goal on the page is the one that is on, with the same values.
+            bool Same() => e.Running is { Pending: null } run && run.Plan.Goal.Line == goal.Line;
             void Show(Plan p, string bad)
             {
-                plan = p; start.IsEnabled = p != null && p.Blocked == null; title.Text = "What “" + goal.Name + "” would do now"; chosenName.Text = goal.Name;
+                bool same = p != null && Same(); start.Visibility = same ? Visibility.Collapsed : Visibility.Visible; stop.Visibility = same ? Visibility.Visible : Visibility.Collapsed; anew.Visibility = same && goal.Minutes > 0 ? Visibility.Visible : Visibility.Collapsed;
+                plan = p; start.IsEnabled = anew.IsEnabled = p != null && p.Blocked == null; title.Text = "What “" + goal.Name + (same ? "” has changed" : "” would do now"); chosenName.Text = goal.Name; if (same) { Now(e.Running); return; }
                 // Said aloud when something else is in the way or changes, not when only the end time moves on with the clock.
                 string line = p?.Short ?? bad, aloud = p == null ? bad : p.Blocked ?? p.Steps.Count + " " + p.Conflicts.Count; if (aloud != spoken) U.Say(brief, line); else brief.Text = line; spoken = aloud;
                 string key = p == null ? bad : string.Join("|", p.Steps.Select(x => x.ToString()).Concat(p.Conflicts).Concat(p.Tradeoffs).Concat(p.Stops).Concat(p.Stays).Concat(new[] { p.Blocked, p.Budget?.Sum, p.Budget?.Recent, p.Budget?.Verdict }));
@@ -68,8 +71,19 @@ namespace PerfLimiter.Ui
                 preview.Children.Add(Lines("It ends", p.Stops)); preview.Children.Add(Lines("Not touched", p.Stays));
                 var note = U.T("These are requests to Windows, not measured results. While the goal is on, “Check the effect” on Performance shows what they do on this PC.", 12.5, "Text2"); note.Margin = new Thickness(0, 12, 0, 0); preview.Children.Add(note);
             }
+            // What is in force because of it, and what each value goes back to.
+            void Now(GoalRun run)
+            {
+                if (run == null || here?.Running != run.Name) return;      // read just before it started: the next reading has it
+                var g = GivenBack.Goal(here); if (spoken != run.Line) U.Say(brief, run.Line); spoken = run.Line; brief.Text = run.Line;
+                string key = "on|" + string.Join("|", g.Back.Select(x => x.ToString()).Concat(g.Stays).Concat(left == null ? new string[0] : left.Said)); if (key == shown) return; shown = key; preview.Children.Clear();
+                if (g.Back.Count == 0) preview.Children.Add(U.T("Nothing had to change: Windows had these values already.", 13.5));
+                foreach (var x in g.Back) { var what = U.T(x.What, 13.5, "Text2"); var row = U.Cols("300,*", 12, AtTop(what), AtTop(U.T(x.From + "  (goes back to " + x.To + ")", 13.5))); row.Margin = new Thickness(0, 5, 0, 0); preview.Children.Add(row); }
+                if (left != null) preview.Children.Add(Lines("Battery until then", left.Said)); if (g.Stays.Count > 0) preview.Children.Add(Lines("When it stops", g.Stays));
+                var note = U.T("These are requests to Windows, not measured results. “Check the effect” on Performance shows what they do on this PC.", 12.5, "Text2"); note.Margin = new Thickness(0, 12, 0, 0); preview.Children.Add(note);
+            }
             // The plan on the screen belongs to the values before this edit, so it can't be started any more.
-            void Edited(Action<Goal> how) { how(goal); drafts[goal.Id] = goal; plan = null; start.IsEnabled = false; Status(); Ask(); }
+            void Edited(Action<Goal> how) { how(goal); drafts[goal.Id] = goal; plan = null; start.IsEnabled = anew.IsEnabled = false; Status(); Ask(); }
             void Status()
             {
                 var kept = Stored(goal.Id); bool same = kept != null && kept.Line == goal.Line, preset = Goals.Presets.Any(p => p.Id == goal.Id), changed = preset && Goals.Saved(e.Settings["goals"]).Any(g => g.Id == goal.Id);
@@ -87,7 +101,7 @@ namespace PerfLimiter.Ui
             }
             void Choose(string id)
             {
-                goalChosen = id; goal = drafts.TryGetValue(id, out var draft) ? draft : Stored(id) ?? Goals.Presets[0].Copy(); goalChosen = goal.Id; shown = null; preview.Children.Clear(); plan = null; start.IsEnabled = false; Form(); Status(); Ask();
+                goalChosen = id; goal = drafts.TryGetValue(id, out var draft) ? draft : Stored(id) ?? Goals.Presets[0].Copy(); goalChosen = goal.Id; shown = null; preview.Children.Clear(); plan = null; start.IsEnabled = anew.IsEnabled = false; Form(); Status(); Ask();
             }
             void Form()
             {
@@ -115,19 +129,21 @@ namespace PerfLimiter.Ui
                 int v = value ?? usual; var slide = U.WithBox(U.Slide(name, low, 100, v, 1, x => { v = (int)x; Edited(g => put(g, v)); }), name + ", typed"); slide.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
                 return U.V(6, U.Segments(name, new (string, bool, Action)[] { ("Leave unchanged", value == null, () => { slide.Visibility = Visibility.Collapsed; Edited(g => put(g, null)); }), ("Set", value != null, () => { slide.Visibility = Visibility.Visible; Edited(g => put(g, v)); }) }), slide);
             }
+            // Another goal than the one on the page, or one that is not all put back. What the page itself is about needs no second card.
             void Running()
             {
-                var run = e.Running; string now = run == null ? null : run.Line + run.Pending; if (now == onBefore) { Until(); return; } onBefore = now; untilShown = null; on.Children.Clear(); on.Margin = new Thickness(0, 0, 0, run == null ? 0 : 12); if (run == null) return;
+                var run = Same() ? null : e.Running; string now = run == null ? null : run.Line + run.Pending; if (now == onBefore) { Until(); return; } onBefore = now; untilShown = null; on.Children.Clear(); on.Margin = new Thickness(0, 0, 0, run == null ? 0 : 12); if (run == null) return;
                 until = U.V(0); on.Children.Add(U.Card(U.V(0, U.Cols("*,Auto", 16, U.V(2, U.T(run.Line, 15, "Text", true), U.T(run.Pending ?? "The Overview shows what goes back when it stops.", 13.5, "Text2")), run.Pending == null ? StopButton() : AgainButton()), until))); Until();
             }
             // Only the words are made anew with every reading, never the button next to them.
             void Until()
             {
-                string key = e.Running == null || left == null ? null : string.Join("|", left.Said); if (until == null || key == untilShown) return; untilShown = key;
+                string key = e.Running == null || Same() || left == null ? null : string.Join("|", left.Said); if (until == null || key == untilShown) return; untilShown = key;
                 until.Children.Clear(); if (key != null) until.Children.Add(Lines("Battery until then", left.Said));
             }
 
-            start.Click += (_, _) => { var go = plan; if (go != null) Do(() => e.StartGoal(go), "“" + goal.Name + "” is on.", start); };
+            void Start(Button b) { var go = plan; if (go != null) Do(() => e.StartGoal(go), "“" + goal.Name + "” is on.", b); }
+            start.Click += (_, _) => Start(start); anew.Click += (_, _) => Start(anew);
             save.Click += (_, _) =>
             {
                 bool written = e.SaveGoal(goal); if (Stored(goal.Id)?.Line != goal.Line) { Note($"There are {Goals.Most} saved goals already. Delete one first.", true); return; }
@@ -149,11 +165,18 @@ namespace PerfLimiter.Ui
 
             var picked = goalChosen; mine = () => { Running(); Ask(); }; refresh = mine; if (Stored(picked) == null) goalChosen = Goals.Presets[0].Id; Cards(); Choose(goalChosen);
             // What an edit does, and the button, stay in sight while the page is scrolled.
-            start.VerticalAlignment = VerticalAlignment.Center; var bar = U.Card(U.Cols("*,Auto", 16, U.V(1, chosenName, brief), start), 12); bar.SetResourceReference(Border.BackgroundProperty, "Raised"); bar.Margin = new Thickness(24, 8, 24, 14); bar.MaxWidth = 980; Grid.SetRow(bar, 1);
+            start.VerticalAlignment = anew.VerticalAlignment = VerticalAlignment.Center; stop.Visibility = anew.Visibility = Visibility.Collapsed; var bar = U.Card(U.Cols("*,Auto", 16, U.V(1, chosenName, brief), U.H(8, start, anew, stop)), 12); bar.SetResourceReference(Border.BackgroundProperty, "Raised"); bar.Margin = new Thickness(24, 8, 24, 14); bar.MaxWidth = 980; Grid.SetRow(bar, 1);
             var root = new Grid(); root.RowDefinitions.Add(new RowDefinition()); root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); root.Children.Add(Scroll("Goals", null, U.V(0, on, U.T("For some time, the PC is set up for one thing. Then everything is as it was before.", 13.5, "Text2")), cards, U.Card(U.V(8, title, preview)), U.Card(U.V(14, U.T("This goal", 15, "Text", true), form, U.V(8, U.H(8, save, twin, drop), status))))); root.Children.Add(bar); return root;
         }
 
         // ---- the ways back
+        /// The plain Windows settings in one line, with the values behind a button. open: whether they are shown, kept by the caller.
+        static UIElement Folded(IReadOnlyList<Step> all, bool open, Action<bool> set)
+        {
+            var values = U.V(0); foreach (var x in all) values.Children.Add(StepRow(x)); Button more = null; void Look() { values.Visibility = open ? Visibility.Visible : Visibility.Collapsed; more.Content = open ? "Hide details" : "Details"; }
+            more = U.Btn("Details", () => { open = !open; set(open); Look(); }); more.MinHeight = 28; more.Padding = new Thickness(10, 3, 10, 4); Look();
+            return U.V(0, U.Cols("*,Auto", 12, U.T(all.Count == 1 ? "1 Windows power setting goes back" : all.Count + " Windows power settings go back", 13.5), more), values);
+        }
         Button StopButton() { var b = U.Btn("Stop this goal", () => Do(() => e.StopGoal(), "The goal has ended. What it changed is back.")); b.VerticalAlignment = VerticalAlignment.Center; return b; }
 
         Button AgainButton() { var b = U.Btn("Try again", null, "BtnAccent"); b.VerticalAlignment = VerticalAlignment.Center; b.Click += (_, _) => Do(() => e.RestoreAgain(), "Everything is back.", b); return b; }
@@ -161,7 +184,7 @@ namespace PerfLimiter.Ui
         /// For the Overview: what is not put back yet, the button that stops a goal, and what each way back would do now.
         (UIElement Pending, UIElement Stop, UIElement Ways, Action Refresh) WaysBack()
         {
-            var pending = U.V(0); var stop = StopButton(); stop.Margin = new Thickness(0, 0, 0, 8); var ways = U.V(10); var tabs = new ContentControl { Focusable = false }; var body = U.V(0); var power = U.V(0); string choice = null, powerShown = null, options = null, shown = null, owed = null; bool busy = false; Action mine = null; Situation now = null;
+            var pending = U.V(0); var stop = StopButton(); stop.Margin = new Thickness(0, 0, 0, 8); var ways = U.V(10); var tabs = new ContentControl { Focusable = false }; var body = U.V(0); var power = U.V(0); string choice = null, powerShown = null, options = null, shown = null, owed = null; bool busy = false, open = false; Action mine = null; Situation now = null;
             pending.Visibility = stop.Visibility = ways.Visibility = Visibility.Collapsed; ways.Children.Add(power); ways.Children.Add(U.V(6, U.T("What goes back, and what stays", 14, "Text", true), tabs)); ways.Children.Add(body);
             async void Ask()
             {
@@ -187,17 +210,20 @@ namespace PerfLimiter.Ui
             }
             void Show()
             {
-                var g = choice == "goal" ? GivenBack.Goal(now) : choice == "apps" ? GivenBack.Apps(now) : GivenBack.All(now); string key = choice + string.Join("|", g.Back.Select(x => x.ToString()).Concat(g.Stays)); ways.Visibility = Visibility.Visible; if (key == shown) return; shown = key;
+                var g = choice == "goal" ? GivenBack.Goal(now) : choice == "apps" ? GivenBack.Apps(now) : GivenBack.All(now); bool above = Listed(); var raw = g.Back.Where(Goals.Raw).ToList(); string key = choice + above + string.Join("|", g.Back.Select(x => x.ToString()).Concat(g.Stays)); ways.Visibility = Visibility.Visible; if (key == shown) return; shown = key;
                 body.Children.Clear(); if (g.Back.Count == 0) body.Children.Add(U.T("Nothing has to go back: everything is as before already.", 13.5));
                 if (choice == "apps") body.Children.Add(U.T("Apps has a Release for each app. It frees that one and no other:", 13.5, "Text2"));
-                foreach (var x in g.Back) body.Children.Add(StepRow(x));
+                foreach (var x in g.Back.Where(x => !Goals.Raw(x))) body.Children.Add(StepRow(x));
+                // The red card above lists the same values while they are not back yet.
+                if (raw.Count > 0) { var fold = above ? U.T("The Windows power settings listed above go back.", 13.5) : Folded(raw, open, on => open = on); ((FrameworkElement)fold).Margin = new Thickness(0, 6, 0, 0); body.Children.Add(fold); }
                 if (g.Stays.Count > 0) body.Children.Add(Lines("What stays", g.Stays));
             }
+            bool Listed() => now.Pending.Count > (e.RestorePending ? 1 : 0);      // more than the fan is owed: its values stand in the red card
             void Owed()
             {
                 string key = now.Pending.Count == 0 ? null : string.Join("|", now.Pending.Concat(GivenBack.Owed(now).Select(x => x.ToString()))); pending.Visibility = key == null ? Visibility.Collapsed : Visibility.Visible; if (key == owed) return; owed = key; pending.Children.Clear(); if (key == null) return;
                 var text = U.V(6, U.T("Not put back yet", 15, "Text", true)); foreach (string x in now.Pending) text.Children.Add(U.T(x, 13.5));
-                if (now.Pending.Count > (e.RestorePending ? 1 : 0)) foreach (var x in GivenBack.Owed(now)) text.Children.Add(StepRow(x));
+                if (Listed()) foreach (var x in GivenBack.Owed(now)) text.Children.Add(StepRow(x));
                 var card = U.Card(U.Cols("Auto,*,Auto", 14, AtTop(U.Icon("\uE7BA", 20, "Bad")), text, AtTop(AgainButton()))); card.SetResourceReference(Border.BorderBrushProperty, "Bad"); card.Margin = new Thickness(0, 0, 0, 12); pending.Children.Add(card);
             }
             return (pending, stop, ways, Ask);

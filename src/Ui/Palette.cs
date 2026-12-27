@@ -39,9 +39,9 @@ namespace PerfLimiter.Ui
             To("replay", "Pin A", "mark moment compare two", "Pin this moment as A"), To("replay", "Pin B", "mark moment compare two", "Pin this moment as B"),
             To("replay", "Back to live", "now end stop leave replay", "Back to live", lead: "The page is live already. Move the time cursor to look back.", other: "Time cursor over the past hour*"),
             To("replay", "Readings as a table", "list history values text", "Table"),
-            To("apps", "Search apps", "find program process", "Search apps"),
-            To("apps", "CPU limit for an app", "budget throttle slow program percent timer 15 minutes set remove", "CPU limit in percent", lead: First, other: "Search apps"),
-            To("apps", "Memory alert for an app", "ram warning message notifications gigabytes snooze", "Memory alert in gigabytes", lead: First, other: "Search apps"),
+            To("apps", "Find an app", "search apps program process", "Find an app"),
+            To("apps", "CPU limit for an app", "budget throttle slow program percent timer 15 minutes set remove", "CPU limit in percent", lead: First, other: "Find an app"),
+            To("apps", "Memory alert for an app", "ram warning message notifications gigabytes snooze", "Memory alert in gigabytes", lead: First, other: "Find an app"),
             To("goals", "Change a goal", "edit name preview start begin duplicate delete save", "Name of this goal"),
             To("goals", "When a goal ends", "end time until minutes hours clock", "When the goal ends"),
         }).Concat(Profile.All.Select(p => To("performance", p.Name + " profile", "mode " + p.Summary, p.Name + ". *"))).Concat(new[]
@@ -54,7 +54,7 @@ namespace PerfLimiter.Ui
             To("ai", "Will a local AI model fit?", "llm video memory vram gguf layers context estimate", "Size of the model file in GB"),
             To("ai", "Compare runs", "results benchmark tokens per second speed gpu target json open file", "Open my results…"), To("ai", "How to measure runs", "guide benchmark results file", "How to measure"),
             To("cooling", "Scan my PC", "look again refresh devices detect", "Scan my PC"),
-            To("cooling", "Find a device", "search sensor fan pump hub", "Find a device by name, connection or value"),
+            To("cooling", "Find a device", "search sensor fan pump hub", "Find a device by name, connection or value", e => e.Hardware != null && e.Scan().Devices.Count <= MainWindow.InSight ? "Only a few devices were found here, and all of them are in sight on the page." : null),
             To("cooling", "Restore automatic cooling", "fan speed back reset", "Restore automatic cooling", e => e.Glance(() => e.CoolingPending) == false ? "PerfLimiter has not changed a fan, so there is nothing to put back." : null),
             To("cooling", "Compare with the BIOS", "fan header cha_fan uefi rpm note", "Name of the fan in the BIOS, for example CHA_FAN1", Virtual),
             To("cooling", "Copy checklist", "bios list print clipboard fan headers", "Copy checklist", Virtual),
@@ -108,7 +108,7 @@ namespace PerfLimiter.Ui
             if (x.App != null)
             {
                 var list = Find(w, "Running apps") as ListBox; AppRow Of() => list?.Items.OfType<AppRow>().FirstOrDefault(r => string.Equals(r.Path, x.App, StringComparison.OrdinalIgnoreCase));
-                if (Of() == null && Find(w, "Search apps") is TextBox find) find.Text = "";      // an old search may hide it
+                if (Of() == null && Find(w, "Find an app") is TextBox find) find.Text = "";      // an old search may hide it
                 if (Of() is not { } row) return Tell(false, x.Title + " is no longer running.");
                 list.SelectedItem = row; list.ScrollIntoView(row); list.UpdateLayout(); (list.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus(); return Tell(true, null);
             }

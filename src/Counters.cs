@@ -1,4 +1,6 @@
 // Windows performance counters (PDH). A counter this PC doesn't have is left out; it never becomes a zero.
+// Right after the sign-in, or while a driver is being replaced, Windows may not know a counter yet. So a missing one is
+// looked for again, soon at first and then rarely, only while readings are taken anyway. If all readings fail, the question is asked anew.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -15,14 +17,39 @@ namespace PerfLimiter
         [StructLayout(LayoutKind.Sequential)] struct Item { internal IntPtr Name; internal uint Status; internal double Value; }
 
         IntPtr query, buffer; uint room; readonly Dictionary<string, IntPtr> counters = new();
-        internal Counters(params (string Key, string Path)[] wanted)
+        readonly (string Key, string Path)[] wanted; int since, failed; bool closed;      // since: readings since a missing counter was last looked for. failed: readings that failed one after the other
+        internal int Tries { get; private set; }
+#if TESTS
+        internal static string Blind;      // the key of a counter Windows doesn't know for now
+        internal void Break() { PdhCloseQuery(query); query = IntPtr.Zero; }
+#endif
+        internal Counters(params (string Key, string Path)[] wanted) { this.wanted = wanted; Open(); }
+        void Open()
         {
+            if (query != IntPtr.Zero) PdhCloseQuery(query); counters.Clear();
             if (PdhOpenQuery(null, IntPtr.Zero, out query) != 0) { query = IntPtr.Zero; return; }
-            foreach (var w in wanted) if (PdhAddEnglishCounter(query, w.Path, IntPtr.Zero, out var c) == 0) counters[w.Key] = c;
-            PdhCollectQueryData(query);
+            Add(); PdhCollectQueryData(query);
+        }
+        void Add()
+        {
+            foreach (var w in wanted)
+            {
+#if TESTS
+                if (w.Key == Blind) continue;
+#endif
+                if (!counters.ContainsKey(w.Key) && PdhAddEnglishCounter(query, w.Path, IntPtr.Zero, out var c) == 0) counters[w.Key] = c;
+            }
         }
         internal bool Has(string key) => counters.ContainsKey(key);
-        internal bool Collect() => query != IntPtr.Zero && PdhCollectQueryData(query) == 0;
+        internal bool Collect()
+        {
+            if (closed) return false;
+            // After 20 readings, 80 more and 320 more, then every 1200. Most PCs lack one of them for good, so it becomes rare, but it doesn't end.
+            if (query != IntPtr.Zero && counters.Count < wanted.Length && ++since >= (Tries < 3 ? 20 << (2 * Tries) : 1200)) { since = 0; Tries++; Add(); }
+            if (query != IntPtr.Zero && PdhCollectQueryData(query) == 0) { failed = 0; return true; }
+            if (++failed % 60 == 15) Open();      // a new question has no values yet: the next reading brings the first ones
+            return false;
+        }
 
         /// Every instance with its value. Null: no counter or no reading. The same name can come more than once.
         internal List<KeyValuePair<string, double>> Read(string key)
@@ -47,7 +74,7 @@ namespace PerfLimiter
         void Room(uint size) { if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); buffer = Marshal.AllocHGlobal((int)size); room = size; }
         public void Dispose()
         {
-            if (query != IntPtr.Zero) PdhCloseQuery(query); query = IntPtr.Zero;
+            closed = true; if (query != IntPtr.Zero) PdhCloseQuery(query); query = IntPtr.Zero;
             if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer); buffer = IntPtr.Zero; counters.Clear();
         }
     }

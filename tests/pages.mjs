@@ -60,7 +60,7 @@ ok(!('aggregateRating' in data) && !('review' in data), 'structured data: no rat
 for (const f of ['gaming.html', 'laptop.html']) ok(!/\d+\.\d+\.\d+/.test(pages[f]), f + ': names no version that would go out of date');
 
 // The words in bold in the guides and the uninstall steps are words a person finds in the app (or in Windows and on the home page).
-const app = (await Promise.all(['src/Engine.cs', 'src/Ui/MainWindow.cs', 'src/Ui/Shell.cs'].map(text))).join('\n');
+const app = (await Promise.all(['src/Engine.cs', 'src/Ui/MainWindow.cs', 'src/Ui/OverviewPage.cs', 'src/Ui/Panel.cs', 'src/Ui/Shell.cs'].map(text))).join('\n');
 const elsewhere = new Set(['Apps &amp; features', 'Installed apps', 'PerfLimiter', 'Uninstall', 'Laptop']);
 const removal = pages['index.html'].match(/<h3 id="uninstall">[\s\S]*?<\/div>/)[0];
 for (const [f, part] of [['gaming.html', pages['gaming.html']], ['laptop.html', pages['laptop.html']], ['uninstall steps', removal]])

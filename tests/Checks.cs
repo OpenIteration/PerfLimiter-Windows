@@ -1,4 +1,4 @@
-// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | lost | leftover | power | leaks | ui     one part
+// Checks.exe            everything      Checks.exe logic | compare | replay | hardware | goals | goalruns | limits | restart | again | together | lost | leftover | power | leaks | ui     one part
 // Loads run only in worker processes started here. The power plan of this PC is changed for some seconds and put back.
 using System;
 using System.Collections.Generic;
@@ -26,13 +26,13 @@ namespace PerfLimiter.Tests
         static int Main(string[] a)
         {
             string how = a.Length > 0 ? a[0] : "";
-            if (how is "--guard" or "--restore" or "--gpu-agent") return Program.Main(a);
+            if (how is "--guard" or "--restore" or "--gpu-agent" or "--report") return Program.Main(a);
             if (how == "--busy") return Busy(a.Length > 1 ? int.Parse(a[1]) : Environment.ProcessorCount, a.Length > 2 ? int.Parse(a[2]) : 0);
             if (how == "--parent") { using var c = Start(Processes.OwnPath, "--busy 1"); Thread.Sleep(300000); return 0; }
             if (how == "--own-limit") { Processes.Workers = a[2]; using var e = new Engine(); e.Sample(); Thread.Sleep(300); e.Sample(); Console.WriteLine(e.Limit(a[1], 15) ?? "on"); Console.WriteLine(e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "--own-power") { using var e = new Engine(); Console.WriteLine((e.SetProfile(Profile.Find("saver")) ?? "on") + " " + e.Guard.Id); Thread.Sleep(60000); return 0; }
             if (how == "--own-goal") return GoalRuns.Own();
-            var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
+            var parts = new (string, Action)[] { ("logic", Logic.Run), ("compare", RunComparison.Run), ("replay", ReplayChecks.Run), ("hardware", Hardware.Run), ("goals", GoalChecks.Run), ("power", Power.Run), ("goalruns", GoalRuns.Run), ("limits", Limits.Run), ("restart", Limits.Restart), ("again", Again.Run), ("together", Together.Run), ("lost", Limits.Lost), ("leftover", Limits.Leftover), ("wake", Limits.Wake), ("nested", Limits.Nested), ("leaks", Limits.Leaks), ("ui", Interface.Run) };
             foreach (var (name, run) in parts)
                 if (how.Length == 0 || a.Contains(name)) { Console.WriteLine(name); var w = Stopwatch.StartNew(); try { run(); } catch (Exception e) { Is(false, name + " stopped: " + e); } Console.WriteLine($"        {w.Elapsed.TotalSeconds:0.0} s"); }
             Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;
@@ -174,11 +174,11 @@ namespace PerfLimiter.Tests
             int? Look(Guid g, bool ac) => plan.TryGetValue((g, ac), out int v) ? v : null;
             var lines = PlanState.Lines(true, "Described plan", Look, Profile.Find("saver").Wants()).ToDictionary(x => x.Label, x => x.Value);
             Checks.Is(lines["Power source"] == "Mains power" && lines["Power plan"] == "Described plan" && lines["Maximum processor state"] == "60% plugged in, 100% on battery" && lines["Processor boost"] == "off plugged in, aggressive on battery" && lines["Energy preference (0 work, 100 saving)"] == "90", "status: source, plan, maximum processor state, boost and energy preference", string.Join(" / ", lines.Select(x => x.Key + ": " + x.Value)));
-            string gap = lines["Asked for, not in force"]; Checks.Is(gap.Contains("Maximum processor state on battery: asked for 60, Windows has 100") && gap.Contains("Processor boost mode on battery: asked for 0, Windows has 2") && !gap.Contains("plugged in: asked") && !gap.Contains("performance cores"), "status: names what Windows did not take, and nothing else", gap);
+            string gap = lines["Asked for, not in force"]; Checks.Is(gap.Contains("Maximum processor state on battery: asked for 60, Windows has 100") && gap.Contains("Processor boost on battery: asked for 0, Windows has 2") && !gap.Contains("plugged in: asked") && !gap.Contains("performance cores"), "status: names what Windows did not take, and nothing else", gap);
             var bare = PlanState.Lines(null, null, (_, _) => null, new Want[0]).Select(x => x.Value); Checks.Is(bare.SequenceEqual(new[] { "Not reported", "Name not reported", "Not in this power plan", "Not in this power plan", "Not in this power plan", "Nothing is asked for" }), "status: what Windows doesn't say is said to be missing", string.Join(" / ", bare));
             Checks.Is(PlanState.Lines(false, null, Look, Profile.Find("gaming").Wants()).Last().Value.Contains("Nothing applies on battery"), "status: a plugged-in profile says so on battery");
             var cores = PlanState.Lines(true, "Described plan", (s, ac) => s == PowerPlan.MaxState1 ? 100 : s == PowerPlan.Preference1 ? (ac ? 25 : 50) : (int?)null, new Want[0]);
-            Checks.Is(cores.Count == 8 && cores[5] == ("Maximum state, performance cores", "100%") && cores[6] == ("Energy preference, performance cores", "25 plugged in, 50 on battery") && cores[7].Label == "Asked for, not in force", "status: performance cores have their own lines where the plan has them", string.Join(" / ", cores));
+            Checks.Is(cores.Count == 8 && cores[5] == ("Maximum processor state (performance cores)", "100%") && cores[6] == ("Energy preference (performance cores)", "25 plugged in, 50 on battery") && cores[7].Label == "Asked for, not in force", "status: performance cores have their own lines where the plan has them", string.Join(" / ", cores));
             KeepingAwake(); Batteries();
 
             Sizes(); Places();
