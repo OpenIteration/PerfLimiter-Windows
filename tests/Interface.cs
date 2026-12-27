@@ -143,10 +143,12 @@ namespace PerfLimiter.Tests
         // Something of Windows may lie over the app, such as an open Start menu. Such a picture would prove nothing.
         static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
         {
-            IntPtr h = d.Invoke(() => new WindowInteropHelper(w).Handle); for (int i = 0; i < 6; i++)
+            IntPtr h = d.Invoke(() => new WindowInteropHelper(w).Handle); for (int i = 0; i < 10; i++)
             {
                 if (OnTop(w, d, h)) { if (i > 0) Thread.Sleep(500); return; }
                 if (i % 2 == 0 && w is MainWindow) { keybd_event(0x1B, 0, 0, UIntPtr.Zero); keybd_event(0x1B, 0, 2, UIntPtr.Zero); Thread.Sleep(500); }
+                // Windows lets a program come to the front by itself only right after a key was pressed. A person who opens the window has done that.
+                if (i > 2) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); }
                 d.Invoke(() => { w.Activate(); SetForegroundWindow(h); }); Thread.Sleep(300);
             }
             Checks.Is(false, "picture " + name + ": the app is in front");

@@ -273,7 +273,7 @@ namespace PerfLimiter.Tests
             {
                 e.SetCpu(60, false); string path = Data.File("restore.txt"), old = File.ReadAllText(path); bool threw = false;
                 using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) try { PowerPlan.Restore(); } catch (IOException) { threw = true; }
-                Checks.Is(threw && File.Exists(path) && File.ReadAllText(path) == old && Once(), "a record that cannot be read is kept");
+                bool there = File.Exists(path), same = there && File.ReadAllText(path) == old, once = Once(); Checks.Is(threw && there && same && once, "a record that cannot be read is kept", $"refused {threw}, there {there}, unchanged {same}, waits for the next sign-in {once}");
                 Checks.Is(PowerPlan.LastRestore.Contains("did not finish"), "and the note for the report says that this restore did not finish", PowerPlan.LastRestore);
                 var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None); var t = new Thread(() => { Thread.Sleep(400); f.Dispose(); }); t.Start(); Checks.Is(PowerPlan.Restore() && All() == before && !Once(), "and restored as soon as it can be read", All()); t.Join();
             }
