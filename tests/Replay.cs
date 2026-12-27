@@ -149,13 +149,21 @@ namespace PerfLimiter.Tests
             d.Invoke(() => s.SetTheme(theme));
 
             // Search. Every result either puts the focus on its real control or says why it can't.
-            d.Invoke(() => { w.Activate(); w.Go("replay"); w.UpdateLayout(); All<Lanes>(w).First().Focus(); }); Thread.Sleep(300); IInputElement had = d.Invoke(() => Keyboard.FocusedElement);
-            if (had == null) { Interface.InFront(w, d, "search"); d.Invoke(() => All<Lanes>(w).First().Focus()); Thread.Sleep(300); had = d.Invoke(() => Keyboard.FocusedElement); }      // no focus to give back while another window has the keyboard
-            Palette p = null; d.Invoke(() => { p = Palette.Ask(w, s.Engine); }); Thread.Sleep(500);
-            d.Invoke(() => { names(p, "search"); All<TextBox>(p).First().Text = "limit"; }); Thread.Sleep(300); shoot(p, d, "search"); d.Invoke(() => Press(p, Key.Escape)); Thread.Sleep(300);
-            Checks.Is(had != null && d.Invoke(() => !p.IsVisible && ReferenceEquals(Keyboard.FocusedElement, had)), "search: Esc closes it and gives the focus back", d.Invoke(() => Keyboard.FocusedElement?.GetType().Name));
-            d.Invoke(() => { p = Palette.Ask(w, s.Engine);  }); Thread.Sleep(300); d.Invoke(() => { All<TextBox>(p).First().Text = "maximum processor"; Press(p, Key.Enter); }); Thread.Sleep(300);
-            Checks.Is(d.Invoke(() => w.Current == "performance" && Keyboard.FocusedElement is Slider x && AutomationProperties.GetName(x) == "Maximum processor state in percent"), "search: Enter goes to the real control");
+            Palette p = null; string got = null;
+            // Opens it and writes these words. False: it has closed again.
+            bool Asked(string words) { d.Invoke(() => { p = Palette.Ask(w, s.Engine); }); Thread.Sleep(500); return d.Invoke(() => { if (!p.IsVisible) return false; All<TextBox>(p).First().Text = words; return true; }); }
+            Checks.Is(Interface.Undisturbed(w, d, "search", () =>
+            {
+                IInputElement had = d.Invoke(() => { w.Activate(); w.Go("replay"); w.UpdateLayout(); All<Lanes>(w).First().Focus(); return Keyboard.FocusedElement; }); if (had == null || !Asked("limit")) return false;
+                Thread.Sleep(300); if (!d.Invoke(() => p.IsVisible && p.IsActive)) return false; d.Invoke(() => names(p, "search")); shoot(p, d, "search");
+                if (!d.Invoke(() => { if (!p.IsVisible) return false; Press(p, Key.Escape); return true; })) return false; Thread.Sleep(300);
+                return d.Invoke(() => { got = Keyboard.FocusedElement?.GetType().Name; return !p.IsVisible && ReferenceEquals(Keyboard.FocusedElement, had); });
+            }), "search: Esc closes it and gives the focus back", got);
+            Checks.Is(Interface.Undisturbed(w, d, "search", () =>
+            {
+                if (!Asked("maximum processor") || !d.Invoke(() => { if (!p.IsVisible) return false; Press(p, Key.Enter); return true; })) return false; Thread.Sleep(300);
+                return d.Invoke(() => w.Current == "performance" && Keyboard.FocusedElement is Slider x && AutomationProperties.GetName(x) == "Maximum processor state in percent");
+            }), "search: Enter goes to the real control");
             Checks.Is(d.Invoke(() => { var x = All<Slider>(w).First(); double was = x.Value; x.Value = 60; Palette.Reach(w, s.Engine, Palette.Known.First(k => k.Title.StartsWith("Processor boost"))); bool kept = ReferenceEquals(All<Slider>(w).First(), x) && x.Value == 60; x.Value = was; return kept; }), "search: on the open page nothing that was set there is lost");
             // The engine may be busy with a reading for a moment; then no reason is known and the next try has it.
             Checks.Is(Checks.Until(() => d.Invoke(() => { var (found, said) = Palette.Reach(w, s.Engine, Palette.Known.First(k => k.Title == "Release everything")); return !found && said.StartsWith("Nothing is changed") && Keyboard.FocusedElement is RadioButton b && AutomationProperties.GetName(b) == "Overview"; })), "search: when a control can't be used the focus goes to its page in the menu, and the reason is said");

@@ -148,6 +148,26 @@ namespace PerfLimiter.Tests
             for (int i = 1; i < 10; i++) for (int j = 1; j < 10; j++) if (GetAncestor(WindowFromPoint(new System.Drawing.Point(b.L + x * i / 10, b.T + y * j / 10)), 2) != h) return false;
             return true;
         }
+        [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int id);
+        /// The program that has the keyboard, if it is another one; null while it is this one.
+        static string Another()
+        {
+            var h = GetForegroundWindow(); if (h == IntPtr.Zero) return null; GetWindowThreadProcessId(h, out int id); using var me = Process.GetCurrentProcess(); if (id == me.Id) return null;
+            try { using var p = Process.GetProcessById(id); return p.ProcessName; } catch (ArgumentException) { return "a program that has ended"; }
+        }
+        /// For a window that closes itself when another program comes to the front, as it should. The step is done again only if that is what happened. With this app in front a failure is a failure.
+        internal static bool Undisturbed(Window w, System.Windows.Threading.Dispatcher d, string name, Func<bool> step)
+        {
+            for (int i = 0; ; i++)
+            {
+                InFront(w, d, name); string other = null; using var over = new ManualResetEventSlim();
+                // It may be in front for a moment only, so this looks all the time.
+                var watch = new Thread(() => { do other = Another() ?? other; while (!over.Wait(15)); }) { IsBackground = true }; watch.Start();
+                bool ok; try { ok = step(); } finally { over.Set(); watch.Join(); }
+                if (ok) return true; if (other == null || i == 5) return false;
+                Checks.Info(name + ": again, because this came to the front: " + other);
+            }
+        }
         // Something of Windows may lie over the app, such as an open Start menu. Such a picture would prove nothing.
         internal static void InFront(Window w, System.Windows.Threading.Dispatcher d, string name)
         {
