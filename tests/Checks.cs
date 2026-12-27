@@ -230,7 +230,9 @@ namespace PerfLimiter.Tests
         static readonly (Guid, bool)[] Watched = (from g in new[] { PowerPlan.MaxState, PowerPlan.MaxState1, PowerPlan.MinState, PowerPlan.MinState1, PowerPlan.Boost, PowerPlan.Preference, PowerPlan.Preference1 } from ac in new[] { true, false } select (g, ac)).ToArray();
         static string All() { var s = PowerPlan.Active(); return s + " " + string.Join(",", Watched.Select(w => PowerPlan.Read(s, w.Item1, w.Item2)?.ToString() ?? "-")); }
         static bool Once() { using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\RunOnce"); return k?.GetValue("PerfLimiter.Restore") != null; }
-        static string Cmd(string f, string a) { using var p = Checks.Start(f, a, true); string s = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return s; }
+        // A 32-bit program asks for System32 and gets the 32-bit tools. Sysnative leads to Windows' own ones.
+        static string Tool(string f) => Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Sysnative", f) : f;
+        static string Cmd(string f, string a) { using var p = Checks.Start(Tool(f), a, true); string s = p.StandardOutput.ReadToEnd(); p.WaitForExit(); return s; }
 
         internal static void Run()
         {
@@ -241,7 +243,7 @@ namespace PerfLimiter.Tests
                 Checks.Is(e.SetCpu(55, true) == null && PowerPlan.Read(scheme, PowerPlan.MaxState, true) == 55 && PowerPlan.Read(scheme, PowerPlan.MaxState, false) == 55 && PowerPlan.Read(scheme, PowerPlan.Boost, true) is 0 or null, "limit for the whole processor is in the Windows plan");
                 Checks.Is(PowerPlan.Read(scheme, PowerPlan.MinState, true) <= 55, "the minimum never stands above the maximum", PowerPlan.Read(scheme, PowerPlan.MinState, true));
                 string cfg = Cmd("powercfg.exe", "/query SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMAX"); Checks.Is(cfg.Contains("0x00000037"), "Windows' own powercfg shows the same value"); Checks.Is(e.Guard.Alive && Once(), "recovery process runs, and a restore waits for the next sign-in");
-                foreach (var p in Profile.All) { Checks.Is(e.SetProfile(p) == null, "profile " + p.Name); if (p.Id == "ai" && Checks.Elevated) { string q = Cmd("powercfg.exe", "/requests"); Checks.Is(q.IndexOf("Checks.exe", StringComparison.OrdinalIgnoreCase) >= 0, "Local AI keeps the PC awake, as Windows itself lists"); } }
+                foreach (var p in Profile.All) { Checks.Is(e.SetProfile(p) == null, "profile " + p.Name); if (p.Id == "ai" && Checks.Elevated) { string q = Cmd("powercfg.exe", "/requests"); Checks.Is(q.IndexOf("Checks.exe", StringComparison.OrdinalIgnoreCase) >= 0, "Local AI keeps the PC awake, as Windows itself lists", q); } }
                 Checks.Is(e.SetProfile(Profile.All[0]) == null && All() == before && !Once() && !PowerPlan.Changed && !e.Guard.Alive, "Balanced: every value is back, nothing is left running", All() == before ? null : All());
                 if (Checks.Elevated) Checks.Is(Cmd("powercfg.exe", "/requests").IndexOf("Checks.exe", StringComparison.OrdinalIgnoreCase) < 0, "the PC may sleep again");
                 else Checks.Info("SKIPPED: what keeps the PC awake, as Windows lists that only for an administrator");

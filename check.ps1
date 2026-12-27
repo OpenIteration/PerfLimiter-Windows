@@ -23,8 +23,9 @@ $exe = Join-Path $PSScriptRoot "out\$Arch\PerfLimiter.exe"
 Write-Host "the shipped file ($Arch)"
 Remove-Item $env:PERFLIMITER_DATA -Recurse -Force -ErrorAction SilentlyContinue
 $before = Plan
-$app = Start-Process $exe -PassThru
-Is (Wait-For { $app.Refresh(); $app.MainWindowTitle -eq 'PerfLimiter' }) 'opens its window'
+# The first start on a PC where Windows translates the program for another processor takes much longer than later ones: the time is printed.
+$clock = [Diagnostics.Stopwatch]::StartNew(); $app = Start-Process $exe -PassThru
+Is (Wait-For { $app.Refresh(); $app.MainWindowTitle -eq 'PerfLimiter' } 30) 'opens its window' ('after {0:0.0} s' -f $clock.Elapsed.TotalSeconds)
 $again = Start-Process $exe -PassThru
 Is ($again.WaitForExit(8000) -and $again.ExitCode -eq 0) 'a second start hands over to the first'
 Is ((Plan) -eq $before) 'starting changes nothing in Windows'
