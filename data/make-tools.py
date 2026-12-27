@@ -52,9 +52,40 @@ tool("hwinfo", "HWiNFO", "REALiX", "https://www.hwinfo.com/download/", "Shows ma
 tool("lhm", "Libre Hardware Monitor", "Libre Hardware Monitor project", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases", "Shows mainboard sensors, open source.",
      "Some sensors need its driver. Keep the security features of Windows on.", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor", ["LibreHardwareMonitor"], "sensor")
 
+# Further facts per tool, taken only from the texts here and the app's own matching. Empty means: not known.
+EVIDENCE = "Publisher page. Not tried on a PC by this project."
+FACTS = {   # id: models, operations, Windows or driver needs, conflicts, maker support page
+    "asus-board": ("Many ASUS mainboards; not every board generation", ["fan curves"], "", "", "https://www.asus.com/support/"),
+    "asus-laptop": ("Some ASUS ROG and TUF laptops", ["operating modes", "fan curve on some models"], "", "", ""),
+    "msi-board": ("Supported MSI mainboards", ["fan curves"], "", "", "https://www.msi.com/support"),
+    "gigabyte-board": ("Supported GIGABYTE and AORUS mainboards", ["fan curves"], "", "", "https://www.gigabyte.com/Support"),
+    "asrock-board": ("Supported ASRock mainboards", ["fan curves"], "", "", "https://www.asrock.com/support/index.asp"),
+    "fan-control": ("Many mainboards of different makers", ["fan curves"], "", "Another program that writes to the same fans", ""),
+    "icue": ("Supported Corsair controllers, coolers and power supplies", ["fan speed", "pump speed", "readings"], "", "", ""),
+    "cam": ("Supported NZXT controllers and Kraken coolers", ["fan speed", "pump speed"], "", "", ""),
+    "l-connect": ("Supported LIAN LI UNI FAN controllers", ["fan speed"], "", "The mainboard, while it owns the speed", ""),
+    "aquasuite": ("Aqua Computer devices", ["fan speed", "pump speed", "readings"], "Some features depend on a license", "", ""),
+    "legion": ("Supported Lenovo Legion laptops", ["thermal modes"], "", "", ""),
+    "alienware": ("Supported Alienware and Dell gaming PCs", ["thermal modes"], "", "", ""),
+    "omen": ("Supported HP OMEN and Victus PCs", ["performance modes"], "", "", ""),
+    "predator": ("Supported Acer Predator notebooks", ["fan modes"], "", "", ""),
+    "nvidia": ("Supported GeForce cards", ["power and performance settings"], "", "", ""),
+    "afterburner": ("Many desktop graphics cards of any maker", ["graphics fan curves"], "", "Another graphics tuning tool", ""),
+    "adrenalin": ("Supported Radeon cards", ["fan tuning", "power tuning"], "", "", ""),
+    "intel": ("Supported Intel Arc cards", ["controls the card exposes"], "", "", ""),
+    "hwinfo": ("", ["read only"], "", "", ""),
+    "lhm": ("", ["read only"], "Its driver, for some sensors", "", ""),
+}
+assert set(FACTS) == {t["id"] for t in T}
+for t in T:
+    models, operations, needs, conflicts, support = FACTS[t["id"]]
+    t.update(models=models, operations=operations, needs=needs, conflicts=conflicts, support=support, evidence=EVIDENCE, checked=CHECKED)
+
 C = []
+# A device may carry its USB revision ("rev", four digits) and HID usage ("usage", "page:usage") as third and fourth value.
+# None is verified yet, so none is given: then the USB numbers alone decide.
 def usb(tool, kind, vendor, items):
-    for pid, name in items: C.append(dict(usb=f"{vendor}:{pid}", name=name, kind=kind, tool=tool))
+    for pid, name, *more in items: C.append(dict(usb=f"{vendor}:{pid}", name=name, kind=kind, tool=tool, rev=more[0] if more else "", usage=more[1] if len(more) > 1 else "", checked=CHECKED))
 usb("icue", "fans", "1b1c", [("0c10", "Corsair Commander PRO"), ("0c1c", "Corsair Commander CORE"), ("0c2a", "Corsair Commander CORE XT"), ("0c32", "Corsair Commander ST"), ("1d00", "Corsair Obsidian 1000D fan controller")])
 usb("icue", "cooler", "1b1c", [("0c18", "Corsair H100i Platinum"), ("0c19", "Corsair H100i Platinum SE"), ("0c17", "Corsair H115i Platinum"), ("0c29", "Corsair H60i Pro XT"), ("0c20", "Corsair H100i Pro XT"), ("0c21", "Corsair H115i Pro XT"), ("0c22", "Corsair H150i Pro XT"),
     ("0c35", "Corsair iCUE H100i Elite RGB"), ("0c36", "Corsair iCUE H115i Elite RGB"), ("0c37", "Corsair iCUE H150i Elite RGB"), ("0c40", "Corsair iCUE H100i Elite RGB"), ("0c41", "Corsair iCUE H150i Elite RGB"),
@@ -71,8 +102,8 @@ usb("aquasuite", "cooler", "0c70", [("f00e", "Aqua Computer D5 NEXT pump"), ("f0
 usb("aquasuite", "sensor", "0c70", [("f012", "Aqua Computer high flow NEXT"), ("f003", "Aqua Computer high flow"), ("f014", "Aqua Computer LEAKSHIELD"), ("f015", "Aqua Computer AMPINEL")])
 usb("aquasuite", "lighting", "0c70", [("f00a", "Aqua Computer farbwerk"), ("f010", "Aqua Computer farbwerk 360")])
 
-hosts = sorted({urllib.parse.urlparse(u).hostname for t in T for u in (t["url"], t["guide"]) if u})
-assert all(u.startswith("https://") for t in T for u in (t["url"], t["guide"]) if u) and len({t["id"] for t in T}) == len(T) and len({c["usb"] for c in C}) == len(C) and {c["tool"] for c in C} <= {t["id"] for t in T}
+hosts = sorted({urllib.parse.urlparse(u).hostname for t in T for u in (t["url"], t["guide"], t["support"]) if u})
+assert all(u.startswith("https://") for t in T for u in (t["url"], t["guide"], t["support"]) if u) and len({t["id"] for t in T}) == len(T) and len({c["usb"] for c in C}) == len(C) and {c["tool"] for c in C} <= {t["id"] for t in T}
 here = os.path.dirname(os.path.abspath(__file__)); rows = lambda l: "[\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in l) + "\n]"
 text = '{"checked": "%s",\n"hosts": %s,\n"tools": %s,\n"controllers": %s}\n' % (CHECKED, json.dumps(hosts), rows(T), rows(C)); json.loads(text)
 open(os.path.join(here, "tools.json"), "w", encoding="utf-8").write(text); print(len(T), "tools,", len(C), "controllers,", len(hosts), "hosts")

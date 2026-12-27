@@ -1,0 +1,11 @@
+{
+  "schema": "perflimiter.comparison.v1",
+  "source": "local-summary",
+  "scope": "chip-during-generation",
+  "targetKind": "mac-gpu-calibrated-percent",
+  "cohort": "my-comparison-1",
+  "rows": [
+    {"gpuTargetPct": null, "runs": 0, "decodeTps": 0, "promptTps": 0, "chipW": 0},
+    {"gpuTargetPct": 50,   "runs": 0, "decodeTps": 0, "promptTps": 0, "chipW": 0}
+  ]
+}

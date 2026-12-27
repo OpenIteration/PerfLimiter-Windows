@@ -1,0 +1,27 @@
+{
+  "about": "Shared test vectors for perflimiter.comparison.v1. Every app that reads the format runs these. minPrompt null = long prompts not protected. expected null = limits off.",
+  "example": [
+    {"minGeneration": 95, "minPrompt": null, "expected": 30},
+    {"minGeneration": 95, "minPrompt": 85,   "expected": 50},
+    {"minGeneration": 95, "minPrompt": 90,   "expected": null},
+    {"minGeneration": 59, "minPrompt": null, "expected": 10},
+    {"minGeneration": 60, "minPrompt": null, "expected": 30},
+    {"minGeneration": 96, "minPrompt": null, "expected": 50}
+  ],
+  "rows": [
+    {"name": "a tie on power goes to limits off", "minGeneration": 50, "minPrompt": null, "expected": null,
+     "rows": [[null, 3, 100, 1000, 40], [50, 3, 100, 1000, 40]]},
+    {"name": "a tie between targets goes to the least restrictive", "minGeneration": 50, "minPrompt": null, "expected": 60,
+     "rows": [[20, 3, 90, 900, 30], [null, 3, 100, 1000, 40], [60, 3, 90, 900, 30.0]]},
+    {"name": "exactly the minimum is enough", "minGeneration": 95, "minPrompt": null, "expected": 40,
+     "rows": [[null, 3, 8.6, 1000, 40], [40, 3, 8.17, 900, 30]]},
+    {"name": "just under the minimum is not", "minGeneration": 95, "minPrompt": null, "expected": null,
+     "rows": [[null, 3, 8.6, 1000, 40], [40, 3, 8.1699999, 900, 30]]},
+    {"name": "the prompt minimum is exact too", "minGeneration": 50, "minPrompt": 85, "expected": 40,
+     "rows": [[null, 3, 100, 0.7, 40], [40, 3, 90, 0.595, 30]]},
+    {"name": "a target that uses more power is not chosen", "minGeneration": 50, "minPrompt": null, "expected": null,
+     "rows": [[null, 3, 100, 1000, 40], [70, 3, 99, 990, 41]]},
+    {"name": "0 and 100 are targets, not the baseline", "minGeneration": 100, "minPrompt": 100, "expected": 100,
+     "rows": [[0, 3, 10, 100, 5], [100, 3, 100, 1000, 39], [null, 3, 100, 1000, 40]]}
+  ]
+}

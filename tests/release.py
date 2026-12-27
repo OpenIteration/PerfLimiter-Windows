@@ -1,5 +1,5 @@
-"""Tests of scripts/release.py with made-up releases. No network."""
-import copy, importlib.util, os
+"""Tests of scripts/release.py and of the publishing step in windows.yml, with made-up releases. No network."""
+import copy, hashlib, importlib.util, os, re, subprocess, tempfile
 here = os.path.dirname(os.path.abspath(__file__)); spec = importlib.util.spec_from_file_location("release", os.path.join(here, "..", "scripts", "release.py")); r = importlib.util.module_from_spec(spec); spec.loader.exec_module(r)
 passed = failed = 0
 def ok(yes, name):
@@ -20,4 +20,60 @@ broken("draft", lambda x: x.update(draft=True)); broken("missing", lambda x: x["
 broken("disagree", lambda x: x.update(prerelease=False)); broken("another tag", lambda x: x.update(tag_name="v1.0.0")); broken("another commit", none, run={**RUN, "head_sha": "d" * 40}); broken("did not pass", none, run={**RUN, "conclusion": "failure"}); broken("not a version", none, tag="latest")
 html = open(os.path.join(here, "..", "site", "index.html"), encoding="utf-8").read(); page = r.fill(html, d); ok(r.problems(page, d) == [], "the real page takes the facts of a release: " + str(r.problems(page, d)))
 for name, bad in {"a stale checksum": page.replace("b" * 64, "e" * 64), "swapped checksums": page.replace("b" * 64, "X").replace("c" * 64, "b" * 64).replace("X", "c" * 64), "a left placeholder": page.replace("b" * 64, "HASHSETUP"), "another version": page.replace("</main>", "0.1.0-preview.1</main>"), "another repository": page.replace("PerfLimiter-Windows/releases/download", "PerfLimiter/releases/download", 1), "a “latest” link": page.replace("</main>", '<a href="https://github.com/OpenIteration/PerfLimiter/releases/latest"></a></main>'), "another test run": page.replace("actions/runs/77", "actions/runs/78")}.items(): ok(bad != page and r.problems(bad, d), "found: " + name)
+# The compatibility list has a row for every model of the list, so that a new model can't slip in as tested.
+import json
+listed = json.load(open(os.path.join(here, "..", "data", "tools.json"), encoding="utf-8"))["controllers"]; matrix = open(os.path.join(here, "..", "docs", "COMPATIBILITY.md"), encoding="utf-8").read()
+missing = [c["usb"] for c in listed if f'| {c["usb"]} |' not in matrix]; ok(listed and not missing, "every model has its own row: " + ", ".join(missing))
+# Preview or stable. A tag has one of two forms, and a stable one needs a physical PC in docs/TESTING.md.
+def way(tag, version, testing, notes="Notes."):
+    try: return r.route(tag, version, testing, notes)
+    except SystemExit as e: return str(e)
+def tested(line, rest="Windows 10, sleep."): return f"# Tests\n\n{line}\n\n## What is not tested\n\n{rest}\n\n## The website\n\nA physical PC is not mentioned here.\n"
+PC = "Example Desktop 5, Windows 11 24H2, 2027-01-31"; no, yes = tested("Physical PCs tested: none.", "Physical PCs, Windows 10."), tested("Physical PCs tested: 1: " + PC + ".")
+ok(way("v1.2.0-preview.4", "1.2.0-preview.4", no) == "preview" and way("v1.2.0-preview.12", "1.2.0-preview.12", yes) == "preview", "a preview tag is a preview, whatever was tested")
+ok(way("v1.2.0", "1.2.0", yes) == "stable", "a stable tag is stable once a physical PC was tested")
+ok(way("v1.2.0", "1.2.0", tested("", f"Physical PCs tested: 1: {PC}.\n\nWindows 10.")) == "stable" and "still lists" in way("v1.2.0", "1.2.0", tested("", f"Physical PCs tested: 1: {PC}.\n\nPhysical laptops.")), "the line may stand in the list of what is not tested, as it does")
+for t in ["1.2.0", "v1.2", "v1.2.0-rc1", "v1.2.0-preview", "v1.2.0-preview.4.1", "v1.2.0-Preview.4", "v1.2.0+5", "v1.2.0\n", "v1.2.0 ", "v١.2.0", "latest", ""]: ok("is neither" in way(t, t[1:], yes), f"no release: {t!r}")
+ok("Common.props" in way("v1.2.0", "1.2.0-preview.4", yes) and "Common.props" in way("v1.2.0-preview.5", "1.2.0-preview.4", yes), "a tag for another version than the program is refused")
+for line in ["", "Physical PCs tested: none.", "Physical PCs tested: None yet", "Physical PCs tested:", "Physical PCs tested: –", "Physical PCs tested: not yet", "Physical PCs tested: 0", "Physical PCs tested: pending", "Physical PCs tested: a laptop\nPhysical PCs tested: none.", f"Physical PCs tested: 1: {PC}\nPhysical PCs tested: none."] + ["Physical PCs tested: " + x for x in ["**none**.", "- none", "(none)", "zero", "nobody has tried one", "still none", "never", "a laptop", f"0: {PC}", f"2: {PC}", "1: none", f"1: {PC}; {PC}", "1: none, Windows 11, 2027-01-31", "1: Example Desktop 5, Windows 11", PC]]: ok("names no physical PC" in way("v1.2.0", "1.2.0", tested(line)), f"no stable release with {line!r}")
+ok("still lists" in way("v1.2.0", "1.2.0", tested(f"Physical PCs tested: 1: {PC}.", "Physical laptops.")) and "still lists" in way("v1.2.0", "1.2.0", f"Physical PCs tested: 1: {PC}.\n"), "nor while the list of what is not tested names them, or is missing")
+ok("RELEASE.md" in way("v1.2.0", "1.2.0", yes, "**This is an unsigned preview.**"), "nor with the notes of a preview")
+ok(way("v1.2.0", "1.2.0", tested(f"Physical PCs tested: 2: {PC}; Example Laptop, Windows 10 22H2, 2027-02-01.")) == "stable", "two PCs are named the same way")
+for old in ["Preview 3 makes putting your settings back more reliable.", "Windows 10 and physical PCs are untested.", "It was not tried on a physical PC.", "Tested on virtual machines only."]: ok("RELEASE.md" in way("v1.2.0", "1.2.0", yes, "This release is unsigned.\n" + old), "no stable release with these notes: " + old)
+ok(way("v1.2.0", "1.2.0", yes, "**New since 0.2.0-preview.4**\nThis release is unsigned. It was tested on one physical PC.") == "stable", "notes may name an earlier preview and a tested PC")
+def words(*path): return open(os.path.join(here, "..", *path), encoding="utf-8").read()
+now, notes, version = words("docs", "TESTING.md"), words("RELEASE.md"), r.built()
+ok(len(re.findall(r.PHYSICAL, now, re.M)) == 1, "docs/TESTING.md has the line about physical PCs once")
+ok(re.fullmatch(r.VERSION, version) and way("v" + version, version, now, notes) == ("preview" if "-" in version else "stable"), "the version in Common.props may be released: " + version)
+final = version.split("-")[0]
+if not r.physical(now): ok("no stable release" in way("v" + final, final, now, notes), "with the documents of today, a stable tag is refused")
+STABLE = {**REL, "tag_name": "v9.8.7", "prerelease": False, "assets": [{**a, "name": a["name"].replace(V, "9.8.7"), "browser_download_url": a["browser_download_url"].replace(V, "9.8.7")} for a in REL["assets"]]}
+ok(r.describe("v9.8.7", STABLE, SHA, RUN, yes)["tests"]["not_on"] == ["Windows 10"] and r.describe("v9.8.7", STABLE, SHA, RUN, no)["tests"]["not_on"] == d["tests"]["not_on"] == ["physical PCs", "Windows 10"], "the website says physical PCs were tested only where the documents do")
+ok(r.describe("v9.8.7", STABLE, SHA, RUN, yes)["channel"] == "stable", "a stable release is described as stable")
+# After a stable release no page may go on calling it a preview, or saying that no physical PC was tested.
+stable = r.describe("v9.8.7", STABLE, SHA, RUN, yes); after = r.fill(html, stable); told = " / ".join(r.problems(after, stable)); ok("speaks of a preview" in told and "physical PCs still need testing" in told and "virtual machines only" in told, "the page of a preview doesn't fit a stable release: " + told)
+def reworded(x): return re.sub(r"(?<!-)\bpreview\b", "release", re.sub("Windows 10 and physical PCs still need testing", "Windows 10 still needs testing", re.sub(r"tested on virtual machines (only|so far)|It was tested on virtual machines only: [^<]*", "tested", x)), flags=re.I)
+ok(r.problems(reworded(after), stable) == [], "and fits once its words are changed: " + str(r.problems(reworded(after), stable)))
+for p in r.PAGES:
+    x = words("site", p); ok(r.wording(x, stable) and r.wording(reworded(x), stable) == [], p + ": the words of a preview are found for a stable release"); ok(r.wording(x, d) == [] and r.wording(reworded(x), d), p + ": a preview has to be called one")
+ok([x.split(":")[0] for x in r.guides(stable)].count("gaming.html") and [x.split(":")[0] for x in r.guides(stable)].count("laptop.html") and r.guides(d) == [], "the release check reads the two guides as well")
+
+# The publishing step itself, run with a program in place of gh that only writes down what it was told.
+flow = words(".github", "workflows", "windows.yml"); publish = flow.split("\n  publish:\n")[1]
+ok("needs: [route, check]" in publish and "CHANNEL: ${{ needs.route.outputs.channel }}" in publish and "startsWith(github.ref, 'refs/tags/v')" in publish, "publishing waits for the rules and for the tests, and needs a tag")
+ok('python3 scripts/release.py route "$TAG"' in flow.split("\n  check:\n")[0] and "python3 tests/release.py" in flow.split("\n  check:\n")[0], "the workflow asks these rules")
+step = "\n".join(x[10:] for x in publish.split("      - name: Verify and publish\n")[1].split("        run: |\n")[1].splitlines())
+def published(channel, version, damage=False):
+    with tempfile.TemporaryDirectory() as at:
+        os.makedirs(os.path.join(at, "dist")); os.makedirs(os.path.join(at, "bin")); told = os.path.join(at, "told")
+        for n in r.files_of(version).values():
+            open(os.path.join(at, "dist", n), "wb").write(b"x"); open(os.path.join(at, "dist", n + ".sha256"), "w").write(hashlib.sha256(b"y" if damage else b"x").hexdigest() + "  " + n + "\n")
+        gh = os.path.join(at, "bin", "gh"); open(gh, "w").write('#!/bin/sh\nprintf "%s\\n" "$@" > "$TOLD"\n'); os.chmod(gh, 0o755)
+        env = {"PATH": os.path.join(at, "bin") + os.pathsep + os.environ["PATH"], "TOLD": told, "TAG": "v" + version, "CHANNEL": channel, "GITHUB_REPOSITORY": "someone/something"}
+        end = subprocess.run(["bash", "-e", "-c", step], cwd=at, env=env, capture_output=True, text=True).returncode
+        return end, open(told).read().splitlines() if os.path.exists(told) else []
+end, said = published("preview", "1.2.0-preview.4"); ok(end == 0 and said[:3] == ["release", "create", "v1.2.0-preview.4"] and "--prerelease" in said and "--latest=false" in said and "--latest" not in said and "--verify-tag" in said and len([x for x in said if x.startswith("dist/")]) == 4, f"a preview is published as a prerelease ({end} {said})")
+end, said = published("stable", "1.2.0"); ok(end == 0 and "--latest" in said and "--prerelease" not in said and "--latest=false" not in said and "--verify-tag" in said, f"a stable release is published as the latest one ({end} {said})")
+for channel in ["", "Stable", "preview stable"]: ok(published(channel, "1.2.0") == (1, []), f"nothing is published for {channel!r}")
+end, said = published("preview", "1.2.0-preview.4", damage=True); ok(end != 0 and not said, "nothing is published when a checksum is wrong")
 print(f"release: {passed} checks passed, {failed} failed"); raise SystemExit(1 if failed else 0)

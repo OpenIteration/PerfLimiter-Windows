@@ -26,7 +26,7 @@ def card(c):
     return (f'<li><p class="have">{e(c[0])}</p><h4>{e(t["name"])}</h4><p>{e(t["does"])} {e(t["check"])}</p>'
             f'<p class="go"><a href="{e(t["url"])}" rel="noopener" aria-label="Official page of {e(t["name"])}">Official page</a>{more}<span>{e(t["publisher"])} · {e(host)}</span></p></li>')
 out = ['<section class="find wrap" id="cooling" aria-labelledby="cooling-h">',
-       '  <div class="find-intro"><h2 id="cooling-h">Find my cooling options.</h2><p>Pick what you have. This list knows nothing about your PC and checks nothing on it. In the app, <strong>Cooling &amp; power</strong> looks at your real hardware.</p></div>',
+       '  <div class="find-intro"><div><p class="kicker">Example list</p><h2 id="cooling-h">Find my cooling options.</h2></div><p>Pick what you have. This list knows nothing about your PC and checks nothing on it. In the app, <strong>Cooling &amp; power</strong> looks at your real hardware.</p></div>',
        '  <div class="seg-btn find-pick" role="group" aria-label="What do you want to control?" hidden>' + "".join(f'<button type="button" data-find="{k}" aria-pressed="false">{e(n)}</button>' for k, n, _ in GROUPS) + '</div>']
 for k, n, cards in GROUPS: out += [f'  <div class="find-group" data-group="{k}"><h3>{e(n)}</h3><ul>', *("    " + card(c) for c in cards), '  </ul></div>']
 out += [f'  <p class="find-note">Official pages, checked on {checked}. A tool here may still not fit your exact model. Use only one program at a time for the same fans. <a href="https://github.com/OpenIteration/PerfLimiter-Windows/blob/main/docs/COMPATIBILITY.md">View compatibility</a></p>', '</section>']

@@ -36,8 +36,8 @@ Is ($share -lt 1.5) 'in the tray it needs little processor time' ('{0:0.00}% of 
 $q = Start-Process $exe '--quit' -PassThru; $null = $q.WaitForExit(15000); $null = $app.WaitForExit(5000)
 
 # With a saved profile: a crash, and the end of the Windows session
-New-Item $env:PERFLIMITER_DATA -ItemType Directory -Force | Out-Null
-"profile=saver`nprofile.keep=1`ntold.tray=1" | Set-Content -Encoding ASCII (Join-Path $env:PERFLIMITER_DATA 'settings.txt')
+function Save-Profile { New-Item $env:PERFLIMITER_DATA -ItemType Directory -Force | Out-Null; "profile=saver`nprofile.keep=1`ntold.tray=1" | Set-Content -Encoding ASCII (Join-Path $env:PERFLIMITER_DATA 'settings.txt') }
+Save-Profile
 $app = Start-Process $exe '--tray' -PassThru
 Is (Wait-For { (Plan) -ne $before }) 'uses the saved profile at the start'
 $app.Kill(); Is (Wait-For { (Plan) -eq $before }) 'killed: Windows settings are back'
@@ -71,13 +71,42 @@ if ($Package) {
   & $iscc /Q "/DVersion=$version" installer\PerfLimiter.iss
   if ($LASTEXITCODE) { throw 'The installer does not build' }
 
+  $setup = Resolve-Path "$dist\$name-Setup.exe"
+  # An earlier version is built from its tag, installed, set up, and the new one is installed over it.
+  $from = 'v0.2.0-preview.3'; git rev-parse -q --verify "refs/tags/$from" | Out-Null
+  if ($LASTEXITCODE) { Write-Host "  SKIPPED: upgrading from $from, as the tag is not in this copy (git fetch origin tag $from)" }
+  else {
+    Write-Host "upgrading from $from"
+    $old = Join-Path $PSScriptRoot 'out\old-src'; Remove-Item $old, out\old.zip -Recurse -Force -ErrorAction SilentlyContinue
+    git archive --format=zip -o out\old.zip $from; if ($LASTEXITCODE) { throw "$from cannot be read" }
+    Expand-Archive out\old.zip $old
+    dotnet build "$old\PerfLimiter.csproj" -c Release -nologo -v q -o "$old\out\app"; if ($LASTEXITCODE) { throw "$from does not build" }
+    Copy-Item "$old\out\app\PerfLimiter.exe" "$old\out\PerfLimiter.exe" -Force
+    & $iscc /Q "/DVersion=$($from.Substring(1))" "$old\installer\PerfLimiter.iss"; if ($LASTEXITCODE) { throw "The installer of $from does not build" }
+    $first = Resolve-Path "$old\out\dist\PerfLimiter-Windows-$($from.Substring(1))-x64-Setup.exe"
+    $target = "$env:LOCALAPPDATA\Programs\PerfLimiter\PerfLimiter.exe"; $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'; $settings = Join-Path $env:PERFLIMITER_DATA 'settings.txt'
+    $p = Start-Process $first $quiet -PassThru -Wait; Is ($p.ExitCode -eq 0 -and (Get-FileHash $target).Hash -eq (Get-FileHash "$old\out\PerfLimiter.exe").Hash) 'the earlier version installs' $p.ExitCode
+    New-Item $env:PERFLIMITER_DATA -ItemType Directory -Force | Out-Null
+    "profile=saver`nprofile.keep=1`ntold.tray=1`ntheme=light`nupdates=0" | Set-Content -Encoding ASCII $settings
+    $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'and runs with its saved settings'
+    $p = Start-Process $setup $quiet -PassThru -Wait; Is ($p.ExitCode -eq 0 -and $app.HasExited -and (Plan) -eq $before -and (Get-FileHash $target).Hash -eq (Get-FileHash $exe).Hash) 'the new version installs over it, after the old copy put Windows back' $p.ExitCode
+    $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'the new version uses the saved profile'
+    $q = Start-Process $target '--quit' -PassThru; $null = $q.WaitForExit(15000); $null = $app.WaitForExit(5000)
+    $kept = Get-Content $settings -ErrorAction SilentlyContinue
+    Is (($kept -contains 'profile=saver') -and ($kept -contains 'theme=light') -and ($kept -contains 'profile.keep=1')) 'the settings are still there'
+    $p = Start-Process (Join-Path (Split-Path $target) 'unins000.exe') $quiet -PassThru -Wait; $null = Wait-For { !(Test-Path $target) }
+    Is (!(Test-Path $target) -and (Plan) -eq $before) 'and it uninstalls' $p.ExitCode
+    Remove-Item $env:PERFLIMITER_DATA -Recurse -Force -ErrorAction SilentlyContinue
+  }
+
   # Install, start from the installed place, update over a running copy, uninstall
   Write-Host 'the installer'
-  $setup = Resolve-Path "$dist\$name-Setup.exe"; $target = "$env:LOCALAPPDATA\Programs\PerfLimiter\PerfLimiter.exe"; $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+  Save-Profile
+  $target = "$env:LOCALAPPDATA\Programs\PerfLimiter\PerfLimiter.exe"; $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
   $p = Start-Process $setup $quiet -PassThru -Wait; Is ($p.ExitCode -eq 0 -and (Test-Path $target) -and (Get-FileHash $target).Hash -eq (Get-FileHash $exe).Hash) 'installs for this person, with the same file as in the ZIP' $p.ExitCode
   $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'the installed copy works'
   $p = Start-Process $setup $quiet -PassThru -Wait; Is ($p.ExitCode -eq 0 -and $app.HasExited -and (Plan) -eq $before) 'an update ends the running copy in order first' $p.ExitCode
-  $app = Start-Process $target '--tray' -PassThru; $null = Wait-For { (Plan) -ne $before }
+  $app = Start-Process $target '--tray' -PassThru; Is (Wait-For { (Plan) -ne $before }) 'the updated copy uses the saved profile'
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if (!(Test-Path $run)) { New-Item $run | Out-Null }
   New-ItemProperty $run PerfLimiter -Value "`"$target`" --tray" -Force | Out-Null
   $p = Start-Process (Join-Path (Split-Path $target) 'unins000.exe') $quiet -PassThru -Wait; $null = Wait-For { !(Test-Path $target) }

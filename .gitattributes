@@ -1,0 +1,2 @@
+# Byte for byte as in the repository they come from; tests/RunComparison.cs compares them with shared/comparison/SOURCE.txt.
+shared/** -text

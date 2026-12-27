@@ -2,7 +2,11 @@
 
 Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 11, Windows Server 2025 and Windows Server 2022. The run stops if one check fails. Nothing is skipped quietly: a part that a machine can’t do is printed as `SKIPPED`.
 
-**[Results of this version](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/51242711938)**: all passed. 221 checks on Windows 11, 221 checks on Windows Server 2025, 221 checks on Windows Server 2022.
+**[The last run that passed as a whole](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036947093)**, 26 December 2026: 933 checks by the test program on Windows 11, 935 on Windows Server 2025 and 935 on Windows Server 2022, then 19 checks of the shipped file, the upgrade and the installer on each. All passed, and nothing was printed as `SKIPPED`. On Windows 11 two checks of the small panel were not reached, because the panel lost the focus: that a refusal stays through the next readings, and that it goes with the next choice. Both passed on the two servers, and on Windows 11 in the run before. The figures below are from this run.
+
+**[Ten rounds on each machine](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52036957636)** of the recovery, limit and leak checks, with the same code: 29 of 30 rounds passed. [More about it](#repeated-rounds).
+
+Both ran on commit `eea2a18`. The release is made from a later commit that differs from it only in documents and the website. A release is only published from a tag, after all checks have passed again on that exact commit.
 
 ## What is measured
 
@@ -10,27 +14,101 @@ Every change runs `check.ps1 -Package` on three fresh virtual machines: Windows 
 
   | Machine | Before | Limit 20% | Limit 45% | 45%, one more process | After |
   | --- | --- | --- | --- | --- | --- |
-  | Windows 11 | 98.4% | 19.9% | 45.1% | 45.5% | 95.0% |
-  | Windows Server 2025 | 96.9% | 19.1% | 45.7% | 45.6% | 96.5% |
-  | Windows Server 2022 | 97.8% | 20.5% | 47.6% | 45.1% | 99.1% |
+  | Windows 11 | 83.1% | 20.1% | 47.1% | 45.7% | 94.9% |
+  | Windows Server 2025 | 97.2% | 20.3% | 45.7% | 44.5% | 97.6% |
+  | Windows Server 2022 | 100.3% | 20.7% | 48.7% | 45.0% | 99.9% |
 
-  The share is measured over six seconds, so single values lie some points above or below the limit.
+  The share is measured over six seconds, so single values lie some points above or below the limit, and one can come out just over 100%.
 - **Crash.** The app is killed while a limit and a profile are on. The limited program must be back at full speed, and every value of the power plan must be what it was before. Then both PerfLimiter processes are killed, and the restore for the next sign-in has to do the same.
 - **Power plan.** Fourteen values are compared before and after each profile. Windows’ own `powercfg` has to show the same limit.
 - **NVIDIA.** A simulated card. Nothing above its normal limit or above the limit it had before, below its range or for an unknown card may ever be written, and the earlier limit has to come back, also when the app disappears.
 - **Cooling & power.** Described PCs, none of them real: a desktop with a USB cooler, a laptop with a locked card, an unknown board, lighting hubs, two equal cards, damaged firmware data. A simulated Commander PRO that is unplugged, taken over by another program, loses its speed signal or refuses a value.
-- **Leaks.** 600 readings and 1,120 page changes. Memory and handles must not show a rising trend.
-- **In the tray.** Processor time over 20 seconds: 0.00 to 0.08% of the machine, with 42 to 72 MB of private memory.
-- **Interface.** The real windows on a real desktop: every page in dark and light, a name for screen readers on every control, no squeezed text, and what the buttons really do. The test takes pictures of it, and only counts one if the app is in front.
+- **Leaks.** 600 readings and 2,200 page changes. Memory and handles must not rise by more than a set amount, and no page that was left may still be held in memory. It found [a real leak](#the-leak-on-page-changes), which is fixed. A managed leak, a native leak and a handle leak are made on purpose: the check has to notice each of them.
+- **In the tray.** Processor time over 20 seconds: 0.00% on the two servers and 0.02% on Windows 11, with 43 to 72 MB of private memory.
+- **Interface.** The real windows on a real desktop: all ten pages in dark, light and the smallest size, a name for screen readers on every control, no squeezed text, and what the buttons really do. The test takes pictures of it, and only counts one if the app is in front.
 - **The shipped file.** The same `PerfLimiter.exe` that is in the ZIP and the installer: start, second start, `--quit`, kill, end of a Windows session.
 - **The installer.** Installs for one person, updates over a running copy, uninstalls, and leaves Windows as it was.
 
+## New in 0.3.0-preview.1
+
+All of these passed in the last full run, on all three machines, except for the two panel checks named above that Windows 11 did not reach.
+
+- **Goals.** `goals` checks saving, times, previews, the battery budget and what each way back gives back, against described situations. `goalruns` sets goals on the real power plan for some seconds: over a profile, one after another, at their end time, after a restore that fails, without the recovery process, and after a crash. Every part ends with the plan as it was. In the window a goal is edited, saved, duplicated, deleted, brought back with Undo, started and stopped. The picture of a pending restore is an example: that restore did not fail.
+- **Compare runs.** The 13 shared cases of the Mac app, with a check that the copied files are the same as the originals. Damaged, oversized, ambiguous and deeply nested files, exact comparison to the last digit, ties, spreads, close results, wording, slow files, what the copied text leaves out, and the page in the real window with made-up figures. **No model was run.**
+- **Replay and search.** With described readings: the value and its age at an instant, gaps, sleep, a change of sensor, the comparison with the time before, events, pins and the time cursor. In the real window: the page changes no setting, its banner never scrolls away, a past moment stands still, and each of the 56 search results leads to its control or says why it can’t. The pictures `replay-example` show made-up readings.
+- **Release everything.** Across a restart of PerfLimiter, for an app that was closed a moment before, and when Windows refuses one step: the rest goes back all the same.
+- **Saved rules.** Chosen before the limit, forgotten with a memory alert set, and what the window says is saved.
+- **A lost recovery process.** Lost after another limited app has closed, and one that can’t be started: the saved rule stays, and the limit comes back.
+- **Both processes gone while a limited app runs on.** The next start names the app and shows no new limit on it until it is opened again.
+- **Power cut.** Both processes are ended, and the check starts the restore that waits for the next sign-in. No real power cut.
+- **Two Windows accounts.** A second copy with a folder of its own stands in for the second account. It is refused while the first has changed the power plan. No second account is really signed in.
+- **A change by somebody else, then a new limit at once.** The release goes back to that change.
+- **An effect check that has to stop**, because another program holds the record of the power settings: it gives the reason.
+- **The NVIDIA limit, with a simulated card.** Set while a release is under way or while Windows asks for the rights, dropped by the driver, and a card that lost its limit.
+- **Cooling and battery, simulated.** A controller or graphics card that goes away, a fan that stands still, a controller that stops answering or ignores the way back, battery packs and the charge reminder.
+- **In the window.** Finding and pinning devices, the typed box beside a slider, limiting and forgetting an app, the Quiet profile, “What Windows has now”, the two temperatures, the last effect check, and the small panel.
+- **A choice during an effect check.** Release everything or another choice ends the check, and is done within about a second.
+- **A limit for some minutes over a saved one.** The saved percentage stays, and is still there when the minutes are over.
+- **Power settings that can’t be put back at once.** The restore is tried again half a minute later, after a release and after a start. The check blocks the record on purpose. A profile that Windows refuses while a goal is on leaves the goal as it was.
+- **A report beside the running app.** `--report` leaves its goal and its record alone.
+- **Readings and faults.** A Windows counter that is missing at the start is found later. One that a PC never has is looked for three times and then only every 1,200 readings. Readings that keep failing are opened again. A record that can’t be read three times in a row brings one message, not three. It stays in view, also in a window opened later, and goes by itself.
+- **Two graphics cards, and two accounts on one card.** Both simulated: each card has its own limit, and a card that another account has lowered is refused.
+- **Messages and the small panel.** Undo is still there after nine seconds, and Ctrl+Z does the same. The panel starts with what is changed, each with its own Release, and shows why something was refused.
+- **Other regions.** Numbers, names and the report under German and Turkish settings.
+- **Upgrade.** `check.ps1 -Package` builds 0.2.0-preview.3 from its tag, installs it and installs the new build over it: the settings are still there. Without the tag it says that it skipped this.
+
+Earlier runs of the same day failed too. The first found a real fault: a saved rule stayed released when its app was closed and opened again right after “Release everything”. It is corrected. One did not build. Other failures came from the checks: a click that was not waited for, a rule left behind by an earlier part, and a busy test machine that gave a free app less than 70% of the processor. That value is now measured up to three times.
+
+### The leak on page changes
+
+The check changes pages 1,600 times, in 8 rounds of 200. The app’s own objects may grow by less than 80 KB for each round. Two runs failed on it. The limit was not raised. The cause was a real one: the choice buttons got a new hidden group name for every page, and Windows’ interface library WPF never forgets such a name. The buttons no longer use one.
+
+| Run | Windows 11 | Windows Server 2025 | Windows Server 2022 |
+| --- | --- | --- | --- |
+| 52029444425 | **86 KB** | **89 KB** | 64 KB |
+| 52030543334 | 61 KB | 67 KB | 54 KB |
+| 52031521614, the last before the fix | **81 KB** | **114 KB** | 71 KB |
+| 52035565627, with the fix | -7 KB | -3 KB | 45 KB |
+| 52036947093, with the fix | 15 KB | 8 KB | -14 KB |
+
+Bold is over the limit. Less than zero means that memory was given back. Version 0.2.0-preview.3 contains the same code, but was never measured this way.
+
+### Repeated rounds
+
+`repeat.ps1` runs the recovery, limit and leak checks again and again, 99 checks in each round. The page changes are not part of it.
+
+| Machine | Rounds that passed |
+| --- | --- |
+| Windows 11 | 10 of 10 |
+| Windows Server 2025 | 9 of 10 |
+| Windows Server 2022 | 10 of 10 |
+
+In the round that failed, a program without any limit got only 71.5% and 68.7% of the processor: that test machine was slow at that moment. Two checks expect more. The limits themselves held, and no recovery check failed in any round.
+
+### One failure without a known cause
+
+In [the run before](https://github.com/OpenIteration/PerfLimiter-Windows/actions/runs/52035565627), “a record that cannot be read is kept” failed once on Windows 11. The check blocks the record of the earlier power settings and expects PerfLimiter to keep it. The power settings went back right afterwards. The check now names the reason if it fails. It has not failed since: not in the last full run and not in the 30 rounds. **The cause is not known.**
+
+In the same run one picture on Windows Server 2022 did not count, because the app was not in front. The checks now bring the window to the front the way a person would.
+
+### No check yet
+
+- Whether “Find an app” and the sorting on the page Apps give the right list, the tooltip of the tray icon, the links to the release notes and the source code, “Quit when the window is closed”, and “Release everything” in the small panel and in the menu of the tray icon.
+- The question of the uninstaller when settings can’t be put back, and cancelling an uninstall or an update while a setting can’t be put back.
+- **Without administrator rights.** The two parts that need them are to be printed as `SKIPPED`. The test machines always have these rights.
+
 ## What is not tested
 
-Physical PCs, Windows 10, graphics cards, batteries, sleep, several screens. The [compatibility list](COMPATIBILITY.md) has the details.
+Physical PCs tested: none.
+
+Physical PCs, Windows 10, real graphics cards (NVIDIA too), batteries, sleep, fan controllers, several screens, scaling above 100%, and a screen reader or a real high contrast theme used by a person. Processor boost and the maximum processor state are read back, but virtual machines hide their effect on speed and heat. The [compatibility list](COMPATIBILITY.md) has the details.
 
 ## The website
 
-`tests/site.mjs` opens the [website source](../site) in Chrome as a visitor with Windows, a Mac and a phone, and with reduced motion. It checks the 3D instrument, every link and picture, that nothing downloads by itself, and that no request leaves the site. `tests/timeline.mjs` checks the tour without a browser, including the published camera path.
+`tests/site.mjs` opens the [website source](../site) in Chrome as a visitor with Windows, a Mac and a phone, and with reduced motion. It checks the first screen, the timed limit to try, light and dark, the Back button, a missing script, higher contrast and forced colours, movement while the page loads, the 3D instrument, every link and picture, that nothing downloads by itself, and that no request leaves the site. `tests/timeline.mjs` checks the tour without a browser, including the published camera path. `tests/budget.mjs` checks the simulated timed limit the same way: each button against what the app does, and its sentences against the app’s source.
 
 Before the site goes online, `scripts/release.py check --online` compares the page with the release on GitHub: tag, commit, passed tests, links and names. It downloads both files and recalculates their checksums. If anything differs, the old page stays.
+
+## Preview or stable
+
+A tag `vX.Y.Z-preview.N` is published as a prerelease and `vX.Y.Z` as a stable release. Any other tag is refused, and so is one that differs from the version in `Common.props`. `scripts/release.py route` also refuses a stable tag as long as this page lists physical PCs as not tested, `RELEASE.md` calls the release a preview or physical PCs untested, or the line “Physical PCs tested” above names none. That line counts in one form only: `Physical PCs tested: 2: model, Windows 11 24H2, 2027-01-31; model, Windows 10 22H2, 2027-02-01.` For a stable release, `scripts/release.py check` also refuses website pages that still speak of a preview or of untested physical PCs. `tests/release.py` checks these rules and runs the publishing step with a stand-in for GitHub’s program.

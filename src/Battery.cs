@@ -10,6 +10,19 @@ namespace PerfLimiter
     {
         internal double Percent = double.NaN, Watts = double.NaN, Volts = double.NaN, Health = double.NaN;     // Watts: plus while charging, minus while discharging
         internal long Design, Full, Remaining; internal int Cycles; internal bool PluggedIn, Charging, Discharging; internal int Count;
+        internal DateTime Taken = DateTime.UtcNow;       // when the battery answered: one answer is shown for several readings
+    }
+    // A message, if the person asked for it, when the battery reaches a level while plugged in. It cannot stop the charging.
+    internal sealed class ChargeReminder
+    {
+        internal const int Level = 80; bool said;
+        /// The message to show, once for each time the level is reached; otherwise null.
+        internal string Check(BatteryState b, bool wanted)
+        {
+            if (b == null || !b.PluggedIn || b.Percent < Level - 5) said = false;
+            if (!wanted || said || b == null || !b.PluggedIn || !(b.Percent >= Level)) return null;
+            said = true; return $"The battery is at {b.Percent:0}% and still plugged in. Unplug it if you want to keep it near {Level}%: PerfLimiter can’t stop the charging.";
+        }
     }
     internal static class Battery
     {
@@ -24,13 +37,17 @@ namespace PerfLimiter
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SystemPower s);
 
         internal static bool PluggedIn => GetSystemPowerStatus(out var s) && s.Ac == 1;
+        /// Mains or battery. Null: Windows doesn't say.
+        internal static bool? Mains => GetSystemPowerStatus(out var s) && s.Ac <= 1 ? s.Ac == 1 : null;
+
+        /// What one pack answered. Status false: it gave no status.
+        internal struct Pack { internal uint Can; internal long Design, Full; internal int Cycles; internal bool Status; internal uint State, Left, Millivolts; internal int Rate; }
 
         /// Null: this PC has no battery.
         internal static BatteryState Read()
         {
             if (!GetSystemPowerStatus(out var s) || s.Flag == 255 || (s.Flag & 128) != 0) return null;
-            var b = new BatteryState { PluggedIn = s.Ac == 1 }; if (s.Percent <= 100) b.Percent = s.Percent;
-            double watts = 0; bool rate = false;
+            var packs = new List<Pack>();
             foreach (string path in Paths())
             {
                 using var h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
@@ -38,21 +55,32 @@ namespace PerfLimiter
                 if (h.IsInvalid || !DeviceIoControl(h, 0x294040, new byte[4], 4, tag, 4, out _, IntPtr.Zero) || BitConverter.ToInt32(tag, 0) == 0) continue;
                 var ask = new byte[12]; Buffer.BlockCopy(tag, 0, ask, 0, 4); var info = new byte[36];
                 if (!DeviceIoControl(h, 0x294044, ask, 12, info, 36, out _, IntPtr.Zero)) continue;
-                uint can = BitConverter.ToUInt32(info, 0);
-                if ((can & 0x80000000) == 0 || (can & 0x20000000) != 0) continue;             // a UPS or backup cell
-                b.Count++; bool relative = (can & 0x40000000) != 0;
-                long design = BitConverter.ToUInt32(info, 12), full = BitConverter.ToUInt32(info, 16);
-                b.Design += design; b.Full += full; b.Cycles = Math.Max(b.Cycles, BitConverter.ToInt32(info, 32));
+                var pack = new Pack { Can = BitConverter.ToUInt32(info, 0), Design = BitConverter.ToUInt32(info, 12), Full = BitConverter.ToUInt32(info, 16), Cycles = BitConverter.ToInt32(info, 32) };
                 var wait = new byte[20]; Buffer.BlockCopy(tag, 0, wait, 0, 4); var st = new byte[16];
-                if (!DeviceIoControl(h, 0x29404c, wait, 20, st, 16, out _, IntPtr.Zero)) continue;
-                uint state = BitConverter.ToUInt32(st, 0), left = BitConverter.ToUInt32(st, 4), mv = BitConverter.ToUInt32(st, 8); int mw = BitConverter.ToInt32(st, 12);
-                b.Charging |= (state & 4) != 0; b.Discharging |= (state & 2) != 0;
-                if (left != 0xffffffff) b.Remaining += left;
-                if (mv is > 0 and < 100000) b.Volts = mv / 1000.0;
-                if (!relative && mw != int.MinValue) { watts += mw / 1000.0; rate = true; }
-                if (relative) b.Design = b.Full = 0;                                          // no unit, so no health in mWh
+                if (DeviceIoControl(h, 0x29404c, wait, 20, st, 16, out _, IntPtr.Zero))
+                { pack.Status = true; pack.State = BitConverter.ToUInt32(st, 0); pack.Left = BitConverter.ToUInt32(st, 4); pack.Millivolts = BitConverter.ToUInt32(st, 8); pack.Rate = BitConverter.ToInt32(st, 12); }
+                packs.Add(pack);
             }
-            if (rate) b.Watts = watts;
+            return Combine(s.Ac == 1, s.Percent, packs);
+        }
+        /// All packs as one battery. A total is only given when every pack counts into it; voltages are never added.
+        internal static BatteryState Combine(bool pluggedIn, int percent, IEnumerable<Pack> packs)
+        {
+            var b = new BatteryState { PluggedIn = pluggedIn }; if (percent is >= 0 and <= 100) b.Percent = percent;
+            double watts = 0; bool unitless = false, unrated = false;
+            foreach (var p in packs)
+            {
+                if ((p.Can & 0x80000000) == 0 || (p.Can & 0x20000000) != 0) continue;             // a UPS or backup cell
+                b.Count++; bool relative = (p.Can & 0x40000000) != 0; unitless |= relative;       // relative: capacity and rate have no unit
+                b.Design += p.Design; b.Full += p.Full; b.Cycles = Math.Max(b.Cycles, p.Cycles);
+                if (!p.Status) { unrated = true; continue; }
+                b.Charging |= (p.State & 4) != 0; b.Discharging |= (p.State & 2) != 0;
+                if (p.Left != 0xffffffff) b.Remaining += p.Left;
+                if (p.Millivolts is > 0 and < 100000) b.Volts = p.Millivolts / 1000.0;
+                if (relative || p.Rate == int.MinValue) unrated = true; else watts += p.Rate / 1000.0;
+            }
+            if (b.Count > 0 && !unrated) b.Watts = watts;
+            if (unitless) b.Design = b.Full = b.Remaining = 0;                                     // so no health in mWh
             if (b.Design > 0 && b.Full > 0) b.Health = Math.Min(100, 100.0 * b.Full / b.Design);
             return b;
         }

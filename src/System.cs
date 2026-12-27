@@ -39,6 +39,9 @@ namespace PerfLimiter
                     && Compare(m.Groups[1].Value, best ?? mine) > 0) best = m.Groups[1].Value;
             return best;
         }
+        /// Which releases this copy belongs to, and how to check a download of it.
+        internal static string Channel(string version) => version.Contains("-preview.") ? "preview" : "stable";
+        internal static string HowToCheck(string version) => "Every download on the release page has a .sha256 file next to it. In PowerShell, run Get-FileHash .\\PerfLimiter-Windows-" + version + "-x64-Setup.exe (or the .zip) and compare the result with that file. A matching checksum shows that the file is unchanged, not who made it.";
         internal static int Compare(string a, string b)
         {
             (Version V, int P) Parse(string s) { var m = Regex.Match(s, @"^(\d+\.\d+\.\d+)(?:-preview\.(\d+))?"); return m.Success ? (new Version(m.Groups[1].Value), m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : int.MaxValue) : (new Version(0, 0, 0), 0); }
